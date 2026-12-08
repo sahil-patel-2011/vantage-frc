@@ -15,6 +15,8 @@ export type GmailSmtpSendInput = {
   to: string;
   subject: string;
   text: string;
+  /** Sent beside the text as multipart/alternative; clients pick the richer part they can show. */
+  html?: string;
 };
 
 export function gmailSmtpFrom(user: string, configuredFrom?: string): string {
@@ -25,24 +27,47 @@ export function gmailSmtpFrom(user: string, configuredFrom?: string): string {
   return `Vantage <${mailbox}>`;
 }
 
+/** Base64 in 76-character lines: no line can pass SMTP's limit or begin with a dot. */
+function base64Lines(value: string): string {
+  return (Buffer.from(value, "utf8").toString("base64").match(/.{1,76}/g) ?? []).join("\r\n");
+}
+
 export function buildSmtpData(input: {
   from: string;
   to: string;
   subject: string;
   text: string;
+  html?: string;
 }): string {
   const date = new Date().toUTCString();
   const subject = input.subject.replace(/\r|\n/g, " ").trim();
   const text = input.text.replace(/\r\n/g, "\n").replace(/\n/g, "\r\n");
-  return [
+  const head = [
     `From: ${input.from}`,
     `To: ${input.to}`,
     `Subject: ${subject}`,
     `Date: ${date}`,
     "MIME-Version: 1.0",
-    "Content-Type: text/plain; charset=utf-8",
+  ];
+  if (!input.html) {
+    return [...head, "Content-Type: text/plain; charset=utf-8", "", text, ""].join("\r\n");
+  }
+  const boundary = `vantage-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return [
+    ...head,
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
     "",
-    text,
+    `--${boundary}`,
+    "Content-Type: text/plain; charset=utf-8",
+    "Content-Transfer-Encoding: base64",
+    "",
+    base64Lines(input.text),
+    `--${boundary}`,
+    "Content-Type: text/html; charset=utf-8",
+    "Content-Transfer-Encoding: base64",
+    "",
+    base64Lines(input.html),
+    `--${boundary}--`,
     "",
   ].join("\r\n");
 }

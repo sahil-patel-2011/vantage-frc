@@ -11,7 +11,8 @@ const SCAN = join(APP, "vantage-scan");
 // (join-team.css) outside any product workspace. The outage console (status/outage) is
 // opened while the database is down and brings its own small stylesheet, no product shell.
 // Account recovery (account-recovery) is a signed-out page in the sign-in card, like sign-in.
-const SKIP = new Set(["win-kit", "lovat-kit", "agent-kit", "api", "vantage-scan", ".well-known", "join-team", "access-unavailable", "status", "account-recovery"]);
+// brand serves PNGs (home-screen icon, email logo): image routes, no page to style.
+const SKIP = new Set(["win-kit", "lovat-kit", "agent-kit", "api", "vantage-scan", ".well-known", "join-team", "access-unavailable", "status", "account-recovery", "brand"]);
 
 describe("vantage scan hub overlays", () => {
   const hubs = readdirSync(APP).filter((name) => {

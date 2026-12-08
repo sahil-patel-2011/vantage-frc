@@ -4,7 +4,6 @@
   "description": "FRC scouting, strategy, engineering, and event operations",
   "id": "/offline",
   "start_url": "/offline",
-
   "scope": "/",
   "display": "standalone",
   "background_color": "#eef2f7",
@@ -14,6 +13,12 @@
       "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]

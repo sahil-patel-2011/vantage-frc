@@ -8,6 +8,8 @@ import "../../app/marketing-motion.css";
 // The public site's one system (home, features, cost, header, menu, footer, waitlist). Last, so the
 // older sheets above never decide how the rebuilt pages look.
 import "../../app/marketing-site.css";
+// The home page's season story: the pinned window that changes as you scroll.
+import "../../app/marketing-story.css";
 
 /** Side-effect module: marketing pages import this so product routes do not. */
 export {};
