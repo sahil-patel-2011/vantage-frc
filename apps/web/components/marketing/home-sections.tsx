@@ -1,5 +1,6 @@
 import { BuildIllustration, LearnIllustration, PlanIllustration, ScoutIllustration } from "./illustrations";
 import { MIcon, type MIconName } from "./marketing-icons";
+import { StoryScroll } from "./story-scroll";
 
 /**
  * The home page after the hero: the season in four parts, each part in depth, then what a team
@@ -55,8 +56,6 @@ type Depth = {
   points: [string, string][];
   link?: { href: string; label: string };
   figure: React.ReactNode;
-  flipped?: boolean;
-  band?: boolean;
 };
 
 const DEPTH: Depth[] = [
@@ -87,8 +86,6 @@ const DEPTH: Depth[] = [
     ],
     link: { href: "/features/strategy", label: "Scouting and strategy" },
     figure: <ScoutIllustration />,
-    flipped: true,
-    band: true,
   },
   {
     id: "build",
@@ -116,46 +113,79 @@ const DEPTH: Depth[] = [
     ],
     link: { href: "/features#learn", label: "See learning" },
     figure: <LearnIllustration />,
-    flipped: true,
-    band: true,
   },
 ];
 
+/**
+ * The four parts as one story. On a wide screen the copy scrolls on the left while one window
+ * stays pinned on the right and changes to the part you are reading (story-scroll.tsx); the
+ * dots under it jump to a part. On a phone each part keeps its own illustration under its copy.
+ * The window is decoration — the same pictures are in the page for every reader — so it is
+ * hidden from screen readers.
+ */
 export function DepthSections() {
   return (
-    <>
-      {DEPTH.map((part) => (
-        <section
-          className={`mx-section${part.band ? " mx-band" : ""}`}
-          id={part.id}
-          key={part.id}
-          aria-labelledby={`mx-${part.id}-title`}
-        >
-          <div className={`mx-wrap mx-feature${part.flipped ? " is-flipped" : ""}`}>
-            <div className="mx-feature-copy">
-              <p className="mx-eyebrow">{part.eyebrow}</p>
-              <h2 className="mx-h2" id={`mx-${part.id}-title`}>
-                {part.title}
-              </h2>
-              <p className="mx-lead">{part.lead}</p>
-              <ul className="mx-points">
-                {part.points.map(([title, copy]) => (
-                  <li key={title}>
-                    <strong>{title}</strong> {copy}
-                  </li>
-                ))}
-              </ul>
-              {part.link ? (
-                <a className="mx-link" href={part.link.href}>
-                  {part.link.label}
-                </a>
-              ) : null}
+    <section className="mx-section mx-story" aria-label="Each part of the season" data-story="">
+      <div className="mx-wrap mx-story-grid">
+        <div className="mx-story-steps">
+          {DEPTH.map((part, index) => (
+            <article className="mx-story-step" id={part.id} key={part.id} data-story-step={index} aria-labelledby={`mx-${part.id}-title`}>
+              <div className="mx-feature-copy">
+                <p className="mx-eyebrow">{part.eyebrow}</p>
+                <h2 className="mx-h2" id={`mx-${part.id}-title`}>
+                  {part.title}
+                </h2>
+                <p className="mx-lead">{part.lead}</p>
+                <ul className="mx-points">
+                  {part.points.map(([title, copy]) => (
+                    <li key={title}>
+                      <strong>{title}</strong> {copy}
+                    </li>
+                  ))}
+                </ul>
+                {part.link ? (
+                  <a className="mx-link" href={part.link.href}>
+                    {part.link.label}
+                  </a>
+                ) : null}
+              </div>
+              <div className="mx-story-inline">{part.figure}</div>
+            </article>
+          ))}
+        </div>
+        <div className="mx-story-stage" aria-hidden="true">
+          <div className="mx-window mx-story-window">
+            <div className="mx-window-bar">
+              <i />
+              <i />
+              <i />
+              {DEPTH.map((part, index) => (
+                <b key={part.id} data-story-screen={index}>
+                  Vantage · {part.eyebrow}
+                </b>
+              ))}
             </div>
-            {part.figure}
+            <div className="mx-story-screens">
+              {DEPTH.map((part, index) => (
+                <div className="mx-story-screen" key={part.id} data-story-screen={index}>
+                  {part.figure}
+                </div>
+              ))}
+            </div>
           </div>
-        </section>
-      ))}
-    </>
+          <ol className="mx-story-dots">
+            {DEPTH.map((part, index) => (
+              <li key={part.id} data-story-screen={index}>
+                <a href={`#${part.id}`} tabIndex={-1}>
+                  {part.eyebrow}
+                </a>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+      <StoryScroll />
+    </section>
   );
 }
 

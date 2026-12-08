@@ -10,6 +10,7 @@ import {
   resolveAuthBaseURL,
 } from "./access-policy";
 import { createEmailProvider } from "./email";
+import { textToEmailHtml } from "./email-layout";
 
 /**
  * Email notification categories.
@@ -306,11 +307,10 @@ function appendUnsubscribeFooterHtml(html: string, token: string, category: Emai
   const all = escapeHtml(buildUnsubscribeUrl(token, "all"));
   const prefs = escapeHtml(buildPreferencesUrl());
   return `${html.trim()}
-<hr style="border:none;border-top:1px solid #ccc;margin:16px 0" />
-<p style="font-size:12px;color:#666">
-  <a href="${prefs}">Manage email preferences</a> ·
-  <a href="${unsub}">Unsubscribe from ${escapeHtml(categoryLabel(category))}</a> ·
-  <a href="${all}">Unsubscribe from all Vantage emails</a>
+<p class="v-muted" style="margin:24px 0 0;padding-top:16px;border-top:1px solid #e6e8ec;font-size:12px;line-height:1.6;color:#7a8494">
+  <a href="${prefs}" style="color:#7a8494">Email preferences</a> ·
+  <a href="${unsub}" style="color:#7a8494">Unsubscribe from ${escapeHtml(categoryLabel(category))}</a> ·
+  <a href="${all}" style="color:#7a8494">Unsubscribe from all</a>
 </p>`;
 }
 
@@ -342,15 +342,14 @@ export async function sendOptInEmail(
   if (!recipient.email?.trim()) return { status: "skipped", reason: "no_email" };
 
   const body = appendUnsubscribeFooter(input.text, recipient.unsubscribeToken, input.category);
-  const htmlBody = input.html
-    ? appendUnsubscribeFooterHtml(input.html, recipient.unsubscribeToken, input.category)
-    : undefined;
+  // Every Vantage notification gets the Vantage layout; a text-only one is set as paragraphs.
+  const htmlBody = appendUnsubscribeFooterHtml(input.html ?? textToEmailHtml(input.text), recipient.unsubscribeToken, input.category);
   try {
     await createEmailProvider().sendFreeform({
       to: recipient.email,
       subject: input.subject,
       text: body,
-      ...(htmlBody ? { html: htmlBody } : {}),
+      html: htmlBody,
     });
     return { status: "sent" };
   } catch (error) {
@@ -521,9 +520,7 @@ export async function sendBulkOptInEmail(
           to: row.email,
           subject: input.subject,
           text: appendUnsubscribeFooter(input.text, row.unsubscribeToken, input.category),
-          ...(input.html
-            ? { html: appendUnsubscribeFooterHtml(input.html, row.unsubscribeToken, input.category) }
-            : {}),
+          html: appendUnsubscribeFooterHtml(input.html ?? textToEmailHtml(input.text), row.unsubscribeToken, input.category),
         });
         result.sent += 1;
       } catch {

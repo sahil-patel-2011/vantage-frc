@@ -31,6 +31,7 @@ export const APP_ROUTE_ROOTS: ReadonlySet<string> = new Set([
   "battery-rotation",
   "bin-shelf-locator",
   "bom-cost-rollup",
+  "brand",
   "briefing",
   "bringup",
   "budget",

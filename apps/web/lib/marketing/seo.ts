@@ -67,8 +67,9 @@ export function rootMarketingMetadata(): Metadata {
       images: [OG_IMAGE.url],
     },
     robots: { index: true, follow: true },
-    icons: { icon: "/icon.svg", apple: "/icon.svg" },
-    appleWebApp: { capable: true, title: "Vantage" },
+    // iOS ignores an SVG home-screen icon and used a screenshot of the page instead.
+    icons: { icon: "/icon.svg", apple: "/brand/apple-touch-icon.png" },
+    appleWebApp: { capable: true, title: "Vantage", statusBarStyle: "default" },
   };
 }
 

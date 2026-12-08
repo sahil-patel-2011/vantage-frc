@@ -14,6 +14,7 @@ import {
   resolveAuthBaseURL,
   shouldDeliverOutboundEmail,
 } from "./access-policy";
+import { brandedEmailHtml, renderEmail, textToEmailHtml } from "./email-layout";
 import { gmailSmtpFrom, sendGmailSmtp } from "./gmail-smtp";
 import { inviteLifetimeWords } from "./invite-policy";
 import { roleHint, roleLabel } from "./role-words";
@@ -88,7 +89,7 @@ async function assertResendAccepted(response: Response) {
  * "expires Sat, 12 Oct 2026 19:48:00 GMT"; it now names the access in the app's words, says
  * what that access can do and who invited them, and how long the link works.
  */
-export function inviteEmailContent(message: InviteEmail, now = Date.now()): { subject: string; text: string } {
+export function inviteEmailContent(message: InviteEmail, now = Date.now()): { subject: string; text: string; html: string } {
   const acceptUrl = inviteAcceptUrl(message.token);
   const access = roleLabel(message.role);
   const hint = roleHint(message.role);
@@ -103,14 +104,50 @@ export function inviteEmailContent(message: InviteEmail, now = Date.now()): { su
     timeZoneName: "short",
   });
   const opening = `${inviter ? `${inviter} invited you` : "You were invited"} to join ${message.organization} on Vantage as ${access}.`;
+  const lifetime = `This link works for ${inviteLifetimeWords(hoursLeft)} (until ${until}). If it stops working, ask whoever invited you to send a new one.`;
   return {
     subject: `Join ${message.organization} on Vantage`,
     text:
       `${opening}${hint ? ` ${access} access: ${hint}` : ""}\n\n` +
       `Sign in with ${message.email}, then open this link to accept:\n${acceptUrl}\n\n` +
-      `This link works for ${inviteLifetimeWords(hoursLeft)} (until ${until}). If it stops working, ask whoever invited you to send a new one.\n` +
+      `${lifetime}\n` +
       "If you were not expecting this, you can ignore it.",
+    html: renderEmail(
+      {
+        preheader: opening,
+        heading: `Join ${message.organization}`,
+        bodyHtml: textToEmailHtml(`${opening}${hint ? `\n\n${access} access: ${hint}` : ""}\n\nSign in with ${message.email}, then accept below.`),
+        action: { label: "Accept invitation", href: acceptUrl },
+        footnote: `${lifetime} If you were not expecting this, you can ignore it.`,
+      },
+      resolveAuthBaseURL(),
+    ),
   };
+}
+
+const OTP_TEXT = (otp: string) =>
+  `Your Vantage verification code is ${otp}. It expires in 30 minutes. If you did not request this, you can ignore this email.`;
+
+/** The sign-in code email: the code, large, and what to do with it. */
+export function otpEmailHtml(otp: string): string {
+  return renderEmail(
+    {
+      preheader: `Your code is ${otp}`,
+      heading: "Your verification code",
+      bodyHtml: textToEmailHtml("Enter this code in Vantage to continue. It expires in 30 minutes."),
+      code: otp,
+      footnote: "If you did not ask for this code, you can ignore this email. Nobody can sign in without it.",
+    },
+    resolveAuthBaseURL(),
+  );
+}
+
+/** A security notice (new sign-in, changed email) in the same layout as every other email. */
+export function securityNoticeHtml(notice: SecurityNotice): string {
+  return renderEmail(
+    { preheader: notice.subject, heading: notice.subject, bodyHtml: textToEmailHtml(notice.message) },
+    resolveAuthBaseURL(),
+  );
 }
 
 export class ResendEmailProvider implements EmailProvider {
@@ -135,12 +172,13 @@ export class ResendEmailProvider implements EmailProvider {
       from: this.from,
       to: [message.email],
       subject: "Your Vantage verification code",
-      text: `Your Vantage verification code is ${message.otp}. It expires in 30 minutes. If you did not request this, you can ignore this email.`,
+      text: OTP_TEXT(message.otp),
+      html: otpEmailHtml(message.otp),
     });
   }
   async sendInvite(message: InviteEmail) {
-    const { subject, text } = inviteEmailContent(message);
-    await this.postEmail({ from: this.from, to: [message.email], subject, text });
+    const { subject, text, html } = inviteEmailContent(message);
+    await this.postEmail({ from: this.from, to: [message.email], subject, text, html });
   }
   async sendSecurityNotice(message: SecurityNotice) {
     await this.postEmail({
@@ -148,6 +186,7 @@ export class ResendEmailProvider implements EmailProvider {
       to: [message.email],
       subject: message.subject,
       text: message.message,
+      html: securityNoticeHtml(message),
     });
   }
   async sendFreeform(message: FreeformEmail) {
@@ -156,7 +195,9 @@ export class ResendEmailProvider implements EmailProvider {
       to: [message.to],
       subject: message.subject,
       text: message.text,
-      ...(message.html ? { html: message.html } : {}),
+      // Team-written plain text (a sponsor pitch) goes as the team wrote it; Vantage's own
+      // notifications carry HTML and get the Vantage layout around it.
+      ...(message.html ? { html: brandedEmailHtml(message, resolveAuthBaseURL()) } : {}),
     });
   }
 }
@@ -180,9 +221,9 @@ export class GmailSmtpEmailProvider implements EmailProvider {
     private readonly appPassword: string,
     private readonly from: string,
   ) {}
-  private async send(to: string, subject: string, text: string) {
+  private async send(to: string, subject: string, text: string, html?: string) {
     try {
-      await sendGmailSmtp({ user: this.user, appPassword: this.appPassword, from: this.from, to, subject, text });
+      await sendGmailSmtp({ user: this.user, appPassword: this.appPassword, from: this.from, to, subject, text, html });
     } catch (error) {
       // A second Gmail account (GMAIL_SMTP_FALLBACK_USER / _APP_PASSWORD) keeps codes flowing
       // when the first is locked, over its daily limit, or its app password was revoked.
@@ -196,25 +237,27 @@ export class GmailSmtpEmailProvider implements EmailProvider {
         to,
         subject,
         text,
+        html,
       });
     }
   }
   async sendOtp(message: OtpEmail) {
-    await this.send(
-      message.email,
-      "Your Vantage verification code",
-      `Your Vantage verification code is ${message.otp}. It expires in 30 minutes. If you did not request this, you can ignore this email.`,
-    );
+    await this.send(message.email, "Your Vantage verification code", OTP_TEXT(message.otp), otpEmailHtml(message.otp));
   }
   async sendInvite(message: InviteEmail) {
-    const { subject, text } = inviteEmailContent(message);
-    await this.send(message.email, subject, text);
+    const { subject, text, html } = inviteEmailContent(message);
+    await this.send(message.email, subject, text, html);
   }
   async sendSecurityNotice(message: SecurityNotice) {
-    await this.send(message.email, message.subject, message.message);
+    await this.send(message.email, message.subject, message.message, securityNoticeHtml(message));
   }
   async sendFreeform(message: FreeformEmail) {
-    await this.send(message.to, message.subject, message.text);
+    await this.send(
+      message.to,
+      message.subject,
+      message.text,
+      message.html ? brandedEmailHtml(message, resolveAuthBaseURL()) : undefined,
+    );
   }
 }
 
