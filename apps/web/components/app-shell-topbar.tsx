@@ -176,6 +176,8 @@ export function AppShellTopbar({
             }}
           >
             {me.image ? <img src={me.image} alt="" /> : initial === "?" ? <PersonGlyph /> : initial}
+            {/* On a phone the bell is inside this menu; the dot says something is waiting. */}
+            {unreadCount >= 1 ? <i className="soft-avatar-dot" aria-hidden="true" /> : null}
           </button>
           <AppShellAccountMenu
             open={accountMenuOpen}
@@ -184,6 +186,7 @@ export function AppShellTopbar({
             orgId={orgId}
             rolePlanCue={rolePlanCue}
             minimal={minimal}
+            unreadCount={unreadCount}
             signingOut={signingOut}
             onClose={onCloseAccount}
             onSignOut={onSignOut}

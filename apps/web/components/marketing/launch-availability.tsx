@@ -33,6 +33,6 @@ export function LaunchAvailability({ className = "mx-hero-note" }: { className?:
   const open = usePublicSignupOpen();
   return <p className={className} data-testid="launch-availability">
     {open ? <>Team signup is open. <a href="/signin">Create your account</a></>
-      : <>Existing teams can sign in. <a href={EARLY_ACCESS_HREF}>Contact us for early access</a> while public registration is being prepared.</>}
+      : <>New team? <a href={EARLY_ACCESS_HREF}>Contact us for early access</a>.</>}
   </p>;
 }

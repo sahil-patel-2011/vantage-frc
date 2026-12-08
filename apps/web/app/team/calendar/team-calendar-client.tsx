@@ -144,6 +144,8 @@ export default function TeamCalendarClient({ embedded = false }: { embedded?: bo
   }, []);
   const [anchor, setAnchor] = useState(() => new Date());
   const [quickDay, setQuickDay] = useState<string | null>(null);
+  // List opens at today, as Calendar does; earlier days are one tap up.
+  const [showEarlier, setShowEarlier] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [competitionKey, setCompetitionKey] = useState<string | null>(null);
   const [competitionBusy, setCompetitionBusy] = useState(false);
@@ -353,6 +355,8 @@ export default function TeamCalendarClient({ embedded = false }: { embedded?: bo
     }
     return [...focused, ...rest];
   }, [days, githubItems, taskDayKeys, quickDay]);
+  const earlierDays = quickDay || showEarlier ? 0 : listDays.filter((bucket) => bucket.day < todayKey).length;
+  const shownDays = earlierDays ? listDays.filter((bucket) => bucket.day >= todayKey) : listDays;
   const upcoming = useMemo(() => upcomingEvents(filtered, new Date(), 6), [filtered]);
   const weekCells = useMemo(() => buildWeekCells(anchor, filtered), [anchor, filtered]);
   const dayCells = useMemo(() => buildDayCells(anchor, filtered), [anchor, filtered]);
@@ -669,9 +673,7 @@ export default function TeamCalendarClient({ embedded = false }: { embedded?: bo
                   Clear day focus
                 </button>
               </div>
-            ) : (
-              <p className="tc-muted tc-list-hint">Grouped by day</p>
-            )}
+            ) : null}
             <div className="tc-toolbar-links">
               {taskCounts.open > 0 ? (
                 <a className="tc-task-summary" href="/todos">
@@ -730,7 +732,14 @@ export default function TeamCalendarClient({ embedded = false }: { embedded?: bo
                     )}
                   </div>
                 ) : (
-                  listDays.map((bucket) => (
+                  <>
+                  {earlierDays ? (
+                    <button type="button" className="tc-text-link tc-show-earlier" onClick={() => setShowEarlier(true)}>
+                      {`Show ${earlierDays} earlier ${earlierDays === 1 ? "day" : "days"}`}
+                    </button>
+                  ) : null}
+                  {shownDays.length === 0 ? <p className="tc-muted">Nothing coming up.</p> : null}
+                  {shownDays.map((bucket) => (
                     <div
                       key={bucket.day}
                       className={["tc-day", quickDay === bucket.day ? "focused" : ""].filter(Boolean).join(" ")}
@@ -775,7 +784,8 @@ export default function TeamCalendarClient({ embedded = false }: { embedded?: bo
                         bucket.items.map((event) => renderEventCard(event))
                       )}
                     </div>
-                  ))
+                  ))}
+                  </>
                 )
               ) : null}
 

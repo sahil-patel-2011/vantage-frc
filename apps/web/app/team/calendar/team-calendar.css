@@ -159,14 +159,16 @@
   outline: 2px solid var(--tc-accent, var(--accent));
   outline-offset: 2px;
 }
+/* An event is a row with its calendar colour down the left edge, not a bordered card inside the
+   day's panel. */
 .tc-event {
   display: grid;
-  gap: 6px;
-  padding: 12px 13px;
-  border: 1px solid var(--line);
-  border-radius:var(--radius-sm);
-  background: color-mix(in srgb, var(--bg) 55%, var(--surface));
+  gap: 8px;
+  padding: 12px 14px;
+  border: 0;
   border-left: 3px solid var(--tc-accent, var(--accent));
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
 }
 .tc-event-top {
   display: flex;
@@ -498,44 +500,48 @@
   cursor: pointer;
 }
 
-.tc-rsvp {
+/* RSVP: one segmented control (Going · Maybe · No), the choice raised like an iOS segment. */
+.tc-rsvp-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  align-items: center;
+  gap: 8px 12px;
+}
+.tc-rsvp {
+  display: inline-grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  padding: 2px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
 .tc-rsvp-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius:var(--radius-pill);
-  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
-  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
-  color: var(--accent);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 700;
+  min-height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: 600 13px/1 var(--font-sans);
   cursor: pointer;
 }
-.tc-rsvp-btn.soft {
-  border-color: var(--line);
-  background: var(--bg);
-  color: var(--muted);
-}
 .tc-rsvp-btn.active {
-  background: var(--accent);
-  border-color: transparent;
-  /* --app-accent-ink, not #fff: the dark-theme accent is a light blue. */
-  color: var(--accent-ink);
-}
-.tc-rsvp-btn.soft.active {
-  background: color-mix(in srgb, var(--ink) 12%, var(--surface));
+  background: var(--surface);
   color: var(--ink);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 16%, transparent);
 }
-.tc-rsvp-btn span {
+.tc-rsvp-btn.active:first-child {
+  color: var(--accent);
+}
+.tc-rsvp-count {
+  color: var(--muted);
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
-  opacity: 0.85;
+}
+@media (pointer: coarse) {
+  .tc-rsvp-btn {
+    min-height: 44px;
+  }
 }
 
 .tc-quick-add {
@@ -971,13 +977,8 @@
  * ------------------------------------------------------------------ */
 
 .tc-event-tools {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
   flex: none;
-}
-.tc-event-tools .tc-text-btn:first-child {
-  color: var(--accent);
+  margin: -8px -8px -8px 0;
 }
 
 .tc-repeat-badge {
@@ -1392,3 +1393,9 @@
 .tc-added { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, #16a34a 10%, var(--surface)); color: #166534; font-weight: 600; font-size: 14px; }
 
 .tc-quick-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* "Show 3 earlier days": the list opens at today, and the past is one quiet tap above it. */
+.tc-show-earlier {
+  justify-self: start;
+  min-height: 44px;
+}

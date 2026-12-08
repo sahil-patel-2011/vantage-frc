@@ -153,6 +153,8 @@ export function AppShellSearchPalette({
               <Icon name="x" />
             </button>
           ) : null}
+          {/* A phone has no Escape key: Cancel beside the field, as in every iPhone search. */}
+          <button type="button" className="search-palette-cancel" onClick={onClose}>Cancel</button>
         </div>
         {/* Rows are reached with the arrow keys from the field, so the list itself is not a Tab stop. */}
         <div className="search-palette-results soft-nav-results" tabIndex={-1}>

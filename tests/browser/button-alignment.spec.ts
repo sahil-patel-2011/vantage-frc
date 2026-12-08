@@ -12,8 +12,9 @@ for (const width of [390, 1440]) {
       await page.goto(route);
       await waitForLoadingGone(page);
       for (const label of ["Ask AI", "Notifications"]) {
-        // Desktop keeps AI in the menu; the visible topbar controls stay centered.
-        if (label === "Ask AI" && width >= 1024) continue;
+        // Ask AI is the search field's row now; on a phone Notifications is the account menu's
+        // first row, so the top bar's bell is a desktop control.
+        if (label === "Ask AI" || (label === "Notifications" && width < 1100)) continue;
         const surface = page.locator(".soft-topbar");
         const control = surface.getByRole("link", { name: new RegExp("^" + label) });
         await expect(control).toBeVisible();

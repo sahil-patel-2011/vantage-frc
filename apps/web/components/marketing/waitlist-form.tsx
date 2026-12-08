@@ -238,10 +238,10 @@ export function WaitlistForm({
   const choice = (
     <div className="waitlist-intent" role="radiogroup" aria-label="What do you need?">
       <button type="button" role="radio" aria-checked={intent === "setup"} onClick={() => setIntent("setup")}>
-        Get my team set up
+        Set up my team
       </button>
       <button type="button" role="radio" aria-checked={intent === "member"} onClick={() => setIntent("member")}>
-        My team already uses Vantage
+        Already on Vantage
       </button>
     </div>
   );
