@@ -7,6 +7,7 @@ import { EmptyState, askConfirm } from "../../../components/ui";
 import { alumniShellCopy, classifyAlumniShell } from "../../../lib/alumni";
 import { FEATURE_API_TIMEOUT_MS } from "../../../lib/nav/resolve-org";
 import { getFeatureSnapshot, putFeatureSnapshot } from "../../../lib/offline/feature-cache";
+import { LoadingLines } from "../../../components/ui/skeleton";
 
 type Alum = {
   id: string;
@@ -254,7 +255,7 @@ export default function AlumniClient({ orgId }: { orgId: string }) {
       <OfflineBanner feature="Alumni" fromCache={fromCache} cachedAt={cachedAt} />
 
       {message && <p role="status" className="telemetry-status">{message}</p>}
-      {loading && !snapshotRef.current && <p className="app-muted">Loading alumni network…</p>}
+      {loading && !snapshotRef.current && <LoadingLines label="Loading alumni network…" />}
 
       {(!loading || snapshotRef.current) && (
         <section className="admin-grid">

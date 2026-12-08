@@ -4,6 +4,7 @@ import type { WidgetPayload } from "../../../lib/dashboard/snapshot";
 import { Button } from "../../../components/ui";
 import { withOrgHref } from "../../../lib/nav/product-nav";
 import { WidgetsLoadedContext } from "./widgets-loaded";
+import { LoadingLines } from "../../../components/ui/skeleton";
 
 export function ScoutingCoverageCard({ payload, orgId }: { payload?: WidgetPayload; orgId: string }) {
   const hasEvent = payload?.status === "live";
@@ -17,7 +18,7 @@ export function ScoutingCoverageCard({ payload, orgId }: { payload?: WidgetPaylo
   };
   const href = (tab: string, kind: string) => withOrgHref(`/competition?tab=${tab}&scoutTab=${kind}${hasEvent ? "" : "&mode=free"}`, orgId);
   return <article className="dash-widget app-card dash-scout-card" aria-busy={loading}><header><h2>Scouting</h2></header>
-    {loading ? <p role="status">Loading scouting coverage…</p> : unavailable ? <>
+    {loading ? <LoadingLines label="Loading scouting coverage…" /> : unavailable ? <>
       <p role="status">{payload?.message || "Scouting coverage could not load."}</p>
       <Button type="button" variant="secondary" onClick={() => window.dispatchEvent(new Event("vantage:dashboard-refresh"))}>Refresh data</Button>
     </> : <>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { LoadingLines } from "../../../components/ui/skeleton";
 
 type AuthPolicy = {
   allowPassword: boolean;
@@ -144,7 +145,7 @@ export default function PostureClient({ orgId }: { orgId: string }) {
       </header>
 
       {message && <p role="status" className="telemetry-status">{message}</p>}
-      {loading && <p className="app-muted">Loading posture…</p>}
+      {loading && <LoadingLines label="Loading posture…" />}
 
       {!loading && posture && (
         <>

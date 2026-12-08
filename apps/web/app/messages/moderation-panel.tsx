@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, EmptyState, askConfirm } from "../../components/ui";
 import { withOrgHref } from "../../lib/nav/product-nav";
 import "./moderation.css";
+import { LoadingLines } from "../../components/ui/skeleton";
 
 type Report = {
   id: string;
@@ -89,7 +90,7 @@ export function ModerationPanel({ orgId }: { orgId: string }) {
     }
   }
 
-  if (state.kind === "loading") return <p className="app-muted" aria-busy="true">Loading reports…</p>;
+  if (state.kind === "loading") return <LoadingLines label="Loading reports…" />;
   if (state.kind === "error") return <p role="status">{state.message}</p>;
   if (!state.canModerate) {
     return (

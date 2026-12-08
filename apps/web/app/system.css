@@ -71,7 +71,8 @@
   --title-display: clamp(26px, 3.2vw, 34px);
   --tracking-tight: -.02em;
   --tracking-display: -.03em;
-  --tracking-kicker: .06em;
+  /* Kickers are sentence case; open tracking only ever suited capitals. */
+  --tracking-kicker: 0;
   --control-h: 44px;
   --control-h-sm: 36px;
   --radius-control: 12px;
@@ -444,9 +445,9 @@ html[data-motion="reduced"] {
 }
 :where(.breadcrumbs) {
   font-size: var(--text-2xs);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
+  text-transform: none;
 }
 /* A crumb that links up a level ("Business / Season Costs") was the browser's blue underline. */
 .breadcrumbs a {
@@ -499,9 +500,9 @@ html[data-motion="reduced"] {
 :where(.module-page, .app-card, .soft-panel, .dash-widget, body.has-app-shell) h5,
 :where(.module-page, .app-card, .soft-panel, .dash-widget, body.has-app-shell) h6 {
   font-size: var(--text-xs);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
+  text-transform: none;
   color: var(--muted);
 }
 /* h1 keeps whatever size the page gives it — only the leading and tracking are
@@ -834,9 +835,9 @@ main.content:has(> h1:only-child) > h1 {
   margin: 0 16px 0 0 !important;
   color: var(--muted) !important;
   font-size: var(--text-2xs, 11px) !important;
-  font-weight: 700 !important;
+  font-weight: 600 !important;
   letter-spacing: var(--tracking-kicker, .06em);
-  text-transform: uppercase;
+  text-transform: none;
 }
 :is(body.has-app-shell, .scouting-product) section[aria-label="Next actions"]:has(a.edc-next-action) :where(ol, ul) {
   display: inline-flex !important;
@@ -935,9 +936,9 @@ main.content:has(> h1:only-child) > h1 {
 :where(.app-card, .soft-panel, .module-page) th {
   color: var(--muted);
   font-size: var(--text-2xs);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 /* --- Marketing pages -------------------------------------------------------

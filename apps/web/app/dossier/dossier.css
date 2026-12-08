@@ -55,8 +55,8 @@
 .dossier-group h3{
   margin:0 0 10px;
   font-size:var(--title-4);
-  letter-spacing:.04em;
-  text-transform:uppercase;
+  letter-spacing:0;
+  text-transform:none;
   color:var(--muted);
 }
 .dossier-fact-grid{

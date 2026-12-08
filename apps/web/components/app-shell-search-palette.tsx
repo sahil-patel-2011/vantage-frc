@@ -192,6 +192,7 @@ export function AppShellSearchPalette({
             <span><kbd>↑</kbd><kbd>↓</kbd> move</span>
             <span><kbd>↵</kbd> open</span>
             <span><kbd>esc</kbd> close</span>
+            <span><kbd>G</kbd><kbd>1</kbd>–<kbd>5</kbd> places</span>
           </p>
           <button type="button" className="search-palette-full" onClick={search.openFullSearch}>
             {search.queryActive ? `Open full search for “${search.query.trim()}”` : "Open full search"}

@@ -57,9 +57,11 @@
   text-align: left;
   transition: transform var(--dur-fast, 0.15s) var(--ease-settle, ease), box-shadow var(--dur-fast, 0.15s) ease;
 }
-.photos-tile:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+@media (hover: hover) and (pointer: fine) {
+  .photos-tile:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+  }
 }
 .photos-tile:focus-visible {
   outline: 2px solid var(--accent, #2563eb);

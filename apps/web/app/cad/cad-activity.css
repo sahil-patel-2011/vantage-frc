@@ -46,9 +46,9 @@
   border-bottom: none;
 }
 .cad-activity-source {
-  font: 700 11px/1 var(--font-source-sans), ui-sans-serif;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font: 600 12px/1 var(--font-source-sans), ui-sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
   padding: 4px 7px;
   border-radius:var(--radius-pill);
   border: 1px solid var(--line);
@@ -220,9 +220,9 @@
 .cad-step-status {
   flex: 0 0 auto;
   color: var(--muted);
-  font: 600 11px/1 var(--font-source-sans), ui-sans-serif;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font: 600 12px/1 var(--font-source-sans), ui-sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
 }
 .cad-step--failed .cad-step-index,
 .cad-step--failed .cad-step-status {
@@ -248,9 +248,9 @@
 }
 .cad-tools-group h3 {
   margin: 0 0 6px 0;
-  font:700 var(--text-xs)/1 var(--font-source-sans), ui-sans-serif;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font:600 var(--text-xs)/1 var(--font-source-sans), ui-sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--muted);
 }
 .cad-tools-group ul {
@@ -284,9 +284,9 @@
   padding: 3px 7px;
   border-radius:var(--radius-pill);
   border: 1px solid currentColor;
-  font: 700 11px/1 var(--font-source-sans), ui-sans-serif;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font: 600 12px/1 var(--font-source-sans), ui-sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
   white-space: nowrap;
 }
 .cad-tool-badge--onshape {

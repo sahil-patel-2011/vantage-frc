@@ -3,7 +3,7 @@
 .gwe-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-end}
 .gwe-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:16px}
 .gwe-kpi{display:grid;gap:2px;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-sm)}
-.gwe-kpi span{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase}
+.gwe-kpi span{font-size:12px;font-weight:600;color:var(--muted);text-transform:none}
 .gwe-kpi strong{font-size:22px;font-weight:700}
 .gwe-layout{display:grid;grid-template-columns:280px minmax(0,1fr) 300px;gap:14px;align-items:start}
 .gwe-templates,.gwe-drafts{display:grid;gap:8px}
@@ -17,7 +17,7 @@
 .gwe-field small{font-size:11px;color:var(--muted)}
 .gwe-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .gwe-preview{display:grid;gap:10px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--radius-sm)}
-.gwe-status{display:inline-flex;padding:2px 8px;border-radius:var(--radius-pill);font-size:11px;font-weight:800;text-transform:uppercase;color:var(--muted);background:var(--surface-2)}
+.gwe-status{display:inline-flex;padding:2px 8px;border-radius:var(--radius-pill);font-size:12px;font-weight:600;text-transform:none;color:var(--muted);background:var(--surface-2)}
 .gwe-prov{display:grid;gap:6px}
 .gwe-prov ul{margin:0;padding:0;list-style:none;display:grid;gap:6px}
 .gwe-prov li{display:grid;gap:2px;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:var(--radius-xs)}

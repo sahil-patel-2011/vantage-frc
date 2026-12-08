@@ -14,8 +14,8 @@
 .ai-keys-page .ai-keys-shell .eyebrow,
 .ai-keys-page .ai-keys-billing .eyebrow {
   font-size: 0.72rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   opacity: 1;
 }
 
@@ -193,8 +193,8 @@
 
 .ai-keys-page .ai-keys-any .eyebrow {
   font-size: 0.72rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   opacity: 1;
 }
 

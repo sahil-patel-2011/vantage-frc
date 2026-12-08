@@ -92,6 +92,7 @@ function useWarmHandoffPanel() {
 import { PitProgress } from "./pit-progress";
 import { ScoutActionHistoryView } from "./scout-action-history";
 import { issueForField } from "../../lib/scouting/invalid-fields";
+import { sentenceCase } from "../../lib/ui/sentence-case";
 
 const CONFIDENCE_OPTIONS = [
   { value: "high", label: "Sure" },
@@ -539,7 +540,7 @@ return (
                         data?.schemas.find((item) => item.type === "match")?.definition.fields,
                       )}
                     </span>
-                    <span className={`scout-conflict-status ${status}`}>{status}</span>
+                    <span className={`scout-conflict-status ${status}`}>{sentenceCase(status)}</span>
                   </div>
                   {status === "open" ? (
                     <>

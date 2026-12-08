@@ -257,7 +257,7 @@ body.has-app-shell.dash-editing .soft-island{display:none !important}
 .dash-board-chip svg{flex:none;width:12px;height:12px;color:var(--muted)}
 .dash-board-chip em,.dash-board-menu em{
   padding:3px 7px;border-radius:var(--radius-pill);background:var(--accent-soft);color:var(--accent);
-  font:700 11px/1 var(--font-source-sans),system-ui;font-style:normal;letter-spacing:.04em;text-transform:uppercase;
+  font:600 12px/1 var(--font-source-sans),system-ui;font-style:normal;letter-spacing:0;text-transform:none;
 }
 .dash-board-chip:hover:not(:disabled){border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
 .dash-board-chip:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
@@ -354,7 +354,7 @@ body.has-app-shell.dash-editing .soft-island{display:none !important}
 .dash-sheet-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 12px 16px}
 .dash-sheet-list section>h3{
   margin:14px 4px 6px;color:var(--muted);
-  font:700 11px/1 var(--font-source-sans),system-ui;letter-spacing:.06em;text-transform:uppercase;
+  font:600 12px/1 var(--font-source-sans),system-ui;letter-spacing:0;text-transform:none;
 }
 .dash-sheet-list ul{display:grid;gap:6px;margin:0;padding:0;list-style:none}
 .dash-sheet-item{

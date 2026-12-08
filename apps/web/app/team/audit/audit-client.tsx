@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { LoadingLines } from "../../../components/ui/skeleton";
 
 type AuditEvent = {
   category: "membership" | "auth";
@@ -87,7 +88,7 @@ export default function AuditLogClient({ orgId }: { orgId: string }) {
           : `Every permission, role, invitation, and authentication-policy change is recorded here. Showing the${events.length ? ` most recent ${events.length}` : " latest"} events.`}
       </p>
       {message && <p role="status" className="telemetry-status">{message}</p>}
-      {loading && <p className="app-muted">Loading audit log…</p>}
+      {loading && <LoadingLines label="Loading audit log…" />}
       {!loading && !denied && !events.length && !message && (
         <p className="app-muted">No audited changes yet.</p>
       )}

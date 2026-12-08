@@ -119,9 +119,9 @@
 /* ---- Section titles ---- */
 .ssv-section-title {
   margin: 0 0 10px;
-  font: 700 11px var(--font-source-sans), ui-sans-serif;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font: 600 12px var(--font-source-sans), ui-sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--muted);
 }
 
@@ -191,9 +191,9 @@
 .ssv-phase-label {
   text-align: center;
   color: var(--muted);
-  font: 700 11px var(--font-source-sans), ui-sans-serif;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font: 600 12px var(--font-source-sans), ui-sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 @keyframes ssv-grow {
@@ -228,9 +228,9 @@
 .ssv-mv-label {
   text-align: center;
   color: var(--muted);
-  font: 600 11px var(--font-source-sans), ui-sans-serif;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  font: 600 12px var(--font-source-sans), ui-sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
   padding: 7px 4px;
 }
 .ssv-mv-left[data-winner],

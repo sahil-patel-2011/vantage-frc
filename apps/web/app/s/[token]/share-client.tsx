@@ -13,6 +13,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { drivePreviewKind, formatDriveBytes } from "../../../lib/drive/validation";
+import { LoadingLines } from "../../../components/ui/skeleton";
 
 type ShareFile = {
   id: string;
@@ -97,7 +98,7 @@ export default function SharePageClient({ token }: { token: string }) {
   if (state.status === "loading") {
     return (
       <main className="share-page">
-        <p className="share-muted">Loading…</p>
+        <LoadingLines label="Loading…" />
       </main>
     );
   }

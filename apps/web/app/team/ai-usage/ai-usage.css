@@ -6,8 +6,8 @@
 
 .ai-usage-page .eyebrow {
   font-size: 0.72rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   opacity: 0.72;
 }
 

@@ -167,31 +167,31 @@ export function ScoutingCompare({
           <div className="scmp-alliance-figures">
             <span>
               <strong>{alliance.total.toFixed(0)}</strong>
-              <small>sum of adjusted averages</small>
+              <small>Sum of adjusted averages</small>
             </span>
             {alliance.floor != null && alliance.ceiling != null ? (
               <span>
                 <strong>
                   {alliance.floor.toFixed(0)}–{alliance.ceiling.toFixed(0)}
                 </strong>
-                <small>bad day → good day</small>
+                <small>Bad day → good day</small>
               </span>
             ) : null}
             <span>
               <strong>
                 {pointValue(alliance.auto)} · {pointValue(alliance.teleop)} · {pointValue(alliance.endgame)}
               </strong>
-              <small>auto · teleop · endgame</small>
+              <small>Auto · teleop · endgame</small>
             </span>
             <span data-tone={alliance.deadRisk > 0.2 ? "risk" : undefined}>
               <strong>{Math.round(alliance.deadRisk * 100)}%</strong>
-              <small>estimated breakdown risk*</small>
+              <small>Estimated breakdown risk*</small>
             </span>
             <span>
               <strong>
                 {alliance.climbers}/{profiles.length}
               </strong>
-              <small>reliable climbs</small>
+              <small>Reliable climbs</small>
             </span>
           </div>
           <p className="scmp-alliance-note">{alliance.note} *Risk assumes independent breakdowns; this is not a verified match prediction.</p>

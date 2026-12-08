@@ -19,14 +19,14 @@
 
 /* The one field that matters ---------------------------------------------- */
 .kiosk-scan-form{display:grid;gap:12px;padding:clamp(16px,3vw,26px);background:var(--surface);border:2px solid var(--accent);border-radius:var(--radius-sm);box-shadow:var(--shadow)}
-.kiosk-scan-label{color:var(--muted);font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.kiosk-scan-label{color:var(--muted);font-size:12px;font-weight:600;letter-spacing:0;text-transform:none}
 .kiosk-scan-input{width:100%;min-height:88px;padding:12px 18px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:12px;font:800 clamp(32px,7vw,54px)/1.1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.12em;text-align:center}
 .kiosk-scan-input::placeholder{color:var(--muted);opacity:.5;letter-spacing:.2em}
 .kiosk-scan-input:focus-visible{outline:4px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:2px;border-color:var(--accent)}
 .kiosk-scan-input:disabled{opacity:.6}
 .kiosk-scan-row{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
 .kiosk-kind{display:grid;gap:5px;min-width:170px;color:var(--muted)}
-.kiosk-kind>span{font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase}
+.kiosk-kind>span{font-size:12px;font-weight:600;letter-spacing:0;text-transform:none}
 .kiosk-kind select{min-height:52px;padding:10px 12px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;font:inherit;font-size:15px}
 /* --app-accent-ink, not #fff: the dark-theme accent is a light blue and white
    text on it fails contrast. The token flips to near-black in dark mode. */

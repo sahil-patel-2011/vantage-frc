@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { askConfirm, EmptyState, PageHeader, Panel, Button } from "../../../components/ui";
 import "../admin-flow.css";
+import { LoadingLines } from "../../../components/ui/skeleton";
 
 type Release = {
   id: string;
@@ -308,7 +309,7 @@ export default function AdminReleasesClient() {
       <Panel>
         <span className="eyebrow">Catalog</span>
         {loading ? (
-          <p className="admin-empty">Loading releases…</p>
+          <LoadingLines label="Loading releases…" />
         ) : releases.length === 0 ? (
           <EmptyState title="No releases yet" description="Create a draft or publish your first staged release." />
         ) : (

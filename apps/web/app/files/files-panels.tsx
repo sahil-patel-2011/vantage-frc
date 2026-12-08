@@ -11,6 +11,7 @@ import type { DriveFile, DriveFolder, DriveShare } from "../../lib/drive/types";
 import { driveFileOfflineKey } from "../../lib/offline/file-bytes";
 import type { UploadItem } from "./upload-queue";
 import { fileIcon, formatWhen, storageLabel, type Listing, type Rail } from "./files-model";
+import { LoadingLines } from "../../components/ui/skeleton";
 
 export function UploadList({ uploads, onClear }: { uploads: UploadItem[]; onClear: () => void }) {
   if (uploads.length === 0) return null;
@@ -784,7 +785,7 @@ export function ShareDialog({
           <section className="drive-share-existing">
             <h3>Existing shares</h3>
             {shares === null ? (
-              <p className="app-muted">Loading…</p>
+              <LoadingLines label="Loading…" />
             ) : shares.length === 0 ? (
               <p className="app-muted">Nothing has been shared yet.</p>
             ) : (

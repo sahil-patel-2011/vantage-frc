@@ -169,11 +169,11 @@
 
 .lever-list b i {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   font-style: normal;
   font-weight: 500;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--muted);
 }
 
@@ -190,11 +190,11 @@
   background: var(--accent-soft);
   /* --accent-ink is the text colour on a filled accent: on the soft tint it was near white. */
   color: var(--accent);
-  font-size: 11px;
+  font-size: 12px;
   font-style: normal;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .lever-list small {
@@ -234,7 +234,7 @@
 .strategy-briefing-card > div { display: grid; gap: 4px; flex: 1 1 320px; min-width: 0; }
 .strategy-briefing-card h2 { margin: 0; font-size: 1.2rem; }
 .strategy-briefing-card p { margin: 0; color: var(--muted); line-height: 1.4; }
-.strategy-briefing-kicker { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.strategy-briefing-kicker { font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--accent); }
 
 /* Our matches ahead: one row of chips above the plan, the current one marked. */
 .strategy-match-picker {

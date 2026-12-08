@@ -10,6 +10,7 @@ import { withOrgHref } from "../../lib/nav/product-nav";
 import { strategyCanSync } from "../../lib/strategy/strategy-related";
 import { getFeatureSnapshot, putFeatureSnapshot } from "../../lib/offline/feature-cache";
 import { classifyLoadFailure, loadFailureCopy } from "../../lib/ui/load-failure";
+import { LoadingLines } from "../../components/ui/skeleton";
 
 type Deck = { id: string; title: string; subtitle: string; isDemo: boolean };
 type Section = {
@@ -238,7 +239,7 @@ export default function ShowcaseClient({ orgId }: { orgId: string }) {
         <PageHeader breadcrumbs="Media / Showcase" title="Showcase" />
         <OfflineBanner feature="Showcase" fromCache={fromCache} cachedAt={cachedAt} />
         <Panel>
-          <p className="app-muted">Loading showcase…</p>
+          <LoadingLines label="Loading showcase…" />
         </Panel>
       </main>
     );

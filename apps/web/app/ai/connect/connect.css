@@ -5,7 +5,7 @@
 .ai-connect-method h2 { margin: 0 0 12px; font-size: 20px; letter-spacing: -.025em; }
 .ai-connect-method p { color: var(--muted); line-height: 1.65; margin: 0 0 24px; }
 .ai-connect-method div > span { font-size: 14px; font-weight: 600; color: var(--accent); }
-.ai-connect-method:hover { border-color: var(--accent); transform: translateY(-2px); }
+@media (hover:hover) and (pointer:fine){.ai-connect-method:hover { border-color: var(--accent); transform: translateY(-2px); }}
 .ai-connect-method:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .ai-connect-help { color: var(--muted); font-size: 14px; line-height: 1.6; }
 .ai-connect-back { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-size: 14px; }

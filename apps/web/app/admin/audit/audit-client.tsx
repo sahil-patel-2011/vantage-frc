@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { LoadingLines } from "../../../components/ui/skeleton";
 
 type AdminEvent = {
   id: string;
@@ -73,7 +74,7 @@ export default function AdminAuditClient() {
       </header>
 
       {message && <p className="telemetry-status">{message}</p>}
-      {loading && <p className="app-muted">Loading audit log…</p>}
+      {loading && <LoadingLines label="Loading audit log…" />}
 
       {!loading && !!byAction.length && (
         <div className="tag-row" style={{ margin: "1rem 0" }}>

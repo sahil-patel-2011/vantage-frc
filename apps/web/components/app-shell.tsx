@@ -16,7 +16,8 @@ import { ServiceNoticeBanner } from "./service-notice-banner";
 import { useSheetsAutoSync } from "./use-sheets-auto-sync";
 import { AppShellTopbar } from "./app-shell-topbar";
 import { AppShellSidebar } from "./app-shell-sidebar";
-import { breadcrumbForPath } from "../lib/nav/product-nav";
+import { breadcrumbForPath, withOrgHref } from "../lib/nav/product-nav";
+import { PLACE_CHORD_MS, isTypingTarget, placeIndexForKey, placeShortcutsAllowedOn } from "../lib/nav/place-shortcuts";
 import { PINS_CHANGED_EVENT, PINS_EDIT_EVENT, defaultPinHrefs, pinCatalog, resolvePins, resolveStoredPins } from "../lib/nav/pins";
 import { publishPinnedHrefs } from "../lib/nav/pin-snapshot";
 import {
@@ -488,6 +489,32 @@ export default function AppShell() {
   const currentPlace = useMemo(() => placeForPath(pathname), [pathname]);
   // A pin to a place itself (Home) is already one tap away in the sidebar and the bottom bar.
   const pinShortcuts = useMemo(() => pins.filter((pin) => !places.some((place) => place.href === pin.href)), [pins, places]);
+
+  // G then 1–5 opens a place (sidebar order); "/" opens search (lib/nav/place-shortcuts.ts).
+  const placeChordAt = useRef(0);
+  useEffect(() => {
+    if (onboarding || entryScreen || bare) return;
+    const onKey = (event: KeyboardEvent) => {
+      // Autofill sends keydown without a key.
+      if (typeof event.key !== "string" || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
+      if (paletteOpen || accountMenuOpen || islandEditorOpen) return;
+      if (!placeShortcutsAllowedOn(window.location.pathname)) return;
+      if (isTypingTarget(event.target as Element | null) || document.querySelector('[aria-modal="true"]')) return;
+      if (event.key === "/") {
+        event.preventDefault();
+        placeChordAt.current = 0;
+        openPalette();
+        return;
+      }
+      const index = Date.now() - placeChordAt.current < PLACE_CHORD_MS ? placeIndexForKey(event.key, places.length) : null;
+      placeChordAt.current = event.key.toLowerCase() === "g" && !event.shiftKey ? Date.now() : 0;
+      if (index == null) return;
+      event.preventDefault();
+      navigate(withOrgHref(places[index]!.href, orgId || null));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onboarding, entryScreen, bare, paletteOpen, accountMenuOpen, islandEditorOpen, places, orgId, navigate, openPalette]);
 
   const closeOverlays = useCallback(() => {
     setPaletteOpen(false);

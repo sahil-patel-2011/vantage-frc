@@ -63,7 +63,7 @@
   background: var(--surface);
   color: var(--ink);
 }
-.ac-card h3 { margin: 0; font: 700 13px var(--font-source-sans), ui-sans-serif; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.ac-card h3 { margin: 0; font: 600 13px var(--font-source-sans), ui-sans-serif; color: var(--muted); letter-spacing: 0; text-transform: none; }
 .ac-card strong { font: 700 22px/1.2 var(--font-source-sans), ui-sans-serif; font-variant-numeric: tabular-nums; }
 .ac-card ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .ac-card a { color: var(--accent); font-weight: 600; text-decoration: none; }

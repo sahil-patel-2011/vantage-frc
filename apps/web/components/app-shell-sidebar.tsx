@@ -6,6 +6,7 @@ import { islandTabIsActive } from "./app-shell-model";
 import { withOrgHref } from "../lib/nav/product-nav";
 import { mainMenuSearch } from "../lib/nav/main-menu";
 import type { Place, PlaceId } from "../lib/nav/places";
+import { placeShortcutLabel } from "../lib/nav/place-shortcuts";
 import type { PinDefinition } from "../lib/nav/pins";
 import { tourTargetForHref } from "../lib/tour/tour-steps";
 
@@ -33,8 +34,8 @@ export function AppShellSidebar({ places, currentPlace, pins, pathname, pathSear
     </div>
     <div className="app-sidebar-navigation">
       <nav className="app-sidebar-main app-sidebar-places" aria-label="Places">
-        {places.map((place) => (
-          <a key={place.id} href={withOrgHref(place.href, orgId)} title={place.label} data-tour={tourTargetForHref(place.href)}
+        {places.map((place, index) => (
+          <a key={place.id} href={withOrgHref(place.href, orgId)} title={`${place.label} (${placeShortcutLabel(index)})`} data-tour={tourTargetForHref(place.href)}
             aria-current={currentPlace === place.id ? "page" : undefined}>
             <Icon name={place.icon} /><span>{place.label}</span>
           </a>

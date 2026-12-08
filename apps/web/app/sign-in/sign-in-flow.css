@@ -103,10 +103,10 @@
   border: 1px solid var(--line);
   background: var(--bg);
   color: var(--muted);
-  font: 600 11px var(--font-source-sans), ui-sans-serif;
+  font: 600 12px var(--font-source-sans), ui-sans-serif;
   font-style: normal;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .signin-link-block {
@@ -291,10 +291,12 @@
   transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
 }
 
-.signin-google:not(:disabled):hover {
-  transform: translateY(-1px);
-  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
-  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 12%, transparent);
+@media (hover: hover) and (pointer: fine) {
+  .signin-google:not(:disabled):hover {
+    transform: translateY(-1px);
+    border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 12%, transparent);
+  }
 }
 
 .signin-footer {

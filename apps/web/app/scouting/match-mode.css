@@ -164,9 +164,9 @@
   padding: 4px 10px;
   border-radius: 999px;
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
   background: var(--surface-2, var(--surface));
 }
 .match-timer-phase[data-phase="auto"] {

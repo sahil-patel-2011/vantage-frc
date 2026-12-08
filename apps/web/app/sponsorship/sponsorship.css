@@ -73,9 +73,9 @@
   border: 1px solid var(--line);
   background: var(--bg);
   color: var(--muted);
-  font: 700 11px var(--font-source-sans), ui-sans-serif;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font: 600 12px var(--font-source-sans), ui-sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
   width: max-content;
 }
 
@@ -196,9 +196,9 @@
 
 .svp-preview h3 {
   margin: 0;
-  font:800 var(--text-xs) var(--font-source-sans), ui-sans-serif;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font:600 var(--text-xs) var(--font-source-sans), ui-sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--accent);
 }
 

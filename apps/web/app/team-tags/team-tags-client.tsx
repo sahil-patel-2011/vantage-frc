@@ -12,6 +12,7 @@ import { getFeatureSnapshot, putFeatureSnapshot } from "../../lib/offline/featur
 import { withOrgHref } from "../../lib/nav/product-nav";
 import { classifyLoadFailure, loadFailureCopy } from "../../lib/ui/load-failure";
 import "./team-tags.css";
+import { LoadingLines } from "../../components/ui/skeleton";
 
 type LiveView = Extract<TeamTagsView, { status: "live" }>;
 
@@ -212,7 +213,7 @@ export default function TeamTagsClient() {
             );
           })()
         : null}
-      {!view && !error ? <p className="app-muted">Loading tags…</p> : null}
+      {!view && !error ? <LoadingLines label="Loading tags…" /> : null}
 
       {view?.status === "setup_required" ? (
         <EmptyState badge="Needs setup" badgeTone="setup" title={view.message}>

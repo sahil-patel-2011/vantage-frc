@@ -81,14 +81,14 @@
 .costs-log{overflow-x:auto}
 .costs-log table{width:100%;border-collapse:collapse;min-width:640px}
 .costs-log th,.costs-log td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);font-size:13px}
-.costs-log th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.costs-log th{color:var(--muted);font-size:12px;text-transform:none;letter-spacing:0}
 .costs-log td.amount{text-align:right;font-variant-numeric:tabular-nums}
 .costs-log .vendor{display:block;color:var(--muted);font-size:12px}
 
 .costs-badge{
   display:inline-flex;align-items:center;min-height:22px;padding:2px 8px;border-radius:var(--radius-pill);
   border:1px solid var(--line);background:var(--surface-2);color:var(--muted);
-  font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;cursor:pointer;
+  font-size:12px;font-weight:600;text-transform:none;letter-spacing:0;cursor:pointer;
 }
 .costs-badge.paid,.costs-badge.good{color:#245f46;background:#eaf5ef;border-color:#93bda9}
 .costs-badge.planned,.costs-badge.setup{color:#1f3f8a;background:#e8eefc;border-color:#a8bbe8}
