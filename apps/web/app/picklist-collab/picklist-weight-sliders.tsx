@@ -13,6 +13,7 @@ import {
 } from "@vantage/prediction-strategy";
 import { Button } from "../../components/ui";
 import type { FormMetricDefinitions } from "../../lib/picklist-collab/form-metrics";
+import { rangeFill } from "../../lib/ui/range-fill";
 
 const WEIGHTS_KEY = "vantage.picklist-field-weights.v1";
 const METRIC_IDS = new Set(PICKLIST_METRICS.map((metric) => metric.id));
@@ -164,6 +165,7 @@ export function PicklistWeightSliders({
                   max={2}
                   step={0.1}
                   value={weight}
+                  style={rangeFill(weight, 0, 2)}
                   aria-label={`${metric.label} weight`}
                   onChange={(event) => onWeight(metric.id, Number(event.target.value))}
                 />

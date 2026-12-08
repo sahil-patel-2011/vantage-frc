@@ -1,0 +1,96 @@
+/*
+ * Controls and chrome drawn the way iOS draws them. Loaded with the product sheets.
+ *
+ *   - Sliders: a 4px track filled with the accent up to the value, and a round white thumb with
+ *     a soft shadow that swells a little while you hold it. The fill is a gradient stopped at
+ *     --range-fill (lib/ui/range-fill.ts) in WebKit, and ::-moz-range-progress in Firefox.
+ *   - The phone top bar is glass, like the bottom bar under it: content scrolls behind both.
+ */
+
+/* ── Sliders ─────────────────────────────────────────────────────────── */
+
+input[type="range"] {
+  --range-track: color-mix(in srgb, var(--ink) 14%, transparent);
+  -webkit-appearance: none;
+  appearance: none;
+  height: 32px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--range-fill, 0%), var(--range-track) var(--range-fill, 0%));
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 28px;
+  height: 28px;
+  margin-top: -12px;
+  border: 0;
+  border-radius: 50%;
+  background: white;
+  box-shadow:
+    0 0 0 0.5px color-mix(in srgb, var(--ink) 10%, transparent),
+    0 3px 8px color-mix(in srgb, black 16%, transparent),
+    0 1px 1px color-mix(in srgb, black 10%, transparent);
+  transition: scale var(--dur-press) var(--ease-spring);
+}
+input[type="range"]:active::-webkit-slider-thumb {
+  scale: 1.12;
+}
+input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--range-track);
+}
+input[type="range"]::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: white;
+  box-shadow:
+    0 0 0 0.5px color-mix(in srgb, var(--ink) 10%, transparent),
+    0 3px 8px color-mix(in srgb, black 16%, transparent);
+}
+input[type="range"]:focus-visible {
+  outline: none;
+}
+input[type="range"]:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent), 0 3px 8px color-mix(in srgb, black 16%, transparent);
+}
+input[type="range"]:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+input[type="range"]:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ── The phone top bar is glass ──────────────────────────────────────── */
+
+@media (max-width: 1099px) {
+  html:not([data-clarity="solid"]) body.has-app-shell .soft-topbar {
+    background: var(--material);
+    backdrop-filter: var(--material-filter);
+    border-bottom-color: var(--material-line);
+  }
+}
+
+/* ── Message boxes ───────────────────────────────────────────────────── */
+
+/* Ask AI's box takes a soft ring when you type in it, not a 2px outline drawn around the card. */
+body.has-app-shell .ask-composer:focus-within {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent), 0 4px 20px color-mix(in srgb, var(--ink) 4%, transparent);
+  transition: border-color var(--dur-tint) var(--ease-out), box-shadow var(--dur-tint) var(--ease-out);
+}

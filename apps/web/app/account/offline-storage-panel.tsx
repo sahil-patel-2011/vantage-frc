@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { deviceStorageSummary, formatBytes, type DeviceStorage } from "../../lib/scouting/device-storage";
 import { GB, OFFLINE_BUDGET_KEY, readOfflineBudget, saveOfflineBudget } from "../../lib/offline/storage-budget";
 import "./offline-storage.css";
+import { rangeFill } from "../../lib/ui/range-fill";
 
 export default function OfflineStoragePanel() {
   const [budget, setBudget] = useState(2);
@@ -41,7 +42,7 @@ export default function OfflineStoragePanel() {
       <div className="offline-storage-controls">
         <div className="offline-budget-range">
           <label htmlFor="offline-budget">Cache budget <strong>{budget} GB</strong></label>
-          <input id="offline-budget" type="range" min={2} max={20} step={1} value={budget} disabled={!loaded}
+          <input id="offline-budget" type="range" min={2} max={20} step={1} value={budget} style={rangeFill(budget, 2, 20)} disabled={!loaded}
             aria-valuetext={`${budget} gigabytes`} onChange={event => choose(Number(event.target.value))} />
           <div className="offline-budget-scale"><span>2 GB</span><span>20 GB</span></div>
           <p>{storage?.usage != null ? `${formatBytes(storage.usage)} used by Vantage` : "Storage usage unavailable"}

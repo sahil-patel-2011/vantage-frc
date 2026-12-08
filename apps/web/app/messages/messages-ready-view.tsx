@@ -32,6 +32,8 @@ import { MessageActionsMenu } from "./message-actions-menu";
 import { BackIcon, ComposeIcon, LinkIcon, PlusIcon, SendIcon } from "./chat-icons";
 import "./moderation.css";
 import "./chat-layout.css";
+// After chat-layout.css: the iMessage-style bubbles, composer and phone thread.
+import "./imessage.css";
 import {
   formatTime,
   isArchived,
@@ -673,9 +675,10 @@ export function MessagesReadyView({
                           className={`${item.mine ? "user" : "member"}${item.pinnedAt ? " pinned" : ""}`}
                           key={item.id}
                         >
+                          {/* Your own bubble is on the right in your colour: it does not need to say "You". */}
                           <span>
-                            {item.mine ? "You" : item.authorName} · {formatTime(item.createdAt)}
-                            {item.pinnedAt ? " · pinned" : ""}
+                            {item.mine ? null : `${item.authorName} · `}{formatTime(item.createdAt)}
+                            {item.pinnedAt ? " · Pinned" : ""}
                           </span>
                           <MessageBody body={item.body} mentions={item.mentions} members={members} />
                           {item.objectLink ? (
@@ -709,11 +712,6 @@ export function MessagesReadyView({
                   <ViewOnlyNote className="chat-composer-view-only" />
                 ) : (
                 <form className="chat-composer" onSubmit={send}>
-                  {active.kind === "team" ? (
-                    <div className="messages-composer-hint">
-                      Type @ to mention someone.
-                    </div>
-                  ) : null}
                   {active.kind === "team" && selectedMentions.length > 0 ? (
                     <div className="messages-mention-chips" aria-label="People mentioned in this draft">
                       {selectedMentions.map((member) => (
@@ -864,7 +862,7 @@ export function MessagesReadyView({
                           activeChannelArchived
                             ? "This channel is archived. Reopen it to post."
                             : active.kind === "team"
-                              ? "Message the team… use @name to notify someone"
+                              ? "Message the team · @ to mention"
                               : "Private message…"
                         }
                         maxLength={8000}

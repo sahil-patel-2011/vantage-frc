@@ -155,13 +155,23 @@
   }
 }
 
-/* On a phone the bars sit over dense content scrolling right under them, and a see-through
-   top bar showed a page's chips through its title. Solid there, unless the person chose the
-   clear look. */
+/* On a phone the bars sit over dense content scrolling right under them, and a light glass top
+   bar showed a page's chips through its title. A heavier tint keeps the title legible while
+   what scrolls underneath still reads as moving behind glass. "Solid" stays solid. */
 @media (max-width: 720px) {
-  :root:not([data-clarity="clear"]) {
+  :root:not([data-clarity="clear"]):not([data-clarity="solid"]) {
+    --material: color-mix(in srgb, var(--bg) 88%, transparent);
+    --material-thick: color-mix(in srgb, var(--bg) 93%, transparent);
+  }
+}
+
+/* The system's Reduce Transparency setting: every material is the plain background. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --material-thin: var(--bg);
     --material: var(--bg);
     --material-thick: var(--bg);
+    --material-filter: none;
   }
 }
 

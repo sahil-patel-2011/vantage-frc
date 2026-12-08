@@ -1,0 +1,145 @@
+/*
+ * Team chat, the way Messages does it. Loaded after chat-layout.css.
+ *
+ *   - Your bubbles are filled with your colour on the right; everyone else's are a soft grey on
+ *     the left. Corners are generous and the line between two of yours is tight.
+ *   - The message box is one capsule: Link on the left, the field, and a round send arrow that
+ *     only lights up when there is something to send. 16px text, because iOS zooms the whole page
+ *     into any field set smaller.
+ *   - On a phone a conversation takes the screen: the page title, the section control and the
+ *     bottom bar step aside while it is open, and the box floats on glass above the keyboard.
+ */
+
+.chat-page.messages-page .messages-layout[data-pane] .messages article:not(.deleted) {
+  padding: 8px 40px 9px 14px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--ink) 7%, var(--surface));
+  animation: bubble-in var(--dur-move) var(--ease-out) both;
+}
+.chat-page.messages-page .messages-layout[data-pane] .messages article.user {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.chat-page.messages-page .messages-layout[data-pane] .messages article.user > span:first-child {
+  color: color-mix(in srgb, var(--accent-ink) 72%, transparent);
+}
+.chat-page.messages-page .messages-layout[data-pane] .messages article.user :is(a, .message-mention) {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.chat-page.messages-page .messages-layout[data-pane] .messages article.user .message-object-link {
+  background: color-mix(in srgb, var(--accent-ink) 16%, transparent);
+  color: inherit;
+}
+.chat-page.messages-page .messages-layout[data-pane] .messages article.user .message-menu :is(button, summary) {
+  color: inherit;
+}
+/* Two in a row from the same side sit closer, as one thought. */
+.chat-page.messages-page .messages-layout[data-pane] .messages article.user + article.user,
+.chat-page.messages-page .messages-layout[data-pane] .messages article.member + article.member {
+  margin-top: -4px;
+}
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/* ── The message box ──────────────────────────────────────────────────── */
+
+.chat-page.messages-page .messages-layout[data-pane] .chat-composer > .messages-composer-row {
+  align-items: flex-end;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--line-soft, var(--line));
+  border-radius: 24px;
+  background: var(--surface-2);
+  transition: border-color var(--dur-tint) var(--ease-out), box-shadow var(--dur-tint) var(--ease-out);
+}
+.chat-page.messages-page .messages-layout[data-pane] .chat-composer > .messages-composer-row:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.chat-page.messages-page .messages-layout[data-pane] .messages-composer-wrap textarea {
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 0 !important;
+  border-radius: 18px;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 16px;
+  line-height: 22px;
+}
+.chat-page.messages-page .messages-layout[data-pane] .messages-composer-wrap textarea:focus-visible {
+  outline: none;
+}
+.chat-page.messages-page .messages-layout[data-pane] .chat-composer .messages-link-toggle,
+.chat-page.messages-page .messages-layout[data-pane] .chat-composer .messages-send {
+  width: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 50% !important;
+}
+.chat-page.messages-page .messages-layout[data-pane] .chat-composer .messages-link-toggle {
+  order: -1;
+  color: var(--muted) !important;
+  background: transparent !important;
+}
+.chat-page.messages-page .messages-layout[data-pane] .chat-composer .messages-link-toggle[aria-expanded="true"] {
+  color: var(--accent) !important;
+  background: var(--accent-soft) !important;
+}
+.chat-page.messages-page .messages-layout[data-pane] .chat-composer .messages-send {
+  color: var(--accent-ink) !important;
+  background: var(--accent) !important;
+  transition: background-color var(--dur-tint) var(--ease-out), scale var(--dur-press) var(--ease-spring);
+}
+.chat-page.messages-page .messages-layout[data-pane] .chat-composer .messages-send:not(:disabled):active {
+  scale: 0.9;
+}
+.chat-page.messages-page .messages-layout[data-pane] .chat-composer .messages-send:disabled {
+  opacity: 1;
+  color: var(--muted) !important;
+  background: color-mix(in srgb, var(--ink) 10%, transparent) !important;
+}
+/* Words stay for screen readers; the capsule shows icons, as Messages does. */
+.chat-page.messages-page .messages-layout[data-pane] .chat-composer .messages-btn-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.chat-page.messages-page .messages-layout[data-pane] .chat-composer svg {
+  width: 18px;
+  height: 18px;
+}
+@media (pointer: coarse) {
+  /* The capsule is 44px tall, so each button's tap area is too. */
+  .chat-page.messages-page .messages-layout[data-pane] .chat-composer > .messages-composer-row {
+    min-height: 44px;
+  }
+}
+
+/* ── A conversation on a phone ────────────────────────────────────────── */
+
+@media (max-width: 640px) {
+  body.has-app-shell:has(.messages-layout[data-pane="thread"]) :is(.soft-island, .workspace-hub-header, .workspace-hub-bar) {
+    display: none;
+  }
+  .chat-page.messages-page .messages-layout[data-pane="thread"] .chat-composer {
+    bottom: calc(8px + var(--safe-bottom, 0px));
+    padding: 6px;
+    border: 1px solid var(--material-line, var(--line));
+    border-radius: 30px;
+    background: var(--material-thick, var(--surface));
+    backdrop-filter: var(--material-filter, none);
+    box-shadow: var(--material-edge, none), 0 8px 24px color-mix(in srgb, var(--ink) 14%, transparent);
+  }
+}

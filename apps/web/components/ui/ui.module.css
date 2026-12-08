@@ -591,6 +591,30 @@
 }
 
 
+/* On a phone every dialog is a sheet from the bottom edge, where the thumb already is, the way
+   iPhone presents them. Its buttons go full width, the main one on top. */
+@media (max-width: 640px) {
+  .overlay {
+    place-items: end center;
+    padding: 0;
+  }
+  .dialog {
+    width: 100vw;
+    max-height: 88dvh;
+    padding: 24px 20px calc(20px + env(safe-area-inset-bottom, 0px));
+    border-radius: 28px 28px 0 0;
+    border-bottom: 0;
+    animation-name: sheetIn;
+  }
+  .dialogActions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .dialogActions > * {
+    width: 100%;
+  }
+}
+
 .sheetOverlay {
   place-items: end center;
   padding: 0;
