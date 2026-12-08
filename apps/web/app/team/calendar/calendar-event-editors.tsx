@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Button } from "../../../components/ui";
+import { ActionMenu, Button } from "../../../components/ui";
 import { CompetitionEventPlanner } from "../../../components/competition-event-planner";
 import { competitionCalendarLabel } from "../../../lib/events/event-planning";
 import {
@@ -245,37 +245,28 @@ export function EventCard({
   onSaveEdit?: (patch: Record<string, unknown>, scope: OccurrenceScope) => void;
 }) {
   const accent = event.subteamColor ?? "var(--accent)";
-  const going = event.myRsvp === "going";
   const repeats = isSeriesEvent(event);
 
   return (
     <article className="tc-event" style={{ ["--tc-accent" as string]: accent }}>
       <div className="tc-event-top">
         <strong>{event.title}</strong>
-        <span className="tc-event-tools">
-          {canEdit && onStartEdit ? (
-            <button
-              type="button"
-              className="tc-text-btn"
-              aria-label={editing ? `Close ${event.title}` : `Edit ${event.title}`}
-              disabled={busy}
-              onClick={editing ? onCancelEdit : onStartEdit}
-            >
-              {editing ? "Close" : "Edit"}
-            </button>
-          ) : null}
-          {canDelete ? (
-            <button
-              type="button"
-              className="tc-text-btn"
-              aria-label={`Remove ${event.title}`}
-              disabled={busy}
-              onClick={onDelete}
-            >
-              Remove
-            </button>
-          ) : null}
-        </span>
+        {/* Edit and Remove live behind one button, as in Calendar on iPhone: a row of text
+            buttons on every event put a red Remove beside every RSVP. */}
+        {/* While editing, the editor's own Cancel and Save are the only way out. */}
+        {editing ? null : (canEdit && onStartEdit) || canDelete ? (
+          <ActionMenu
+            className="tc-event-tools"
+            label={`${event.title} actions`}
+            tone="row"
+            overflowOnly
+            triggerTestId={`tc-event-more-${event.id}`}
+            actions={[
+              ...(canEdit && onStartEdit ? [{ id: "edit", label: "Edit event", onClick: onStartEdit, disabled: busy }] : []),
+              ...(canDelete ? [{ id: "remove", label: "Remove event", onClick: onDelete, intent: "destructive" as const, confirmsItself: true, disabled: busy }] : []),
+            ]}
+          />
+        ) : null}
       </div>
       {editing && onSaveEdit && onCancelEdit ? (
         <OccurrenceEditor
@@ -316,7 +307,7 @@ export function EventCard({
         </span>
         {event.source === "tba" ? (
           <span className={event.bumper === "red" ? "tc-alliance-red" : "tc-alliance-blue"}>
-            {event.bumper === "red" ? "RED" : "BLUE"}
+            {event.bumper === "red" ? "Red" : "Blue"}
           </span>
         ) : event.subteamName ? (
           <span style={{ color: accent }}>{event.subteamName}</span>
@@ -334,32 +325,22 @@ export function EventCard({
         <p className="tc-muted">This is a trip leg. Change it under Travel.</p>
       ) : null}
       {event.source === "tba" || event.source === "duty" || event.source === "travel" ? null : (
-      <div className="tc-rsvp" role="group" aria-label="RSVP">
-        <button
-          type="button"
-          className={going ? "tc-rsvp-btn active" : "tc-rsvp-btn"}
-          disabled={busy}
-          onClick={() => onRsvp(going ? null : "going")}
-        >
-          {going ? "You're going" : "I'm going"}
-          {event.rsvpGoing > 0 ? <span>{event.rsvpGoing}</span> : null}
-        </button>
-        <button
-          type="button"
-          className={event.myRsvp === "maybe" ? "tc-rsvp-btn soft active" : "tc-rsvp-btn soft"}
-          disabled={busy}
-          onClick={() => onRsvp(event.myRsvp === "maybe" ? null : "maybe")}
-        >
-          {RSVP_LABELS.maybe}
-        </button>
-        <button
-          type="button"
-          className={event.myRsvp === "no" ? "tc-rsvp-btn soft active" : "tc-rsvp-btn soft"}
-          disabled={busy}
-          onClick={() => onRsvp(event.myRsvp === "no" ? null : "no")}
-        >
-          No
-        </button>
+      <div className="tc-rsvp-row">
+        <div className="tc-rsvp" role="group" aria-label={`Are you going to ${event.title}?`}>
+          {(["going", "maybe", "no"] as const).map((response) => (
+            <button
+              key={response}
+              type="button"
+              className={event.myRsvp === response ? "tc-rsvp-btn active" : "tc-rsvp-btn"}
+              aria-pressed={event.myRsvp === response}
+              disabled={busy}
+              onClick={() => onRsvp(event.myRsvp === response ? null : response)}
+            >
+              {response === "going" ? "Going" : response === "maybe" ? RSVP_LABELS.maybe : "No"}
+            </button>
+          ))}
+        </div>
+        {event.rsvpGoing > 0 ? <span className="tc-rsvp-count">{event.rsvpGoing} going</span> : null}
       </div>
       )}
     </article>

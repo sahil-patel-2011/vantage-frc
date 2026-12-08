@@ -1,0 +1,143 @@
+/*
+ * iPhone and other touch screens under 1100px: the bottom bar holds the five places, so the rest
+ * of the chrome gets out of the way. Loaded after every other product sheet.
+ *
+ *   - The top bar is the team, search and you. Notifications is the first row of your menu,
+ *     with a dot on the avatar when something is unread.
+ *   - A place's sections are one even segmented control without icons; More tools is a single
+ *     icon button on the same line, not a second row.
+ *   - A page starts with its title: the place's name above it repeated the bottom bar.
+ *   - Search closes with Cancel, as every iPhone search does, and drops keyboard-only hints.
+ */
+
+/* ── Top bar and the account menu ─────────────────────────────────────── */
+
+@media (max-width: 1099px) {
+  body.has-app-shell .soft-topbar .soft-notif {
+    display: none;
+  }
+  body.has-app-shell .soft-avatar-dot {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--critical);
+    box-shadow: 0 0 0 2px var(--bg);
+  }
+}
+@media (min-width: 1100px) {
+  /* The bell is in the top bar on a computer; the menu does not repeat it. */
+  .soft-account-pop .soft-account-inbox,
+  .soft-avatar-dot {
+    display: none;
+  }
+}
+.soft-account-pop .soft-account-inbox b {
+  margin-left: auto;
+}
+
+/* Menus grow out of the button that opened them, and leave faster than they came. */
+body.has-app-shell .soft-account-pop {
+  transform-origin: top right;
+  animation: menu-pop var(--dur-press) var(--ease-out) both;
+}
+body.has-app-shell .workspace-hub-more[open] > .workspace-hub-more-panel {
+  transform-origin: top left;
+  animation: menu-pop var(--dur-press) var(--ease-out) both;
+}
+@keyframes menu-pop {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+/* ── A place's sections ───────────────────────────────────────────────── */
+
+@media (max-width: 1099px) {
+  body.has-app-shell .workspace-hub-bar {
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin: -4px 0 20px;
+  }
+  body.has-app-shell .workspace-hub-bar > .workspace-hub-sections {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+  /* Words only, spread evenly, like a segmented control. Still scrolls if a long name needs it. */
+  body.has-app-shell .workspace-hub-sections a {
+    flex: 1 0 auto;
+    justify-content: center;
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 14px;
+  }
+  body.has-app-shell .workspace-hub-sections a > svg {
+    display: none;
+  }
+  /* More tools: one round button at the end of the row. Its name stays for screen readers. */
+  body.has-app-shell .workspace-hub-bar .workspace-hub-more > summary {
+    justify-content: center;
+    width: 42px;
+    min-height: 42px;
+    padding: 0;
+  }
+  body.has-app-shell .workspace-hub-bar .workspace-hub-more > summary > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  body.has-app-shell .workspace-hub-bar .workspace-hub-more > summary > svg {
+    width: 18px;
+    height: 18px;
+  }
+  body.has-app-shell .workspace-hub-bar .workspace-hub-more-panel {
+    right: 0;
+    left: auto;
+    width: min(360px, calc(100vw - 24px));
+    columns: 1;
+  }
+  body.has-app-shell .workspace-hub-more[open] > .workspace-hub-more-panel {
+    transform-origin: top right;
+  }
+
+  /* The bottom bar already says which place this is. */
+  body.has-app-shell .workspace-hub-eyebrow {
+    display: none;
+  }
+}
+
+/* ── Search ───────────────────────────────────────────────────────────── */
+
+.search-palette-cancel {
+  display: none;
+}
+@media (max-width: 1099px) {
+  body.has-app-shell .search-palette-cancel {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    min-height: 44px;
+    padding: 0 4px 0 8px;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font: 500 16px/1 var(--font-sans);
+    cursor: pointer;
+  }
+}
+@media (hover: none) {
+  /* ⌘1–⌘4 and the arrow-key highlight mean nothing without a keyboard. */
+  body.has-app-shell .search-palette-results [role="option"] kbd {
+    display: none;
+  }
+  body.has-app-shell .search-palette-results [role="option"].is-active:not(:focus-visible) {
+    background: transparent;
+  }
+}

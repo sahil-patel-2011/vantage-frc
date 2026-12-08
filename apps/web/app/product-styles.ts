@@ -35,6 +35,8 @@ import "./interface-polish.css";
 import "./button-system.css";
 // After the button system: the five places settle the shell (sidebar, bottom bar, search or ask).
 import "./five-places.css";
+// Last: iPhone and touch screens (the top bar, section control, search Cancel).
+import "./iphone.css";
 
 /** Side-effect module: product shells import this so marketing routes do not. */
 export {};

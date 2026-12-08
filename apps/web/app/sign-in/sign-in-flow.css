@@ -503,3 +503,9 @@ main.signin-page .signin-card h1 { color: var(--ink); letter-spacing: -0.022em; 
 .signin-recovery-link { margin: 16px 0 0; text-align: center; font-size: 15px; }
 .signin-recovery-link a { color: var(--accent); font-weight: 600; text-decoration: none; }
 .signin-recovery-link a:hover { text-decoration: underline; }
+
+/* On a phone the form is the page: no card floating in a frame with a margin on every side. */
+@media (max-width: 520px) {
+  .signin-page { padding: 12px 4px; }
+  .signin-card { border-color: transparent; background: transparent; box-shadow: none; }
+}

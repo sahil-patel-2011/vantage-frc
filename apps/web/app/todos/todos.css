@@ -49,88 +49,66 @@
 }
 .todos-unified-work {
   display: grid;
-  gap: 14px;
+  gap: 10px;
 }
 .todos-unified-work > header {
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
   justify-content: space-between;
   gap: 12px;
 }
 .todos-unified-work > header h2 {
-  margin: 8px 0 3px;
-}
-.todos-unified-work > header p {
   margin: 0;
+  font-size: var(--title-3, 16px);
 }
-.todos-unified-work > header > .app-button {
-  flex: none;
-}
-.todos-unified-metrics {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+.todos-unified-work > header a {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
 }
 .todos-cross-tracker-list {
   display: grid;
-  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.todos-cross-tracker-list li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius:var(--radius-sm);
-  background: var(--bg);
+.todos-cross-tracker-list li + li {
+  border-top: 1px solid var(--line-soft, var(--line));
 }
-.todos-cross-tracker-list li > div {
+/* One row, one tap: the whole row opens the item on the board that owns it. */
+.todos-cross-tracker-list a {
+  position: relative;
   display: grid;
-  min-width: 0;
   gap: 2px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 28px 10px 0;
+  color: var(--ink);
+  text-decoration: none;
 }
-.todos-cross-tracker-list li span {
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 700;
+.todos-cross-tracker-list a::after {
+  content: "›";
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  translate: 0 -50%;
+  color: var(--muted);
+  font-size: 20px;
 }
-.todos-cross-tracker-list li strong {
+.todos-cross-tracker-list span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.todos-cross-tracker-list strong {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.todos-cross-tracker-list li small {
+.todos-cross-tracker-list small {
   color: var(--muted);
   font-size: 12px;
-}
-.todos-cross-tracker-list li .app-button {
-  flex: none;
-  min-height: var(--control-h-sm);
-}
-.todos-unified-empty {
-  margin: 0;
-}
-@media (max-width: 650px) {
-  .todos-unified-work > header {
-    flex-direction: column;
-  }
-  .todos-unified-work > header > .app-button {
-    width: 100%;
-  }
-  .todos-unified-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .todos-cross-tracker-list li {
-    align-items: stretch;
-    flex-direction: column;
-  }
-  .todos-cross-tracker-list li .app-button {
-    width: 100%;
-  }
 }
 .todos-next-actions {
   display: grid;

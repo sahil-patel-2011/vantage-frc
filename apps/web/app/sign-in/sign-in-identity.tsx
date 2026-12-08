@@ -1,6 +1,6 @@
 "use client";
 
-import type { FormEvent, RefObject } from "react";
+import { useEffect, type FormEvent, type RefObject } from "react";
 import { emailEntryHint, formatCooldown, isLikelyEmail } from "../../lib/sign-in";
 import {
   emailSubmitLabel,
@@ -65,6 +65,12 @@ export function SignInIdentityStep({
   /** Send code was pressed: say what is wrong with the address, even a short one. */
   emailTried?: boolean;
 }) {
+  const focusEmail = preferred === "email" && !rememberedEmail && passwordPanel === "closed";
+  useEffect(() => {
+    // With a mouse, the field is ready to type in. On a phone, focusing on load threw the
+    // keyboard over Continue with Google before the person had chosen how to sign in.
+    if (focusEmail && window.matchMedia("(pointer: fine)").matches) emailRef.current?.focus();
+  }, [focusEmail, emailRef]);
   const entryHint = emailTried || email.trim().length > 3
     ? (email.trim() ? emailEntryHint(email) : "Enter your email address.")
     : null;
@@ -100,7 +106,6 @@ export function SignInIdentityStep({
                 placeholder="you@example.com"
                 value={email}
                 disabled={working}
-                autoFocus={preferred === "email" && !rememberedEmail}
                 onChange={(event) => onEmailChange(event.target.value)}
                 onBlur={(event) => onEmailBlur(event.target.value)}
               />

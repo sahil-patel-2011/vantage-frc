@@ -27,6 +27,7 @@ export function AppShellAccountMenu({
   orgId,
   rolePlanCue = null,
   minimal = false,
+  unreadCount = 0,
   signingOut,
   onClose,
   onSignOut,
@@ -37,6 +38,8 @@ export function AppShellAccountMenu({
   orgId: string;
   rolePlanCue?: string | null;
   minimal?: boolean;
+  /** Shown on the Notifications row, which stands in for the bell on a phone. */
+  unreadCount?: number;
   signingOut: boolean;
   onClose: () => void;
   onSignOut: () => void;
@@ -82,6 +85,11 @@ export function AppShellAccountMenu({
         {/* Everything about you and the app lives here, once: the sidebar and the bottom bar are
             the five places only. */}
         {!minimal ? <>
+          {/* A phone's top bar keeps search and you; the inbox is here, first, with its count. */}
+          <a className="soft-account-destination soft-account-inbox" role="menuitem" href={withOrgHref("/notifications", orgId || null)} onClick={onClose}
+            aria-label={unreadCount >= 1 ? `Notifications, ${unreadCount} unread` : "Notifications"}>
+            <Icon name="bell" /><span>Notifications</span>{unreadCount >= 1 ? <b>{unreadCount > 99 ? "99+" : unreadCount}</b> : null}
+          </a>
           <a className="soft-account-destination" role="menuitem" href={withOrgHref("/account", orgId)} onClick={onClose}>
             <Icon name="users" /><span>Your profile</span>
           </a>

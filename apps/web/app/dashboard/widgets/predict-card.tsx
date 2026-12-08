@@ -40,7 +40,7 @@ export function HomePredictCard({
       </div>
       <div className="dash-predict-actions">
         <Button as="a" variant="secondary" href={predictHref}>
-          Predict a match
+          Choose a match
         </Button>
         {noEvent ? (
           canSetEvent ? <a href={hubHref("/competition", "command", orgId)}>Set active event</a> : null

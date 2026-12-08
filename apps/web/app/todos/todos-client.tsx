@@ -5,7 +5,8 @@ import { OfflineBanner } from "../../components/offline-banner";
 import { TeamHubRelated } from "../../components/team-hub-related";
 import { ViewOnlyNote } from "../../components/view-only-note";
 import { useViewOnly } from "../../lib/nav/use-view-only";
-import { EmptyState, FormGrid, FormRow, PageHeader, Panel, StatTile, Button, askConfirm } from "../../components/ui";
+import { EmptyState, FormGrid, FormRow, PageHeader, Panel, Button, askConfirm } from "../../components/ui";
+import { sentenceCase } from "../../lib/ui/sentence-case";
 import { useOnline } from "../../lib/offline";
 import { withOrgHref } from "../../lib/nav/product-nav";
 import { classifyLoadFailure, loadFailureCopy } from "../../lib/ui/load-failure";
@@ -92,56 +93,39 @@ function NextActions({
   );
 }
 
+/**
+ * Open build tasks and milestones, below the team's own tasks: a short list with one way to the
+ * board that owns them. Nothing at all when the other boards have nothing open — four zero tiles
+ * and a paragraph used to sit above the one field a team needed.
+ */
 function UnifiedWorkSummary({ view }: { view: LiveWorkView | null }) {
   if (!view) return null;
   const crossTrackerItems = view.items
     .filter((item) => item.source !== "todo" && item.flags.open)
     .slice(0, 8);
+  if (!crossTrackerItems.length) return null;
 
   return (
-    <Panel className="todos-unified-work" aria-label="All team work">
+    <Panel className="todos-unified-work" aria-label="From other boards">
       <header>
-        <div>
-          <span className="app-badge">All trackers</span>
-          <h2>Tasks, build tasks, and milestones</h2>
-          <p className="app-muted">
-            One read across the team&apos;s trackers. Open an item in its owning board to update it.
-          </p>
-        </div>
-        <Button as="a" variant="secondary" href={withOrgHref("/tasks", view.orgId)}>
-          Open task board
-        </Button>
+        <h2>From other boards</h2>
+        <a href={withOrgHref("/tasks", view.orgId)}>Task board</a>
       </header>
-      <div className="todos-unified-metrics">
-        <StatTile label="Open" value={view.summary.open} />
-        <StatTile label="Overdue" value={view.summary.overdue} />
-        <StatTile label="Blocked" value={view.summary.blocked} />
-        <StatTile label="Unowned" value={view.summary.unowned} />
-      </div>
-      {crossTrackerItems.length ? (
-        <ul className="todos-cross-tracker-list">
-          {crossTrackerItems.map((item) => (
-            <li key={`${item.source}:${item.id}`}>
-              <div>
-                <span>{item.source === "build_task" ? "Build task" : "Milestone"}</span>
-                <strong>{item.title}</strong>
-                <small>
-                  {item.status.replace("_", " ")}
-                  {item.dueOn ? ` · due ${item.dueOn}` : ""}
-                  {item.owners.length ? ` · ${item.owners.map((owner) => owner.name).join(", ")}` : " · unowned"}
-                </small>
-              </div>
-              <Button as="a" variant="secondary" href={withOrgHref(item.href, view.orgId)}>
-                Open
-              </Button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="app-muted todos-unified-empty">
-          No open build tasks or milestones. Team todos remain below.
-        </p>
-      )}
+      <ul className="todos-cross-tracker-list">
+        {crossTrackerItems.map((item) => (
+          <li key={`${item.source}:${item.id}`}>
+            <a href={withOrgHref(item.href, view.orgId)}>
+              <span>{item.source === "build_task" ? "Build task" : "Milestone"}</span>
+              <strong>{item.title}</strong>
+              <small>
+                {sentenceCase(item.status)}
+                {item.dueOn ? ` · due ${item.dueOn}` : ""}
+                {item.owners.length ? ` · ${item.owners.map((owner) => owner.name).join(", ")}` : " · no owner"}
+              </small>
+            </a>
+          </li>
+        ))}
+      </ul>
     </Panel>
   );
 }
@@ -375,10 +359,9 @@ export default function TodosClient({ embedded = false }: { embedded?: boolean }
         </EmptyState>
       ) : (
         <div style={{ display: "grid", gap: 16 }}>
-          {/* Counts and the all-trackers summary wait for some work to count: an empty team saw
-              ten zero tiles above the one field it needed. */}
+          {/* Counts wait for some work to count: an empty team saw ten zero tiles above the one
+              field it needed. */}
           {embedded || view.todos.length === 0 ? null : <MetricsTiles view={view} />}
-          {workView && workView.items.length > 0 ? <UnifiedWorkSummary view={workView} /> : null}
           {viewOnly ? <ViewOnlyNote /> : <CreateTodoForm view={view} busy={busy} mutate={mutate} />}
           <FilterBar
             filter={filter}
@@ -387,6 +370,7 @@ export default function TodosClient({ embedded = false }: { embedded?: boolean }
             overdue={view.metrics.overdue}
           />
           <Board view={view} filter={filter} setFilter={setFilter} busy={busy} mutate={mutate} viewOnly={viewOnly} />
+          <UnifiedWorkSummary view={workView} />
           {view.todos.length === 0 || view.metrics.overdue > 0 || view.metrics.mineOpen > 0 ? (
             <NextActions
               orgId={view.orgId}
