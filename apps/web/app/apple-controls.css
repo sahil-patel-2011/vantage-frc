@@ -94,3 +94,8 @@ body.has-app-shell .ask-composer:focus-within {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent), 0 4px 20px color-mix(in srgb, var(--ink) 4%, transparent);
   transition: border-color var(--dur-tint) var(--ease-out), box-shadow var(--dur-tint) var(--ease-out);
 }
+
+/* Badges at 12px: at 11px a short word like "Needs setup" read as spaced-out letters on a phone. */
+body.has-app-shell :is(.app-badge, .scan-badge) {
+  font-size: 12px;
+}
