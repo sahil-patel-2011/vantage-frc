@@ -38,13 +38,10 @@
   margin-left: auto;
 }
 
-/* Menus grow out of the button that opened them, and leave faster than they came. */
+/* The account menu grows out of the avatar. (Not More tools: content inside a just-opened
+   <details> never ran its entrance in Safari, so the panel stayed invisible.) */
 body.has-app-shell .soft-account-pop {
   transform-origin: top right;
-  animation: menu-pop var(--dur-press) var(--ease-out) both;
-}
-body.has-app-shell .workspace-hub-more[open] > .workspace-hub-more-panel {
-  transform-origin: top left;
   animation: menu-pop var(--dur-press) var(--ease-out) both;
 }
 @keyframes menu-pop {
@@ -101,10 +98,9 @@ body.has-app-shell .workspace-hub-more[open] > .workspace-hub-more-panel {
     right: 0;
     left: auto;
     width: min(360px, calc(100vw - 24px));
+    /* Ends above the bottom bar instead of sliding under it; the list scrolls inside. */
+    max-height: max(240px, calc(100dvh - 370px - var(--safe-bottom, 0px)));
     columns: 1;
-  }
-  body.has-app-shell .workspace-hub-more[open] > .workspace-hub-more-panel {
-    transform-origin: top right;
   }
 
   /* The bottom bar already says which place this is. */
@@ -140,4 +136,12 @@ body.has-app-shell .workspace-hub-more[open] > .workspace-hub-more-panel {
   body.has-app-shell .search-palette-results [role="option"].is-active:not(:focus-visible) {
     background: transparent;
   }
+}
+
+/* ── Settings ─────────────────────────────────────────────────────────── */
+
+/* "‹ Settings" above the page is the way back, as in iOS Settings; a "Settings › Profile" crumb
+   under it named the same place a second time, right above the title naming it a third. */
+body.has-app-shell .settings-pane .app-page-header .breadcrumbs {
+  display: none;
 }
