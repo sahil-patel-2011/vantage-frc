@@ -250,6 +250,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         heading: "Five places, everywhere the same",
         body: [
           "Home, Competition, Team, Build and Business are the whole of Vantage. On a computer they are the sidebar; on a phone they are the bar at the bottom. Every tool lives in one of them, as a tab inside it.",
+          "On a computer, the place you are in opens in the sidebar to its sections, with More tools for the rest. On a phone the same sections are the row under the page title.",
           "Search or ask (⌘K or Ctrl+K, or the magnifier on a phone) finds any tool, team or record. Type a question and choose Ask AI to hand it to the assistant.",
           "On a keyboard, press / to search, or G and then a number to jump to a place: G 1 is Home, G 2 is the next place in your sidebar, and so on.",
           `Your pins are shortcuts on top: the Pinned list in the sidebar, and the top of search on a phone. Out of the box they are ${defaultPinLabelList()}.`,

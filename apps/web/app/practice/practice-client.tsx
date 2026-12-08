@@ -126,7 +126,7 @@ function Stopwatch({ onStop, disabled }: { onStop: (seconds: number) => void; di
     <div className={running ? "practice-stopwatch running" : "practice-stopwatch"}>
       <b>{elapsed.toFixed(1)}s</b>
       {running ? (
-        <Button variant="primary" size="sm" type="button" onClick={stop}>Stop</Button>
+        <Button variant="secondary" size="sm" type="button" onClick={stop}>Stop</Button>
       ) : (
         <Button variant="secondary" size="sm" type="button" disabled={disabled} onClick={start}>Time it</Button>
       )}
@@ -552,7 +552,7 @@ export default function PracticeClient({ embedded = false }: { embedded?: boolea
                     </Button>
                   ) : null}
                   {copy.showRetry ? (
-                    <Button variant="primary" type="button" onClick={() => void load()}>
+                    <Button variant={copy.primary ? "secondary" : "primary"} type="button" onClick={() => void load()}>
                       Retry
                     </Button>
                   ) : null}

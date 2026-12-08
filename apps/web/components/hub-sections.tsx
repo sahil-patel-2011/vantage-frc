@@ -6,12 +6,15 @@ import { Icon } from "./icon";
 import { islandTabIsActive } from "./app-shell-model";
 import { useDismiss } from "../hooks/use-dismiss";
 import { pathAllowedByHubAccess, pathAllowedBySponsors, type ClientHubAccessRow } from "../lib/nav/hub-access-filter";
-import { hubMoreTools, type HubMoreToolsGroup } from "../lib/nav/hub-more-tools";
-import { hubNavigationSections } from "../lib/nav/hub-navigation";
+import type { HubMoreToolsGroup } from "../lib/nav/hub-more-tools";
 import { hubById, type ProductHubDef } from "../lib/nav/hubs";
-import { mainMenuSearch, mainMenuSections } from "../lib/nav/main-menu";
-import { PRODUCT_NAV_GROUPS, withOrgHref } from "../lib/nav/product-nav";
+import { mainMenuSearch } from "../lib/nav/main-menu";
+import { placeNavigation } from "../lib/nav/place-navigation";
+import { PLACES } from "../lib/nav/places";
+import { withOrgHref } from "../lib/nav/product-nav";
 import { URL_CHANGE_EVENT } from "../lib/nav/url-change";
+
+const PLACE_IDS = new Set<string>(PLACES.map((place) => place.id));
 
 /**
  * A place's sections, under its title: at most four (Competition is Scout · Match plan · Event
@@ -49,17 +52,17 @@ export function HubSections({ hubId, orgId, hubAccess, sponsorsAllowed }: {
     row.scrollLeft = Math.max(0, current.offsetLeft - (row.clientWidth - current.offsetWidth) / 2);
   }, [search]);
   const allowed = (href: string) => pathAllowedByHubAccess(href, hubAccess) && pathAllowedBySponsors(href, sponsorsAllowed);
-  const section = mainMenuSections(PRODUCT_NAV_GROUPS, allowed).find((entry) => entry.id === hubId);
   const hub = hubById(hubId);
-  const onRow = new Set(hubNavigationSections(hub, hub.tabs).map((entry) => entry.id));
-  const more = hubMoreTools(hub, onRow, allowed);
-  const rowItems = section?.items ?? [];
-  if (rowItems.length < 2 && !more.length) return null;
+  const nav = placeNavigation(hubId, allowed);
+  if (!nav) return null;
+  const { sections: rowItems, more } = nav;
   const activeSearch = search === null ? null : mainMenuSearch(pathname, search, allowed);
   return (
-    <div className="workspace-hub-bar">
-      {rowItems.length >= 2 ? (
-        <nav ref={navRef} className="workspace-hub-sections" aria-label={`${section?.label ?? hub.label} sections`}>
+    // A place's row is drawn in the sidebar on a computer (app-shell-sidebar), so this one is for
+    // phones and the collapsed sidebar; AI and Media are not places and keep theirs everywhere.
+    <div className="workspace-hub-bar" data-in-sidebar={PLACE_IDS.has(hubId) || undefined}>
+      {rowItems.length ? (
+        <nav ref={navRef} className="workspace-hub-sections" aria-label={`${nav.label} sections`}>
           {rowItems.map((item) => (
             <a key={item.href} href={withOrgHref(item.href, orgId)}
               aria-current={activeSearch !== null && islandTabIsActive(pathname, activeSearch, item.href) ? "page" : undefined}>
@@ -74,7 +77,13 @@ export function HubSections({ hubId, orgId, hubAccess, sponsorsAllowed }: {
   );
 }
 
-function HubMoreTools({ groups, orgId, placeLabel }: { groups: HubMoreToolsGroup[]; orgId: string | null; placeLabel: string }) {
+/** The rest of a place's tools in one panel: beside the section row, or under the place in the sidebar. */
+export function HubMoreTools({ groups, orgId, placeLabel, className, isCurrent }: {
+  groups: HubMoreToolsGroup[]; orgId: string | null; placeLabel: string;
+  className?: string;
+  /** Marks the tool you are on. */
+  isCurrent?: (href: string) => boolean;
+}) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const close = () => {
@@ -85,7 +94,7 @@ function HubMoreTools({ groups, orgId, placeLabel }: { groups: HubMoreToolsGroup
   };
   const ref = useDismiss<HTMLDetailsElement>(open, close);
   return (
-    <details ref={ref} className="workspace-hub-more" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <details ref={ref} className={["workspace-hub-more", className].filter(Boolean).join(" ")} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary aria-controls={panelId} aria-expanded={open}>
         <Icon name="grid" />
         <span>More tools</span>
@@ -96,7 +105,9 @@ function HubMoreTools({ groups, orgId, placeLabel }: { groups: HubMoreToolsGroup
             <li aria-hidden="true" className="workspace-hub-more-label">{group.label}</li>
             {group.tools.map((tool) => (
               <li key={tool.id}>
-                <a href={withOrgHref(tool.href, orgId)}>{tool.label}</a>
+                {/* The panel stays put across a soft navigation, so picking a tool closes it. */}
+                <a href={withOrgHref(tool.href, orgId)} aria-current={isCurrent?.(tool.href) ? "page" : undefined}
+                  onClick={close}>{tool.label}</a>
               </li>
             ))}
           </ul>

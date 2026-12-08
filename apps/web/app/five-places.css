@@ -401,3 +401,117 @@ body.has-app-shell .workspace-hub-more-panel a:focus-visible {
     min-height: 44px;
   }
 }
+
+/* ── One navigation column on a computer ──────────────────────────────────
+   The place you are in opens in the sidebar to its sections and More tools, so the row under the
+   page title would be a second copy of the same choices: it is hidden there. A collapsed sidebar
+   has no room for the names, so the row comes back; phones always have it. */
+@media (min-width: 1100px) {
+  body.has-app-shell:not(.shell-sidebar-collapsed) .workspace-hub-bar[data-in-sidebar] {
+    display: none;
+  }
+  body.has-app-shell .app-sidebar nav.app-sidebar-sections {
+    display: grid;
+    gap: 1px;
+    margin: 2px 0 6px 21px;
+    padding-left: 10px;
+    border-left: 1px solid var(--line-soft);
+  }
+  body.has-app-shell .app-sidebar nav.app-sidebar-sections a,
+  body.has-app-shell .app-sidebar .app-sidebar-more > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 8px;
+    color: var(--muted);
+    font: 500 13px/1.3 var(--font-sans);
+    text-decoration: none;
+  }
+  body.has-app-shell .app-sidebar nav.app-sidebar-sections a:hover,
+  body.has-app-shell .app-sidebar .app-sidebar-more > summary:hover {
+    background: var(--line-soft);
+    color: var(--ink);
+  }
+  body.has-app-shell .app-sidebar nav.app-sidebar-sections a[aria-current="page"] {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 550;
+  }
+  /* The place reads as the heading of what opened under it; the section you are on carries the fill. */
+  body.has-app-shell .app-sidebar .app-sidebar-places > a[data-open="true"][aria-current="page"] {
+    background: transparent;
+    color: var(--ink);
+    font-weight: 600;
+  }
+  /* More tools opens beside the sidebar, the same two-column panel as the row's. Fixed, because
+     the sidebar's scrolling list would clip it. */
+  body.has-app-shell .app-sidebar .app-sidebar-more > summary {
+    min-height: 36px;
+    background: transparent;
+    list-style: none;
+    cursor: pointer;
+  }
+  body.has-app-shell .app-sidebar .app-sidebar-more > summary > svg {
+    order: 2;
+    width: 14px;
+    height: 14px;
+    margin-left: auto;
+  }
+  body.has-app-shell .app-sidebar .app-sidebar-more[open] > summary {
+    background: var(--line-soft);
+    color: var(--ink);
+  }
+  body.has-app-shell .app-sidebar .app-sidebar-more > summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  body.has-app-shell .app-sidebar .app-sidebar-more .workspace-hub-more-panel {
+    position: fixed;
+    top: 72px;
+    left: calc(var(--sidebar-w) + 8px);
+    z-index: 90;
+    max-height: calc(100dvh - 96px);
+  }
+  /* Inside the sidebar's list, but the panel's own links, not the quieter sidebar rows. */
+  body.has-app-shell .app-sidebar .app-sidebar-more .workspace-hub-more-panel a {
+    min-height: 36px;
+    padding: 0 8px;
+    color: var(--ink);
+    font: 500 14px/1.3 var(--font-sans);
+  }
+  body.has-app-shell .app-sidebar .app-sidebar-more .workspace-hub-more-panel a[aria-current="page"] {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 550;
+  }
+}
+body.has-app-shell .workspace-hub-more-panel a[aria-current="page"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 550;
+}
+
+/* Beside the sidebar the top bar only holds search, the inbox and the account menu: it belongs to
+   the page rather than drawing a second band across it. Its edge appears once content scrolls
+   under it. The clear look keeps its glass. */
+@media (min-width: 1100px) {
+  html:not([data-clarity="clear"]) body.has-app-shell .soft-topbar {
+    background: var(--bg);
+    backdrop-filter: none;
+    border-bottom-color: transparent;
+    box-shadow: none;
+  }
+  @supports (animation-timeline: scroll()) {
+    html:not([data-clarity="clear"]) body.has-app-shell .soft-topbar {
+      animation: topbar-edge linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 32px;
+    }
+  }
+}
+@keyframes topbar-edge {
+  to { border-bottom-color: var(--line-soft); }
+}

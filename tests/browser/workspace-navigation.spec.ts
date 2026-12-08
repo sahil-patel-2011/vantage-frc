@@ -13,7 +13,8 @@ for (const width of [320, 390, 768, 1440]) test(`the five places at ${width}px`,
   await page.setViewportSize({ width, height: 900 });
   await page.goto("/competition?tab=strategy");
   const places = primaryNavigation(page);
-  await expect(places.getByRole("link")).toHaveCount(PLACES.length);
+  // On a computer the open place's sections sit inside this list; the places are its direct links.
+  await expect(places.locator(":scope > a")).toHaveCount(PLACES.length);
   await expect(places.getByRole("link", { name: "Competition", exact: true })).toHaveAttribute("aria-current", "page");
   const sections = page.getByRole("navigation", { name: "Competition sections", exact: true });
   await expect(sections.getByRole("link", { name: "Match plan", exact: true })).toHaveAttribute("aria-current", "page");
