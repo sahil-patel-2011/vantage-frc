@@ -29,6 +29,7 @@ import {
   toggleRatingValue,
   type FieldDefinition,
 } from "@vantage/scouting";
+import { rangeFill } from "../../lib/ui/range-fill";
 
 /**
  * Entry renderers for the scouting input studio.
@@ -493,6 +494,7 @@ export function SliderField({ field, value, onChange, label }: FieldProps & { la
         max={config.max}
         step={config.step}
         value={current}
+        style={rangeFill(current, config.min, config.max)}
         aria-label={label}
         aria-valuetext={touched ? String(current) : "not set"}
         onChange={(event) => onChange(snapSliderValue(event.target.valueAsNumber, config))}

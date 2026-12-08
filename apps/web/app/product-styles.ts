@@ -37,6 +37,8 @@ import "./button-system.css";
 import "./five-places.css";
 // Last: iPhone and touch screens (the top bar, section control, search Cancel).
 import "./iphone.css";
+// iOS-drawn controls: sliders, and the glass phone top bar.
+import "./apple-controls.css";
 
 /** Side-effect module: product shells import this so marketing routes do not. */
 export {};

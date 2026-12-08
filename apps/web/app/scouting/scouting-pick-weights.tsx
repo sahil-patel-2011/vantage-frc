@@ -7,6 +7,7 @@ import {
   type MetricWeight,
   type PicklistMetricId,
 } from "@vantage/prediction-strategy";
+import { rangeFill } from "../../lib/ui/range-fill";
 
 /**
  * What this team is looking for, as four or five sliders.
@@ -150,6 +151,7 @@ export function PickWeightSliders({
               max={MAX_WEIGHT}
               step={STEP}
               value={entry.weight}
+              style={rangeFill(entry.weight, 0, MAX_WEIGHT)}
               onChange={(event) => onChange(entry.id, Number(event.target.value))}
               // The value on its own means nothing to a student, so the name
               // is in the label a screen reader reads.
