@@ -11,6 +11,7 @@ import type { AgentConfigItem, AgentConfigRevision } from "../../../lib/agent-co
 import type { AgentConfigView } from "../../api/agent-config/route";
 import "./agent-config.css";
 import { askConfirm } from "../../../components/ui";
+import { LoadingLines } from "../../../components/ui/skeleton";
 
 const KIND_LABEL: Record<AgentConfigKind, string> = {
   rules: "Rules",
@@ -201,7 +202,7 @@ export default function AgentConfigClient() {
   if (!view) {
     return (
       <main className="module-page">
-        <p aria-busy="true">Loading team agent configuration…</p>
+        <LoadingLines label="Loading team agent configuration…" />
       </main>
     );
   }
@@ -498,7 +499,7 @@ export default function AgentConfigClient() {
               }}>
                 <summary data-disclosure>Revision history</summary>
                 {revisions === null ? (
-                  <p style={{ fontSize: 12, color: "var(--muted)" }}>Loading…</p>
+                  <LoadingLines label="Loading…" />
                 ) : revisions.length === 0 ? (
                   <p style={{ fontSize: 12, color: "var(--muted)" }}>No revisions recorded yet.</p>
                 ) : (

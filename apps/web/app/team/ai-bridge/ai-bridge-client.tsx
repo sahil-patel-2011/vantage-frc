@@ -12,6 +12,7 @@ import {
 import { FEATURE_API_TIMEOUT_MS } from "../../../lib/nav/resolve-org";
 import { clearFeatureSnapshot, getFeatureSnapshot, putFeatureSnapshot } from "../../../lib/offline/feature-cache";
 import { useOnline } from "../../../lib/offline/use-online";
+import { LoadingLines } from "../../../components/ui/skeleton";
 
 type Org = { id: string; name: string; role: string };
 
@@ -360,7 +361,7 @@ export default function AiBridgeClient({
             <section className="ai-bridge-card" aria-label="Bridge status">
               <h2>Status</h2>
               {loading && !status ? (
-                <p className="app-muted">Loading your connection…</p>
+                <LoadingLines label="Loading your connection…" />
               ) : showStatusError ? (
                 <div role="status">
                   <p className="telemetry-status">{status?.error}</p>

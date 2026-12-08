@@ -276,10 +276,10 @@
   border-bottom: 1px solid var(--line);
 }
 .impact-people th {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  text-transform: none;
+  letter-spacing: 0;
 }
 .impact-people td:nth-child(n + 2),
 .impact-people th:nth-child(n + 2) {

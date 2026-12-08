@@ -400,9 +400,9 @@
 }
 .account-recovery-label {
   color: var(--muted);
-  font: 700 11px var(--font-source-sans), ui-sans-serif;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font: 600 12px var(--font-source-sans), ui-sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
 }
 .account-recovery-row {
   display: flex;

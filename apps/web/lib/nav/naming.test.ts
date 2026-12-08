@@ -62,7 +62,7 @@ describe("five places, no repeats", () => {
     const shell = read("components/app-shell.tsx");
     expect(shell).not.toMatch(/AppShellNavPanel|setNavOpen/);
     expect(read("components/app-shell-topbar.tsx")).not.toMatch(/soft-menu-btn|Browse all pages/);
-    expect(read("components/app-shell-sidebar.tsx")).toMatch(/\{places\.map\(\(place\) =>/);
+    expect(read("components/app-shell-sidebar.tsx")).toMatch(/\{places\.map\(\(place(, index)?\) =>/);
     expect(read("components/app-shell-island.tsx")).toMatch(/\{places\.map\(\(place\) =>/);
     expect(shell).toMatch(/const places = useMemo\(\(\) => visiblePlaces\(navHrefAllowed\), \[navHrefAllowed\]\);/);
   });

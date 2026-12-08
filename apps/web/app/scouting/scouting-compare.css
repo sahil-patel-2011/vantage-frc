@@ -83,9 +83,9 @@
 .scmp-lead {
   margin: 0;
   color: var(--positive);
-  font: 700 11px var(--font-source-sans), ui-sans-serif;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font: 600 12px var(--font-source-sans), ui-sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .scmp-phases {
@@ -104,9 +104,9 @@
 }
 .scmp-phase-label {
   color: var(--muted);
-  font: 700 11px var(--font-source-sans), ui-sans-serif;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font: 600 12px var(--font-source-sans), ui-sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
 }
 .scmp-phase-value {
   justify-self: end;
@@ -156,9 +156,9 @@
 }
 .scmp-facts dt {
   color: var(--muted);
-  font: 700 11px var(--font-source-sans), ui-sans-serif;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font: 600 12px var(--font-source-sans), ui-sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
 }
 .scmp-facts dd {
   margin: 1px 0 0;
@@ -196,9 +196,9 @@
 }
 .scmp-alliance-figures small {
   color: var(--muted);
-  font: 600 11px var(--font-source-sans), ui-sans-serif;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font: 600 12px var(--font-source-sans), ui-sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
 }
 .scmp-alliance-note {
   margin: 0;

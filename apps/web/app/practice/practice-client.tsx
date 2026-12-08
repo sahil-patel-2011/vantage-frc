@@ -29,6 +29,7 @@ import {
   practiceNextActions,
 } from "../../lib/practice/practice-related";
 import "./practice.css";
+import { LoadingLines } from "../../components/ui/skeleton";
 
 type ActionBody = Record<string, unknown> & { action: string; orgId: string };
 type ReadyView = Extract<DriverPracticeView, { status: "ready" }>;
@@ -125,7 +126,7 @@ function Stopwatch({ onStop, disabled }: { onStop: (seconds: number) => void; di
     <div className={running ? "practice-stopwatch running" : "practice-stopwatch"}>
       <b>{elapsed.toFixed(1)}s</b>
       {running ? (
-        <Button variant="primary" size="sm" type="button" onClick={stop}>Stop</Button>
+        <Button variant="secondary" size="sm" type="button" onClick={stop}>Stop</Button>
       ) : (
         <Button variant="secondary" size="sm" type="button" disabled={disabled} onClick={start}>Time it</Button>
       )}
@@ -307,10 +308,10 @@ function SessionDetail({
       </div>
 
       <div className="practice-stats">
-        <div className="practice-stat"><strong>{stats.reps}</strong><span>reps</span></div>
-        <div className="practice-stat"><strong>{stats.successRate == null ? "—" : `${stats.successRate}%`}</strong><span>made</span></div>
-        <div className="practice-stat"><strong>{fmtSeconds(stats.avgSeconds)}</strong><span>avg cycle</span></div>
-        <div className="practice-stat"><strong>{fmtSeconds(stats.bestSeconds)}</strong><span>best</span></div>
+        <div className="practice-stat"><strong>{stats.reps}</strong><span>Reps</span></div>
+        <div className="practice-stat"><strong>{stats.successRate == null ? "—" : `${stats.successRate}%`}</strong><span>Made</span></div>
+        <div className="practice-stat"><strong>{fmtSeconds(stats.avgSeconds)}</strong><span>Avg cycle</span></div>
+        <div className="practice-stat"><strong>{fmtSeconds(stats.bestSeconds)}</strong><span>Best</span></div>
       </div>
 
       <CycleLogger sessionId={session.id} orgId={orgId} busy={busyKey === `log:${session.id}`} run={run} />
@@ -551,7 +552,7 @@ export default function PracticeClient({ embedded = false }: { embedded?: boolea
                     </Button>
                   ) : null}
                   {copy.showRetry ? (
-                    <Button variant="primary" type="button" onClick={() => void load()}>
+                    <Button variant={copy.primary ? "secondary" : "primary"} type="button" onClick={() => void load()}>
                       Retry
                     </Button>
                   ) : null}
@@ -559,7 +560,7 @@ export default function PracticeClient({ embedded = false }: { embedded?: boolea
               );
             })()
           ) : (
-            <p className="practice-muted">Loading practice planner…</p>
+            <LoadingLines label="Loading practice planner…" />
           )}
         </div>
       </Root>

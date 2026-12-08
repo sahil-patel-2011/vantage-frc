@@ -8,6 +8,7 @@ import { FEATURE_API_TIMEOUT_MS } from "../../../lib/nav/resolve-org";
 import { withOrgHref } from "../../../lib/nav/product-nav";
 import { getFeatureSnapshot, putFeatureSnapshot } from "../../../lib/offline/feature-cache";
 import { classifyLoadFailure, loadFailureCopy } from "../../../lib/ui/load-failure";
+import { LoadingLines } from "../../../components/ui/skeleton";
 
 type Prompt = {
   id: string;
@@ -247,7 +248,7 @@ export default function PromptsClient({ orgId }: { orgId: string }) {
         <PageHeader breadcrumbs="Team / Prompts" title="Prompts" />
         <OfflineBanner feature="Prompts" fromCache={fromCache} cachedAt={cachedAt} />
         <Panel>
-          <p className="app-muted">Loading prompts…</p>
+          <LoadingLines label="Loading prompts…" />
         </Panel>
       </main>
     );

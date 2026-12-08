@@ -29,9 +29,9 @@
 .std-kicker {
   display: block;
   color: var(--muted);
-  font: 700 11px var(--font-source-sans), ui-sans-serif;
+  font: 600 12px var(--font-source-sans), ui-sans-serif;
   letter-spacing: var(--tracking-kicker, .08em);
-  text-transform: uppercase;
+  text-transform: none;
 }
 .std-head h3 {
   margin: 2px 0 0;
@@ -100,9 +100,9 @@
 }
 .std-stats dt {
   color: var(--muted);
-  font: 700 11px var(--font-source-sans), ui-sans-serif;
-  letter-spacing: .04em;
-  text-transform: uppercase;
+  font: 600 12px var(--font-source-sans), ui-sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
 }
 .std-stats dd {
   margin: 2px 0 0;

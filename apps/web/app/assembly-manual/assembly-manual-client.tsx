@@ -6,6 +6,7 @@ import { OfflineBanner } from "../../components/offline-banner";
 import { FEATURE_API_TIMEOUT_MS } from "../../lib/nav/resolve-org";
 import { getFeatureSnapshot, putFeatureSnapshot } from "../../lib/offline/feature-cache";
 import { assemblyPdfOfflineKey, keepOfflineFile } from "../../lib/offline/file-bytes";
+import { LoadingLines } from "../../components/ui/skeleton";
 
 /**
  * The assembly manual surface.
@@ -257,7 +258,7 @@ export default function AssemblyManualClient() {
           {openRunId ? <RunDetail runId={openRunId} canCancel={overview.canStart} onChanged={load} /> : null}
         </>
       ) : loadError ? null : (
-        <p className="am-muted">Loading…</p>
+        <LoadingLines label="Loading…" />
       )}
     </main>
   );
@@ -592,7 +593,7 @@ function RunDetail({
   }, [load, onChanged, runId]);
 
   if (error && !run) return <p className="am-error">{error}</p>;
-  if (!run) return <p className="am-muted">Loading run…</p>;
+  if (!run) return <LoadingLines label="Loading run…" />;
 
   const step = steps[cursor] ?? null;
   const absoluteStep = offset + cursor + 1;

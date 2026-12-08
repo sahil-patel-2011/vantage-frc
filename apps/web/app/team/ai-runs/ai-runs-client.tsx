@@ -8,6 +8,7 @@ import { FEATURE_API_TIMEOUT_MS } from "../../../lib/nav/resolve-org";
 import { withOrgHref } from "../../../lib/nav/product-nav";
 import { getFeatureSnapshot, putFeatureSnapshot } from "../../../lib/offline/feature-cache";
 import { classifyLoadFailure, loadFailureCopy } from "../../../lib/ui/load-failure";
+import { LoadingLines } from "../../../components/ui/skeleton";
 
 type Run = {
   id: string;
@@ -269,7 +270,7 @@ export default function AiRunsClient({ orgId }: { orgId: string }) {
         <PageHeader breadcrumbs="Team / Ask AI history" title="Ask AI history" />
         <OfflineBanner feature="Ask AI history" fromCache={fromCache} cachedAt={cachedAt} />
         <Panel>
-          <p className="app-muted">Loading Ask AI history…</p>
+          <LoadingLines label="Loading Ask AI history…" />
         </Panel>
       </main>
     );
@@ -336,7 +337,7 @@ export default function AiRunsClient({ orgId }: { orgId: string }) {
             </article>
             {openId === run.id ? (
               <div className="intel-panel" style={{ margin: "0 0 1rem" }}>
-                {!detail ? <p className="app-muted">Loading that run…</p> : null}
+                {!detail ? <LoadingLines label="Loading that run…" /> : null}
                 {detail && detail.run.id === run.id ? (
                   <>
                     <span className="eyebrow">Sources</span>

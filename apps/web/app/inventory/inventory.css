@@ -22,7 +22,7 @@
 .inventory-new-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .inventory-field{display:grid;gap:5px;min-width:0;color:var(--muted)}
 .inventory-field.grow{grid-column:1/-1}
-.inventory-field>span{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.inventory-field>span{font-size:12px;font-weight:600;text-transform:none;letter-spacing:0}
 .inventory-items{display:grid;gap:8px;margin:0;padding:0;list-style:none}
 .inventory-list-empty{padding:8px 2px}
 .inventory-item{display:grid;gap:10px;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-sm)}

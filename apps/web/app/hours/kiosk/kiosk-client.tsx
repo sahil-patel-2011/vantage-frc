@@ -28,6 +28,7 @@ import {
 import { FEATURE_API_TIMEOUT_MS } from "../../../lib/nav/resolve-org";
 import { getFeatureSnapshot, putFeatureSnapshot } from "../../../lib/offline/feature-cache";
 import { classifyLoadFailure, loadFailureCopy } from "../../../lib/ui/load-failure";
+import { LoadingLines } from "../../../components/ui/skeleton";
 
 type Banner = { tone: "in" | "out" | "queued" | "error"; message: string } | null;
 
@@ -453,7 +454,7 @@ export default function KioskClient() {
               );
             })()
           ) : (
-            <p className="app-muted">Loading kiosk…</p>
+            <LoadingLines label="Loading kiosk…" />
           )}
         </div>
       </main>

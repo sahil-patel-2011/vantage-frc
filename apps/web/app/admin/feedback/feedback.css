@@ -48,9 +48,9 @@
   border: 1px solid var(--line);
   background: var(--surface-2, var(--bg));
   color: var(--muted);
-  font: 700 11px/1.5 var(--font-source-sans), ui-sans-serif;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font: 600 12px/1.5 var(--font-source-sans), ui-sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
 }
 /* A problem and an idea differ in the word as well as the tint. */
 .fb-admin-kind[data-kind="bug"] {
@@ -75,9 +75,9 @@
 }
 .fb-admin-meta dt {
   color: var(--muted);
-  font: 700 11px/1.2 var(--font-source-sans), ui-sans-serif;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font: 600 12px/1.2 var(--font-source-sans), ui-sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
 }
 .fb-admin-meta dd {
   margin: 2px 0 0;

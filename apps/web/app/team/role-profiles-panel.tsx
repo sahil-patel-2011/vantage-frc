@@ -22,6 +22,7 @@ import {
   isRoleProfileDenied,
 } from "../../lib/team/role-profile-copy";
 import "./role-profiles.css";
+import { LoadingLines } from "../../components/ui/skeleton";
 
 type Profile = {
   key: string;
@@ -320,7 +321,7 @@ export function RoleProfilesPanel({ orgId }: { orgId: string }) {
       ) : null}
 
       {profiles === null ? (
-        <p className="rpf-hint">Loading profiles…</p>
+        <LoadingLines label="Loading profiles…" />
       ) : sorted.length === 0 ? (
         <p className="rpf-hint">
           {canEdit ? "No profiles yet. Create one and it becomes a one-click job." : "No named jobs yet."}

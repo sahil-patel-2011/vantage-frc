@@ -15,7 +15,7 @@
 .export-check strong{display:block;font-size:13px;color:var(--ink)}
 .export-check small{display:block;font-size:11px;color:var(--muted)}
 .export-category{display:grid;gap:8px;margin-top:12px}
-.export-category>span{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.export-category>span{font-size:12px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--muted)}
 .export-domain{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--bg)}
 .export-domain strong{display:block;font-size:13px}
 .export-domain small{display:block;color:var(--muted);font-size:11px;line-height:1.45}

@@ -10,8 +10,8 @@
 
 .ai-sponsor-branding__eyebrow {
   font: 650 0.68rem/1 var(--font-source-sans, ui-sans-serif, system-ui, sans-serif);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--muted);
 }
 

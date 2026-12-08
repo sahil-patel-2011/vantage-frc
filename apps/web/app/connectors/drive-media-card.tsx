@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, TextField } from "../../components/ui";
 import type { DriveMediaListing } from "../../lib/google-drive/drive-media";
 import { RunTestButton } from "./run-test-button";
+import { LoadingLines } from "../../components/ui/skeleton";
 
 type Loaded =
   | { status: "ok"; canManage: boolean; listing: DriveMediaListing }
@@ -95,7 +96,7 @@ export default function DriveMediaCard({ orgId }: { orgId: string }) {
       ) : null}
 
       {!loaded ? (
-        <p className="app-muted">Loading…</p>
+        <LoadingLines label="Loading…" />
       ) : loaded.status === "not_connected" ? (
         <p className="connector-status-line">Connect Google Sheets with Apps Script above first. The same script keeps your photos and videos.</p>
       ) : loaded.status !== "ok" ? (

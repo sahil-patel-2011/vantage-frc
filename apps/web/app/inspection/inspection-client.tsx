@@ -20,6 +20,7 @@ import { withOrgHref } from "../../lib/nav/product-nav";
 import { classifyLoadFailure, loadFailureCopy } from "../../lib/ui/load-failure";
 import { teamProseLabel } from "../../components/app-shell-model";
 import { mentionsWaitlist, withWaitlistLink } from "../../components/waitlist-link";
+import { LoadingLines } from "../../components/ui/skeleton";
 
 type ActionBody = Record<string, unknown> & { action: string; orgId: string };
 
@@ -70,7 +71,7 @@ function ItemRow({
       <div className="insp-item-main">
         <span className="insp-req">
           {item.requirement}
-          {item.isCustom ? <em className="insp-custom">custom</em> : null}
+          {item.isCustom ? <em className="insp-custom">Custom</em> : null}
           {item.note ? <small className="app-muted"> · {item.note}</small> : null}
         </span>
         <span className="insp-buttons" role="group" aria-label="Set status">
@@ -286,7 +287,7 @@ export default function InspectionClient() {
               );
             })()
           ) : (
-            <p className="app-muted">Loading inspection…</p>
+            <LoadingLines label="Loading inspection…" />
           )}
         </div>
       </main>

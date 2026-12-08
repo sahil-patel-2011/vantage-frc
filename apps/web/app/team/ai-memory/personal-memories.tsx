@@ -26,6 +26,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button, EmptyState } from "../../../components/ui";
+import { LoadingLines } from "../../../components/ui/skeleton";
 
 export type PersonalMemory = {
   id: string;
@@ -179,7 +180,7 @@ export function PersonalMemories({ orgId }: { orgId: string }) {
       </form>
 
       {memories === null ? (
-        <p className="app-muted">Loading…</p>
+        <LoadingLines label="Loading…" />
       ) : memories.length === 0 ? (
         <EmptyState
           soft

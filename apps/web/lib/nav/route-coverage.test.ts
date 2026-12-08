@@ -42,6 +42,7 @@ const INTENTIONALLY_UNLISTED = new Map<string, string>([
   ["/unsubscribe", "reached from an email footer"],
   ["/status/outage", "outage console, opened from the signed link in the owner's alert email"],
   ["/offline", "service-worker fallback page"],
+  ["/analytics", "redirect only: old Stats links land on /rankings"],
   ["/workspace", "team switcher, reached from the account menu"],
   ["/support", "reached from the account menu"],
   ["/docs", "reached from the account menu"],

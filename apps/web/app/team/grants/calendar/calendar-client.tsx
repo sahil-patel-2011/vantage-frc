@@ -374,7 +374,7 @@ export default function GrantCalendarClient({ orgId: orgIdProp }: { orgId?: stri
             </Button>
           ) : null}
           {failure?.showRetry ? (
-            <Button variant="primary" type="button" onClick={() => void load()}>
+            <Button variant={failure.primary ? "secondary" : "primary"} type="button" onClick={() => void load()}>
               Try again
             </Button>
           ) : null}

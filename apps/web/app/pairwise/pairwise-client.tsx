@@ -13,6 +13,7 @@ import { FEATURE_API_TIMEOUT_MS } from "../../lib/nav/resolve-org";
 import { getFeatureSnapshot, putFeatureSnapshot } from "../../lib/offline/feature-cache";
 import { classifyLoadFailure, loadFailureCopy } from "../../lib/ui/load-failure";
 import "./pairwise.css";
+import { LoadingLines } from "../../components/ui/skeleton";
 
 type LiveView = Extract<PairwiseView, { status: "live" }>;
 type PairwiseResponse = PairwiseView & { promotion?: PairwisePromoteResult; error?: string };
@@ -258,7 +259,7 @@ export default function PairwiseClient() {
             );
           })()
         : null}
-      {!view && !error ? <p className="app-muted">Loading qualitative ranks…</p> : null}
+      {!view && !error ? <LoadingLines label="Loading qualitative ranks…" /> : null}
 
       {view?.status === "setup_required" ? (
         <EmptyState badge="Needs setup" badgeTone="setup" title={view.message}>

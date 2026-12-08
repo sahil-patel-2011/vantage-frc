@@ -354,7 +354,7 @@ export function LivePanel({ view }: { view: Extract<StrategyView, { status: "liv
                   {lever.isCeiling ? (
                     <>
                       {" "}
-                      <em className="lever-ceiling" title="The most this can add">best case</em>
+                      <em className="lever-ceiling" title="The most this can add">Best case</em>
                     </>
                   ) : null}
                 </span>

@@ -220,8 +220,8 @@
 .lab-subhead {
   margin: 24px 0 12px;
   font-size: 14px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--muted);
 }
 

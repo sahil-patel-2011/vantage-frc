@@ -6,9 +6,10 @@ import { Button, FormRow, Modal } from "../../components/ui";
 import type { DashboardWidgetType } from "../../lib/dashboard/catalog";
 import "../scouting/scouting.css";
 import "./dashboard-customization.css";
+import { LoadingLines } from "../../components/ui/skeleton";
 
 const ScoutingClient = dynamic(() => import("../scouting/scouting-client"), {
-  loading: () => <p role="status">Loading scouting form…</p>,
+  loading: () => <LoadingLines label="Loading scouting form…" />,
   ssr: false,
 });
 

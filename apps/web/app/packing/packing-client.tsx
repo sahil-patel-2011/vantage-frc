@@ -28,6 +28,7 @@ import { PACKING_RELATED_INCLUDE, packingRelatedLinks } from "../../lib/packing/
 import { classifyLoadFailure, loadFailureCopy } from "../../lib/ui/load-failure";
 import { teamProseLabel } from "../../components/app-shell-model";
 import { mentionsWaitlist, withWaitlistLink } from "../../components/waitlist-link";
+import { LoadingLines } from "../../components/ui/skeleton";
 
 type ActionBody = Record<string, unknown> & { action: string; orgId: string };
 
@@ -523,7 +524,7 @@ export default function PackingClient() {
               );
             })()
           ) : (
-            <p className="app-muted">Loading packing lists…</p>
+            <LoadingLines label="Loading packing lists…" />
           )}
         </div>
       </main>

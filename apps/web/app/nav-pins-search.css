@@ -28,7 +28,7 @@
   background: rgba(10, 14, 22, 0.38);
   backdrop-filter: blur(3px);
   cursor: default;
-  animation: nav-fade-in var(--dur-move) var(--ease-out) both;
+  animation: nav-fade-in var(--dur-press) var(--ease-out) both;
 }
 .search-palette-card {
   position: relative;
@@ -42,13 +42,14 @@
   background: var(--surface);
   color: var(--ink);
   box-shadow: 0 24px 64px rgba(8, 14, 26, 0.22), 0 2px 8px rgba(8, 14, 26, 0.08);
-  animation: palette-in var(--dur-move) var(--ease-settle) both;
+  animation: palette-in var(--dur-press) var(--ease-out) both;
 }
+/* Opened many times a day, often from the keyboard: arrive quickly, leave faster. */
 .search-palette[data-closing] .search-palette-scrim {
-  animation: nav-fade-out var(--dur-press) var(--ease-in) both;
+  animation: nav-fade-out var(--dur-tint) var(--ease-out) both;
 }
 .search-palette[data-closing] .search-palette-card {
-  animation: palette-out var(--dur-press) var(--ease-in) both;
+  animation: palette-out var(--dur-tint) var(--ease-out) both;
 }
 @keyframes palette-in {
   from { opacity: 0; translate: 0 -6px; scale: 0.985; }

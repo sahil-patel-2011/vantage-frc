@@ -118,10 +118,10 @@
 .biz-overline {
   display: block;
   color: var(--accent);
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .biz-count {
@@ -146,10 +146,10 @@
   background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius:var(--radius-pill);
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .biz-badge.good {
@@ -240,10 +240,10 @@
 
 .biz-kpi span {
   color: var(--muted);
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .biz-kpi strong {
@@ -1225,8 +1225,8 @@
   justify-content: space-between;
   gap: 8px;
   font: 650 12px var(--font-source-sans), ui-sans-serif;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--muted);
 }
 .biz-sponsor-board article {
@@ -1280,9 +1280,9 @@
 .finance-balance-activity h3 {
   margin: 0 0 8px;
   font-size:var(--text-xs);
-  font-weight:700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-weight:600;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--muted);
 }
 .finance-balance-activity ul {

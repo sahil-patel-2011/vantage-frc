@@ -99,9 +99,9 @@
   gap: 4px;
 }
 .cad-agent-msg b {
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--muted);
 }
 .cad-agent-msg p {
@@ -227,8 +227,8 @@
 .cad-plan-questions > b,
 .cad-task-list > b {
   font-size: 12px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--muted);
 }
 .cad-plan-steps {
@@ -297,9 +297,9 @@
   align-items: baseline;
 }
 .cad-task-status {
-  font: 600 11px/1.4 var(--font-source-sans), ui-sans-serif;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font: 600 12px/1.4 var(--font-source-sans), ui-sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--muted);
   border: 1px solid var(--line);
   border-radius:var(--radius-pill);

@@ -6,6 +6,7 @@ import { WhyPanel } from "../../components/why-panel";
 import { bugbotScanMetaLine } from "../../lib/bugbot";
 import { BUGBOT_INSTRUCTION_MAX } from "../../lib/cockpit/prefs";
 import { announceCockpitPrefs } from "../../lib/cockpit/use-cockpit-prefs";
+import { sentenceCase } from "../../lib/ui/sentence-case";
 import type { CodeReadyViewProps } from "./code-view-props";
 
 export type CodeBugbotPanelProps = Pick<
@@ -562,7 +563,7 @@ export function CodeBugbotPanel({
                     {bugbot.findings.map((item, index) => (
                       <tr key={item.fingerprint ?? `${item.location}-${index}`}>
                         <td>
-                          <span className={`cdc-severity ${item.severity}`}>{item.severity}</span>
+                          <span className={`cdc-severity ${item.severity}`}>{sentenceCase(item.severity)}</span>
                           <small className="app-muted">{item.source === "model" ? "model" : "local"}</small>
                         </td>
                         <td>
@@ -696,7 +697,7 @@ export function CodeBugbotPanel({
                   </span>
                   {row.partial ? (
                     <span className="cdc-partial-tag" title={row.partialReason ?? undefined}>
-                      partial coverage
+                      Partial coverage
                     </span>
                   ) : null}
                 </li>

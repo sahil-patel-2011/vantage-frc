@@ -48,10 +48,10 @@
   margin: 0 0 10px;
   padding-left: 2px;
   color: var(--muted);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 /* ------------------------------------------------------------------ card -- */
@@ -225,11 +225,11 @@
   display: block;
   margin-top: 6px;
   color: var(--muted);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
   line-height: 1.3;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .kit-stat[data-tone="blue"] { --kit-stat: var(--kit-tone-blue); }

@@ -9,6 +9,7 @@ import { getFeatureSnapshot, putFeatureSnapshot } from "../../../lib/offline/fea
 import { withOrgHref } from "../../../lib/nav/product-nav";
 import { classifyLoadFailure, loadFailureCopy } from "../../../lib/ui/load-failure";
 import "../discord/discord.css";
+import { LoadingLines } from "../../../components/ui/skeleton";
 
 type SlackView = {
   status: "empty" | "setup_required" | "live";
@@ -364,7 +365,7 @@ export default function TeamSlackClient({ orgId }: { orgId: string }) {
         </EmptyState>
       ) : null}
 
-      {!view && !fetchFailed ? <p className="app-muted">Loading Slack settings…</p> : null}
+      {!view && !fetchFailed ? <LoadingLines label="Loading Slack settings…" /> : null}
 
       {view?.configured ? (
         <section className="app-card soft-panel team-discord-panel">

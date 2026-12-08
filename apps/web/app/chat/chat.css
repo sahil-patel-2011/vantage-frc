@@ -138,10 +138,10 @@
   color: var(--accent);
 }
 .ch-thread-list span {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--muted);
 }
 .ch-thread-list button.active span {
@@ -210,10 +210,10 @@
   border-color: color-mix(in srgb, var(--accent) 25%, var(--line));
 }
 .ch-msg > span {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--muted);
 }
 .ch-msg-body {
@@ -374,9 +374,9 @@
 }
 .ch-memories small {
   color: var(--muted);
-  font-size: 11px;
-  font-weight: 800;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: none;
 }
 .ch-memories p {
   margin: 0;
@@ -460,10 +460,10 @@
 .ask-group h3 {
   margin: 0;
   color: var(--muted);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
 }
 .ask-group ul {
   display: grid;
@@ -586,10 +586,10 @@
 .ask-skill-group h3 {
   margin: 0;
   color: var(--muted);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
 }
 .ask-skill-option {
   display: grid;

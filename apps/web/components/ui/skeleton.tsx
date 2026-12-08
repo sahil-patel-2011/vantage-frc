@@ -105,6 +105,16 @@ export function TextBlockSkeleton({ lines = 3 }: { lines?: number }) {
   );
 }
 
+/** A section still loading: placeholder lines, with the words kept for screen readers. */
+export function LoadingLines({ label, lines = 3 }: { label: string; lines?: number }) {
+  return (
+    <div role="status" aria-busy="true">
+      <span className="sr-only">{label}</span>
+      <TextBlockSkeleton lines={lines} />
+    </div>
+  );
+}
+
 /** Soft-UI block placeholder — alias used by logistics / command loading shells. */
 export function SoftBlockSkeleton({ lines = 3 }: { lines?: number }) {
   return <TextBlockSkeleton lines={lines} />;

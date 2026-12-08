@@ -45,6 +45,7 @@ import {
 } from "../../lib/season-calendar";
 import { classifyLoadFailure, loadFailureCopy } from "../../lib/ui/load-failure";
 import { mentionsWaitlist, withWaitlistLink } from "../../components/waitlist-link";
+import { LoadingLines } from "../../components/ui/skeleton";
 
 type ActionBody = Record<string, unknown> & { action: string; orgId: string };
 type ReadyView = Extract<CalendarView, { status: "ready" }>;
@@ -532,7 +533,7 @@ export default function CalendarClient() {
           })()
         ) : (
           <Panel className="cal-empty">
-            <p className="app-muted">Loading season calendar…</p>
+            <LoadingLines label="Loading season calendar…" />
           </Panel>
         )}
       </main>

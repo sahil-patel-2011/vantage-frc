@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ParentViewEvent, ParentViewState } from "../../../lib/parent-comms/view";
 import { teamProseLabel } from "../../../components/app-shell-model";
+import { LoadingLines } from "../../../components/ui/skeleton";
 
 const RSVP_LABEL: Record<string, string> = {
   going: "Your student: going",
@@ -105,7 +106,7 @@ export default function ParentViewClient({ token }: { token: string }) {
       <main className="parent-view">
         <div className="parent-view-inner" aria-busy="true">
           <section className="parent-view-card parent-view-state">
-            <p>Loading the team schedule…</p>
+            <LoadingLines label="Loading the team schedule…" />
           </section>
         </div>
       </main>

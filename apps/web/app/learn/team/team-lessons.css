@@ -93,7 +93,7 @@
   margin: 0.7em 0; padding: 8px 12px; border-left: 3px solid var(--accent); color: var(--muted);
 }
 .team-lesson-box { display: grid; gap: 6px; padding: 12px 14px; border-radius: 10px; }
-.team-lesson-box h3 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.team-lesson-box h3 { margin: 0; font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--muted); }
 .team-lesson-box.is-when { background: var(--accent-soft); }
 .team-lesson-box.is-example { background: var(--surface-2); }
 

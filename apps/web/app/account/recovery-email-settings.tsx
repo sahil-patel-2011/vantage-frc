@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button, askConfirm } from "../../components/ui";
+import { LoadingLines } from "../../components/ui/skeleton";
 
 type Recovery = { email: string; verified: boolean } | null;
 
@@ -93,7 +94,7 @@ export function RecoveryEmailSettings({ suggested }: { suggested?: string }) {
     <div className="account-recovery" aria-live="polite">
       <span className="account-recovery-label">Recovery email</span>
       {recovery === undefined ? (
-        <p className="app-muted">Loading…</p>
+        <LoadingLines label="Loading…" lines={1} />
       ) : saved && !editing ? (
         <div className="account-recovery-row">
           <span>{saved.email}</span>

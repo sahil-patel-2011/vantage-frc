@@ -13,6 +13,7 @@ import {
 import { Chevron, CreditMeter, ReauthHint, SidePanel, StatusPill, api, day, usd } from "./admin-console-kit";
 import "./admin-flow.css";
 import "./admin-console.css";
+import { LoadingLines } from "../../components/ui/skeleton";
 
 type Organization = {
   id: string;
@@ -417,7 +418,7 @@ function TeamPanel({
       <section className="ac-panel-section" aria-label="AI credit">
         <h3>AI credit</h3>
         {creditsError ? <p className="ac-message" data-tone="error">{creditsError}</p> : null}
-        {!credits && !creditsError ? <p className="ac-message ac-muted">Loading…</p> : null}
+        {!credits && !creditsError ? <LoadingLines label="Loading…" /> : null}
         {credits?.setupRequired ? <p className="ac-message ac-muted">AI credit needs database migration 0727.</p> : null}
         {gifts.length ? (
           <ul className="ac-list">

@@ -7,6 +7,7 @@ import { Badge, EmptyState, PageHeader, Panel, Button, askConfirm } from "../../
 import type { DocRolesView } from "../../lib/doc-roles/compute-doc-roles";
 import { FEATURE_API_TIMEOUT_MS } from "../../lib/nav/resolve-org";
 import { getFeatureSnapshot, putFeatureSnapshot } from "../../lib/offline/feature-cache";
+import { LoadingLines } from "../../components/ui/skeleton";
 
 function isDocRolesView(value: unknown): value is DocRolesView {
   if (!value || typeof value !== "object") return false;
@@ -188,7 +189,7 @@ export default function DocRolesClient() {
         <PageHeader breadcrumbs="Team / Playbook" title="Document roles" />
         <OfflineBanner feature="Document roles" fromCache={fromCache} cachedAt={cachedAt} />
         <Panel>
-          <p className="app-muted">Loading…</p>
+          <LoadingLines label="Loading…" />
         </Panel>
       </main>
     );

@@ -254,10 +254,10 @@
 .cdc-severity {
   padding: 2px 8px;
   border-radius:var(--radius-pill);
-  font-size: 11px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
   background: var(--surface-2);
   color: var(--muted);
 }
@@ -278,10 +278,10 @@
   border-radius:var(--radius-xs);
 }
 .cdc-lesson span {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--muted);
 }
 .cdc-lesson p {
@@ -328,10 +328,10 @@
   border-radius:var(--radius-sm);
 }
 .cdc-proposal > span {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--muted);
 }
 .cdc-proposal pre {
@@ -361,9 +361,9 @@
   border-bottom: 1px solid var(--line);
 }
 .cdc-bugbot-table th {
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--muted);
 }
 .cdc-bugbot-table code {
@@ -436,8 +436,8 @@
 .cdc-coverage-detail h4 {
   margin: 0 0 6px;
   font-size:var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--muted);
 }
 .cdc-coverage-detail ol {
@@ -486,9 +486,9 @@
 .cdc-partial-tag {
   padding: 2px 8px;
   border-radius:var(--radius-pill);
-  font-size: 11px;
-  font-weight: 800;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: none;
   background: color-mix(in srgb, var(--critical) 14%, var(--surface));
   color: var(--critical);
 }
@@ -527,10 +527,10 @@
 .cdc-delta-chip {
   padding: 2px 8px;
   border-radius:var(--radius-pill);
-  font-size: 11px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
   background: var(--surface-2);
   color: var(--muted);
 }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { optionsFor, type FormQuestion } from "../../../lib/forms/types";
+import { LoadingLines } from "../../../components/ui/skeleton";
 
 type PublicForm = {
   id: string;
@@ -54,7 +55,7 @@ export default function PublicFormClient({ token }: { token: string }) {
   if (state.kind === "loading") {
     return (
       <main className="public-form">
-        <p className="public-form-muted">Loading…</p>
+        <LoadingLines label="Loading…" />
       </main>
     );
   }

@@ -52,7 +52,7 @@
 .batt-fleet-top .who strong{font-size:15px}
 .batt-fleet-top .who small{color:var(--muted);font-size:11px}
 .batt-badges{display:flex;flex-wrap:wrap;gap:6px}
-.batt-badge{display:inline-flex;align-items:center;min-height:22px;padding:2px 8px;border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--surface-2);color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.batt-badge{display:inline-flex;align-items:center;min-height:22px;padding:2px 8px;border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--surface-2);color:var(--muted);font-size:12px;font-weight:600;text-transform:none;letter-spacing:0}
 .batt-badge.good{color:#245f46;background:#eaf5ef;border-color:#93bda9}
 .batt-badge.aging{color:#805a17;background:#fff7e4;border-color:#e0c48a}
 .batt-badge.retire,.batt-badge.block{color:#8d2f2a;background:#fff0ef;border-color:#d9aaa6}

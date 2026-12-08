@@ -1,7 +1,7 @@
 .trends { margin: 1rem 0; padding: clamp(1rem, 3vw, 1.5rem); border: 1px solid var(--line); border-radius: 20px; background: var(--surface); min-width: 0; }
 .trends h3 { margin: .3rem 0; font-size: 1.3rem; letter-spacing: -.025em; }
 .trends p, .footnote { color: var(--muted); line-height: 1.5; }
-.eyebrow { color: var(--muted); text-transform: uppercase; font-size: .72rem; letter-spacing: .06em; }
+.eyebrow { color: var(--muted); text-transform: none; font-size: .72rem; letter-spacing: 0; }
 .controls { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
 .controls label { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; }
 .controls select { min-height: 44px; width: 100%; max-width: 380px; font: inherit; padding: .6rem; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }

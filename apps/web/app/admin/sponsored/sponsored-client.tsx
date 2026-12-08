@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { askConfirm } from "../../../components/ui";
+import { LoadingLines } from "../../../components/ui/skeleton";
 
 type Policy = {
   enabled: boolean;
@@ -112,7 +113,7 @@ export default function SponsoredClient() {
       </header>
 
       {message && <p className={`telemetry-status${ok ? " success" : ""}`}>{message}</p>}
-      {loading && <p className="app-muted">Loading sponsored AI…</p>}
+      {loading && <LoadingLines label="Loading sponsored AI…" />}
 
       {!loading && economics && (
         <section className="metric-grid">

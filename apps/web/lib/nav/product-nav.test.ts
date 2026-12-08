@@ -111,7 +111,7 @@ describe("product-nav", () => {
         (item) => item.href === "/competition?tab=forms",
       ),
     ).toBe(false);
-    expect(findNavMatch("/scouting/forms")?.item.label).toBe("Forms");
+    expect(findNavMatch("/scouting/forms")?.item.label).toBe("Scouting forms");
     expect(findNavMatch("/match-checklist")?.item.label).toBe("Our robot");
   });
 

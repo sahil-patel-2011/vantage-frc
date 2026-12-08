@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, EmptyState, Panel, askConfirm } from "../../components/ui";
 import type { SessionView } from "../../lib/account/sessions";
+import { LoadingLines } from "../../components/ui/skeleton";
 
 type Load = { state: "loading" } | { state: "ready"; sessions: SessionView[] } | { state: "error"; message: string };
 
@@ -79,7 +80,7 @@ export function SessionsPanel() {
     <Panel as="article" aria-busy={load.state === "loading" || undefined}>
       <h2>Where you&rsquo;re signed in</h2>
       <p>Lost a phone, or left a laptop signed in at the shop or an event? Sign it out here.</p>
-      {load.state === "loading" ? <p className="app-muted">Loading your sessions…</p> : null}
+      {load.state === "loading" ? <LoadingLines label="Loading your sessions…" /> : null}
       {load.state === "error" ? (
         <EmptyState soft title="Couldn't load your sessions" description={load.message}>
           <Button type="button" onClick={() => void refresh()}>Try again</Button>

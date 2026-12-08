@@ -5,6 +5,7 @@ import { WhyPanel } from "../../components/why-panel";
 import { CODE_RULE_LESSONS } from "../../lib/agent-narration/narration";
 import { CODE_COACH_SAMPLE } from "../../lib/code/code-related";
 import { looksLikeJava } from "../../lib/code/looks-like-java";
+import { sentenceCase } from "../../lib/ui/sentence-case";
 import type { CodeReadyViewProps } from "./code-view-props";
 
 /** Teach-not-do lessons live in the shared narration catalog so the WhyPanel and this list agree. */
@@ -133,7 +134,7 @@ export function CodeCoachPanel({
                     return (
                       <li className="cdc-finding" key={risk.pattern}>
                         <div className="cdc-finding-head">
-                          <span className={`cdc-severity ${risk.severity}`}>{risk.severity}</span>
+                          <span className={`cdc-severity ${risk.severity}`}>{sentenceCase(risk.severity)}</span>
                           <b>{risk.pattern.replaceAll("-", " ")}</b>
                         </div>
                         <p style={{ margin: 0, fontSize: 13 }}>{risk.message}</p>

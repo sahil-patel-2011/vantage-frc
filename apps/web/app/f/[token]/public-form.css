@@ -37,9 +37,9 @@
 .public-form-team {
   margin: 0 0 6px;
   font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--pf-accent);
 }
 

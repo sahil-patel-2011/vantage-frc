@@ -57,9 +57,9 @@
 }
 
 .logistics-timeline-kind {
-  font: 700 11px/1.2 var(--font-source-sans), ui-sans-serif;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font: 600 12px/1.2 var(--font-source-sans), ui-sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--accent);
 }
 
@@ -104,9 +104,9 @@
 
 .log-kicker {
   display: block;
-  font: 700 11px/1.2 var(--font-source-sans), ui-sans-serif;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font: 600 12px/1.2 var(--font-source-sans), ui-sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--muted);
   margin-bottom: 6px;
 }

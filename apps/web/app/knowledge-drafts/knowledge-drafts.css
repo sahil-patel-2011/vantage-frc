@@ -95,8 +95,8 @@
 .kd-pane > h4 {
   margin: 0 0 8px;
   font-size:var(--title-4);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--muted);
 }
 

@@ -29,7 +29,7 @@
   color: var(--muted);
   font: 600 var(--text-2xs) / 1.2 var(--font-sans);
   letter-spacing: var(--tracking-kicker);
-  text-transform: uppercase;
+  text-transform: none;
 }
 .sds dd {
   display: grid;

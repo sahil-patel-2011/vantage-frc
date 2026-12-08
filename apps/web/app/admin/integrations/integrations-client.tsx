@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { SheetsHubCard } from "./sheets-hub-card";
+import { LoadingLines } from "../../../components/ui/skeleton";
 
 type IntegrationState = "healthy" | "configured" | "degraded" | "setup_required" | "error";
 
@@ -88,7 +89,7 @@ export default function IntegrationsClient() {
       <SheetsHubCard />
 
       {message && <p className="telemetry-status">{message}</p>}
-      {loading && <p className="app-muted">Loading integration health…</p>}
+      {loading && <LoadingLines label="Loading integration health…" />}
 
       {report && (
         <div className="tag-row" style={{ margin: "1rem 0" }}>

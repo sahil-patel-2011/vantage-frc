@@ -139,11 +139,11 @@
 }
 
 .ns-reads em {
-  font-size: 11px;
+  font-size: 12px;
   font-style: normal;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .ns-reads small {

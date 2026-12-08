@@ -35,6 +35,7 @@ import {
 import { ThemeToggle } from "../theme-provider";
 import OfflineStoragePanel from "./offline-storage-panel";
 import { HomeDefaultsPanel } from "./home-defaults-panel";
+import { LoadingLines } from "../../components/ui/skeleton";
 
 type Status = { tone: "ok" | "error"; text: string } | null;
 
@@ -243,7 +244,7 @@ export default function AppearancePanel({ orgId }: { orgId: string | null }) {
           Your shortcuts: the Pinned list in the sidebar on a computer, and the top of search on your phone.
         </p>
         {islandProblem ? <div><p role="alert">Your pins could not load.</p><Button type="button" variant="secondary" onClick={() => setIslandAttempt(current => current + 1)}>Try again</Button></div> : !islandLoaded ? (
-          <p className="app-muted">Loading your pins…</p>
+          <LoadingLines label="Loading your pins…" />
         ) : (
           <ol className="appearance-island-slots appearance-pins" aria-label="Your pins, in order">
             {visiblePins.map((item) => (
