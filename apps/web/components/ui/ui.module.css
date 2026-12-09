@@ -643,13 +643,15 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border-radius:var(--radius-sm);
+  border-radius: 999px;
   border: 1px solid transparent;
-  font: 700 13px var(--font-source-sans), ui-sans-serif;
+  font: 600 15px/1.25 var(--font-sans);
   cursor: pointer;
   text-decoration: none;
-  transition: background .12s ease, border-color .12s ease, transform .12s ease;
+  transition: background-color .12s ease, border-color .12s ease;
   white-space: nowrap;
+  touch-action: manipulation;
+  user-select: none;
 }
 .btn:disabled, .btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
 .btnSm { min-height: var(--control-h-sm); padding: var(--control-pad-sm); font-size: 12px; }
@@ -657,12 +659,15 @@
 @media (pointer: coarse) {
   .btnSm, .btnLg { min-height: 44px; }
 }
+/* Gray, as iOS draws a secondary button: a soft fill and a tinted label (apple-buttons.css). */
 .btnSecondary {
-  background: var(--bg);
-  color: var(--ink);
-  border-color: var(--line);
+  background: var(--button-fill, var(--surface-2));
+  color: var(--button-label, var(--ink));
+  border-color: transparent;
 }
-.btnSecondary:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+@media (hover: hover) and (pointer: fine) {
+  .btnSecondary:hover:not(:disabled) { background: var(--button-fill-hover, var(--surface-2)); }
+}
 .btnIcon {
   min-width: 24px;
   min-height: 24px;

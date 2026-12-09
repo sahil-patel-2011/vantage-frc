@@ -99,3 +99,13 @@ body.has-app-shell .ask-composer:focus-within {
 body.has-app-shell :is(.app-badge, .scan-badge) {
   font-size: 12px;
 }
+
+/* A slider is not a text field: no box, border or fill from the shared field styles. */
+:is(body.has-app-shell, .scouting-product) input[type="range"] {
+  min-height: 32px;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}

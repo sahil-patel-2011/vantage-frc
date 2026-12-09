@@ -39,6 +39,8 @@ import "./five-places.css";
 import "./iphone.css";
 // iOS-drawn controls: sliders, and the glass phone top bar.
 import "./apple-controls.css";
+// Every button as iOS draws them: filled, gray, plain, red; capsules; instant taps.
+import "./apple-buttons.css";
 
 /** Side-effect module: product shells import this so marketing routes do not. */
 export {};
