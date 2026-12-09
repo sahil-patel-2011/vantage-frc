@@ -1,0 +1,159 @@
+/*
+ * Every button, drawn the way iOS and apple.com draw them. Loaded after every other product sheet.
+ *
+ *   Filled  (primary)   one per screen: the accent, its own ink.
+ *   Gray    (secondary) a soft grey fill with a tinted label — iOS's "bordered" style, not an
+ *                       outlined box.
+ *   Plain   (ghost)     the tinted label alone.
+ *   Red     (danger)    filled red, kept for the confirm step.
+ *
+ * Every one is a capsule at 15px semibold, answers a press at once (no 300ms wait, no text
+ * selection on a long press), and looks plainly disabled when it is.
+ *
+ * The tinted label is the accent mixed a fifth of the way toward the ink: Apple's blue on Apple's
+ * grey is about 4.1:1, under this app's 4.5:1 floor; the mix is about 5:1 in both themes (darker
+ * on light, lighter on dark).
+ */
+
+body.has-app-shell {
+  --button-fill: color-mix(in srgb, var(--ink) 6%, var(--surface));
+  --button-fill-hover: color-mix(in srgb, var(--ink) 10%, var(--surface));
+  --button-label: color-mix(in srgb, var(--accent) 78%, var(--ink));
+}
+html[data-theme="dark"] body.has-app-shell {
+  --button-fill: color-mix(in srgb, var(--ink) 13%, var(--surface));
+  --button-fill-hover: color-mix(in srgb, var(--ink) 18%, var(--surface));
+}
+
+/* ── Shape, type and touch ───────────────────────────────────────────── */
+
+/* !important on the corner alone: older page rules (.dash-home .app-button:not(...), five
+   classes deep) still set their own, and a capsule is the one shape every button has. */
+body.has-app-shell :is(.app-button, .soft-btn, .primary-action) {
+  border-radius: 999px !important;
+  padding-inline: 18px;
+  font: 600 15px/1.25 var(--font-sans);
+  letter-spacing: -0.01em;
+  box-shadow: none;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+@media (pointer: fine) {
+  body.has-app-shell .app-button.sm {
+    font-size: 13px;
+    padding-inline: 14px;
+  }
+}
+
+/* ── Filled ──────────────────────────────────────────────────────────── */
+
+body.has-app-shell :is(.app-button.primary, .app-button.is-primary, .soft-btn.primary, .primary-action) {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  body.has-app-shell :is(.app-button.primary, .app-button.is-primary, .soft-btn.primary, .primary-action):not(:disabled, [aria-disabled="true"]):hover {
+    border-color: transparent;
+    background: var(--accent-hover);
+  }
+}
+
+/* ── Gray ────────────────────────────────────────────────────────────── */
+
+body.has-app-shell :is(.app-button.secondary, .soft-btn:not(.primary)):not(.ghost):not(.danger) {
+  border-color: transparent;
+  background: var(--button-fill);
+  color: var(--button-label);
+}
+@media (hover: hover) and (pointer: fine) {
+  body.has-app-shell :is(.app-button.secondary, .soft-btn:not(.primary)):not(.ghost):not(.danger):not(:disabled, [aria-disabled="true"]):hover {
+    border-color: transparent;
+    background: var(--button-fill-hover);
+  }
+}
+
+/* ── Plain ───────────────────────────────────────────────────────────── */
+
+body.has-app-shell .app-button.ghost {
+  color: var(--button-label) !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  body.has-app-shell .app-button.ghost:not(:disabled, [aria-disabled="true"]):hover {
+    background: var(--button-fill) !important;
+  }
+}
+
+/* ── Disabled: flat and quiet, never a faded accent ──────────────────── */
+
+body.has-app-shell :is(.app-button, .soft-btn, .primary-action):is(:disabled, [aria-disabled="true"]):not(.ghost):not(.danger) {
+  border-color: transparent;
+  background: var(--button-fill);
+  color: color-mix(in srgb, var(--muted) 85%, transparent);
+}
+body.has-app-shell .app-button.ghost:is(:disabled, [aria-disabled="true"]) {
+  background: transparent !important;
+  color: color-mix(in srgb, var(--muted) 85%, transparent) !important;
+}
+
+/* ── The rest of the tappable controls answer at once too ────────────── */
+
+body.has-app-shell :is(a, button, [role="button"], summary, label) {
+  touch-action: manipulation;
+}
+body.has-app-shell :is(button, [role="button"], [role="tab"], .soft-island a, .workspace-hub-sections a, .app-sidebar nav a) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+/* A field under 16px makes iOS zoom the whole page into it, and it never zooms back out. */
+@media (pointer: coarse) {
+  body.has-app-shell :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) {
+    font-size: max(16px, 1em);
+  }
+}
+
+/* ── Red ─────────────────────────────────────────────────────────────── */
+
+/* A row's destructive action is red text on the same grey as any other button, no outline. */
+body.has-app-shell .app-button.tone-danger.secondary:not(:disabled):not([aria-disabled="true"]) {
+  border-color: transparent !important;
+}
+/* Apple's accessible red; white on it is 5.4:1. Dark keeps its own fill, where white on Apple's
+   bright red would be 3.5:1. */
+html[data-theme="light"] body.has-app-shell {
+  --critical-fill: #d70015;
+}
+
+/* ── Segmented controls ──────────────────────────────────────────────── */
+
+/* A grey track with no outline; the chosen segment is the raised white one. */
+body.has-app-shell .soft-tab-bar {
+  border-color: transparent;
+  background: var(--button-fill);
+}
+/* In dark mode the chosen segment is the lighter one, as on iOS: the surface would sink below
+   its own track. */
+html[data-theme="dark"] body.has-app-shell :is(.soft-tab-bar > .soft-tab-glider, .soft-tab-bar:not([data-glide]) > :is(.active, [aria-selected="true"]), .workspace-hub-sections a[aria-current="page"]) {
+  background: color-mix(in srgb, var(--ink) 24%, var(--surface));
+}
+
+/* "Needs setup" is a calm note in both themes, never the amber of a warning (button-system.css). */
+:root[data-theme="dark"] body.has-app-shell .app-badge.setup {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* ── Empty and setup cards ───────────────────────────────────────────── */
+
+/* A plain card, as Apple draws an empty state. The words and the badge already say it is empty
+   or needs setup; a dashed outline only added noise. Dashed stays where it means "drop here"
+   (dragging a Home card) or "empty slot" (the pins editor). */
+body.has-app-shell :is(.soft-empty, .scan-empty, .dash-setup-banner, .dash-empty-summary) {
+  border-style: solid;
+  border-color: transparent;
+  background: var(--surface);
+}
