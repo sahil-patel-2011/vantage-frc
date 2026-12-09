@@ -6,10 +6,12 @@ const ORG = "22222222-2222-4222-8222-222222222222";
 const state = vi.hoisted(() => ({
   session: { user: { id: "11111111-1111-4111-8111-111111111111" } } as { user: { id: string } } | null,
   claims: 0,
+  acceptances: 0,
   queries: [] as Array<{ sql: string; params: unknown[] }>,
   failAttestationInsert: null as null | { code: string; message: string },
   /** Platform admins still create a team directly; everyone else files a request (0733). */
   platformAdmin: true,
+  signupOpen: false,
 }));
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -18,12 +20,13 @@ vi.mock("../provisioning/defaults", () => ({ initializeTeamDefaults: vi.fn(async
 
 vi.mock("@vantage/core", () => ({
   auth: { api: { getSession: async () => state.session } },
+  isPublicSignupOpen: () => state.signupOpen,
   assertLegalAccepted: (flags: { termsAccepted?: boolean; privacyAccepted?: boolean }) => {
     if (flags.termsAccepted !== true || flags.privacyAccepted !== true) {
       throw new Error("Agree to the Terms of Service and the Privacy Policy to continue.");
     }
   },
-  recordLegalAcceptance: async () => undefined,
+  recordLegalAcceptance: async () => { state.acceptances++; },
   claimFrcTeamWorkspace: async () => {
     state.claims += 1;
     return "22222222-2222-4222-8222-222222222222";
@@ -79,15 +82,18 @@ beforeEach(() => {
   vi.stubEnv("BETTER_AUTH_SECRET", "claim-route-unit-test-secret");
   state.session = { user: { id: USER } };
   state.claims = 0;
+  state.acceptances = 0;
   state.queries = [];
   state.failAttestationInsert = null;
   state.platformAdmin = true;
+  state.signupOpen = false;
 });
 afterEach(() => vi.unstubAllEnvs());
 
 describe("POST /api/organizations/claim — a request, not a claim, for everyone else", () => {
   it("files a team request for the platform admins and creates no team", async () => {
     state.platformAdmin = false;
+    state.signupOpen = true;
     const response = await post({ ...valid, teamNumber: 7777, name: "Robo Ravens" }, "203.0.113.9");
     expect(response.status).toBe(202);
     const body = (await response.json()) as { requested?: boolean; teamNumber?: number };
@@ -97,6 +103,15 @@ describe("POST /api/organizations/claim — a request, not a claim, for everyone
     const request = state.queries.find((q) => q.sql.includes("request_team_setup"));
     expect(request?.params[0]).toBe(7777);
     expect(request?.params[4]).toBe("Robo Ravens");
+  });
+  it("does not file a request or record consent from a stale form after registration closes", async () => {
+    state.platformAdmin = false;
+    const response = await post(valid);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: "public_signup_closed" });
+    expect(state.claims).toBe(0);
+    expect(state.acceptances).toBe(0);
+    expect(state.queries.map(q => q.sql)).toEqual(["SELECT is_platform_admin() AS allowed"]);
   });
 });
 

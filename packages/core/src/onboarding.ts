@@ -3,6 +3,7 @@ import { withSavepointOrThrow } from "@vantage/db/savepoint";
 import { assertLegalAccepted, recordLegalAcceptance } from "./legal";
 import { acceptMyOrganizationInvite } from "./membership";
 import { assertMinimumAge } from "./eligibility";
+import { isPublicSignupOpen } from "./public-signup";
 
 export const GENDER_OPTIONS = [
   "female",
@@ -165,6 +166,7 @@ export type OnboardingState = {
   orgSponsorsAllowed: boolean | null;
   orgFundingModel: FundingModelOption | null;
   canCreateOrg: boolean;
+  publicSignupOpen: boolean;
   platformAdmin: boolean;
   termsAcceptedAt: string | null;
   termsVersion: string | null;
@@ -510,6 +512,7 @@ export async function getOnboardingState(client: PoolClient, userId: string): Pr
     orgSponsorsAllowed: orgFunding.sponsorsAllowed,
     orgFundingModel: orgFunding.fundingModel,
     canCreateOrg: Boolean(admin.rowCount),
+    publicSignupOpen: isPublicSignupOpen(),
     platformAdmin: Boolean(admin.rowCount),
     termsAcceptedAt: row?.termsAcceptedAt ?? null,
     termsVersion: row?.termsVersion ?? null,
@@ -765,14 +768,14 @@ export async function completeOnboarding(
     } catch (error) {
       if (!isMissingWorkspaceError(error)) throw error;
       workspaceMissing = true;
-      // Nobody has this team on Vantage yet: ask the platform admins to set it up, with this
-      // person as its owner. They decide; nothing is created here.
-      await requestTeamSetup(client, teamNumber, payload);
+      // Closed registration still saves this person's profile; it does not
+      // put a new team in the operator queue or grant membership.
+      if (state.publicSignupOpen) await requestTeamSetup(client, teamNumber, payload);
     }
   }
 
-  // A different number (or none) replaces an open team request for the old one.
-  if (state.teamRequest?.status === "pending" && state.teamRequest.teamNumber !== teamNumber) {
+  // Don't withdraw a previous request when the new one couldn't be filed.
+  if ((!workspaceMissing || state.publicSignupOpen) && state.teamRequest?.status === "pending" && state.teamRequest.teamNumber !== teamNumber) {
     await withSavepointOrThrow(client, () =>
       client.query(`SELECT withdraw_team_setup_request($1::uuid)`, [state.teamRequest!.id]),
     ).catch((error: unknown) => {

@@ -29,7 +29,8 @@ export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
   const requestKey = anonymizeIp(ip);
   try {
-    if (waitlistBackend() === "unavailable") {
+    const backend = waitlistBackend();
+    if (backend === "unavailable") {
       console.info("waitlist_submission", { outcome: "setup_required", requestKey });
       return setupRequiredResponse();
     }
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
     }
     await createWaitlistStore().upsert(parsed.data);
     console.info("waitlist_submission", { outcome: "accepted", requestKey });
-    return NextResponse.json({ ok: true });
+    return NextResponse.json(backend === "email" ? { ok: true, delivery: "email" } : { ok: true });
   } catch (error) {
     if (error instanceof WaitlistUnavailableError || error instanceof WaitlistEmailUnavailableError) {
       console.info("waitlist_submission", { outcome: "setup_required", requestKey });

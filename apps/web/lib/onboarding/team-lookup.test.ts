@@ -115,10 +115,13 @@ describe("live team-number feedback", () => {
       const result = lookupTeamNumber({ ...confirmed, adult });
       expect(result.kind).toBe("no_workspace");
       expect(result.title).toMatch(/Team 9999 isn't on Vantage yet/);
-      expect(result.body).toMatch(/request to set it up went to the Vantage team/i);
+      expect(result.body).toMatch(/no setup request has been confirmed/i);
       expect(result.action).toBeNull();
       expect(result.ok).toBe(true);
     }
+    const closed = lookupTeamNumber({ ...confirmed, publicSignupOpen: false });
+    expect(closed.action?.href).toBe("/#waitlist");
+    expect(closed.body).toContain("No setup request was sent");
   });
 
   it("says Vantage is reviewing a team this person already asked for", () => {

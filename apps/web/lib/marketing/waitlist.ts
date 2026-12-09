@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LEGAL_DOC_VERSION } from "@vantage/core";
+import { isEmailDeliveryConfigured, LEGAL_DOC_VERSION } from "@vantage/core";
 import { isBackupMode } from "@vantage/db/backup-mode";
 import { createSqlPool } from "@vantage/db/pool";
 import { resolveMarketingDatabaseUrl } from "@vantage/db/postgres-url";
@@ -342,6 +342,7 @@ export { waitlistUnavailableMessage };
  * is `unavailable` — never a thrown 500 on the landing page.
  */
 export function waitlistBackend(): WaitlistBackend {
+  if (isBackupMode() && !isEmailDeliveryConfigured()) return "unavailable";
   if (process.env.CI === "true") return "memory";
   // Playwright's next.dev child has E2E_AUTH_FIXTURE and a product
   // vantage_ci URL. That URL is not a marketing database — do not INSERT

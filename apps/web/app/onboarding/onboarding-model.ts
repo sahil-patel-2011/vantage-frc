@@ -27,6 +27,7 @@ export type OnboardingState = {
   lockedTeamNumber: number | null;
   lockedOrgName: string | null;
   canCreateOrg: boolean;
+  publicSignupOpen?: boolean;
   platformAdmin: boolean;
   accessStatus: AccessStatus;
   accessRequestId: string | null;

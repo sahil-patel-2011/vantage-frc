@@ -7,6 +7,7 @@ import { clearPendingCode, tabStorage } from "./sign-in/pending-code";
 import { browserStorage, clearRememberedAccount } from "./sign-in/remembered-account";
 import { forgetAccountMemory } from "./nav/shell-memory";
 import { forgetDeletedAccountDrafts } from "./chat/composer-draft";
+import { clearJoinPrefill } from "./team/join-prefill";
 
 /**
  * What the way in left on this device about the person: the address sign-in remembered, a code
@@ -17,6 +18,7 @@ import { forgetDeletedAccountDrafts } from "./chat/composer-draft";
 export function forgetEntryTraces(): void {
   clearRememberedAccount(browserStorage());
   clearPendingCode(tabStorage());
+  clearJoinPrefill(tabStorage());
   // The avatar letter and team role the shell showed while loading.
   forgetAccountMemory(browserStorage() as Pick<Storage, "removeItem"> | null);
   for (const store of [browserStorage(), tabStorage()]) {

@@ -30,6 +30,8 @@ describe("explicit verification recovery", () => {
     expect(postAuthDestination({ nextPath: "/onboarding", gate: { complete: false, accessStatus: "none" } })).toBe("/join-team");
     expect(postAuthDestination({ nextPath: "/claim", gate: { complete: false, accessStatus: "none" } })).toBe("/claim");
     expect(postAuthDestination({ nextPath: "/claim", inviteToken: "team-invite", gate: null })).toBe(inviteReturnPath("team-invite"));
+    const pairing = "/desktop-link?code=ABCD1234";
+    expect(postAuthDestination({ nextPath: pairing, gate: { complete: false, accessStatus: "none" } })).toBe(`/onboarding?next=${encodeURIComponent(pairing)}`);
   });
   const typed = () => run(initialSignInState(), { type: "code_sent", now: NOW, email: "scout@team.org" }, { type: "code_changed", code: "402917" });
   it("lets a network failure retry its retained digits without requiring a new email", () => {

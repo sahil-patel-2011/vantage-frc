@@ -22,7 +22,7 @@ import {
 import { requestMe } from "../../lib/nav/me-request";
 import "./claim.css";
 
-export default function ClaimWorkspaceClient() {
+export default function ClaimWorkspaceClient({ publicSignupOpen }: { publicSignupOpen: boolean }) {
   const router = useRouter();
   const [fields, setFields] = useState<ClaimFields>(EMPTY_CLAIM_FIELDS);
   const { name, teamNumber } = fields;
@@ -34,6 +34,7 @@ export default function ClaimWorkspaceClient() {
   const [error, setError] = useState("");
   const [alreadyClaimed, setAlreadyClaimed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [access, setAccess] = useState<"checking" | "ready" | "closed" | "unavailable">(publicSignupOpen ? "ready" : "checking");
   /** Set once the request is filed: the team opens when a platform admin approves it. */
   const [requestedTeam, setRequestedTeam] = useState<number | null>(null);
   // Blank by default. Only an explicit ?teamNumber= (onboarding links here once the server said
@@ -41,18 +42,22 @@ export default function ClaimWorkspaceClient() {
   // on: the saved team number used to prefill a team that already had a workspace.
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get("teamNumber");
-    if (!requested) return;
+    if (!requested && publicSignupOpen) return;
     let cancelled = false;
     void requestMe(null).then((me) => {
       if (cancelled) return;
+      if (!publicSignupOpen) {
+        setAccess(!me.ok ? "unavailable" : (me.data as { platformAdmin?: boolean } | null)?.platformAdmin === true ? "ready" : "closed");
+      }
+      if (!requested) return;
       const memberships = (me.data as { memberships?: Array<{ teamNumber?: number | null }> } | null)?.memberships ?? [];
       const prefill = claimPrefill(requested, memberships.map((row) => row.teamNumber));
       setFields((current) => (current.teamNumber || current.name ? current : prefill));
-    });
+    }).catch(() => { if (!cancelled && !publicSignupOpen) setAccess("unavailable"); });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [publicSignupOpen]);
 
   const consentComplete = legalConsentComplete({
     terms: termsAccepted,
@@ -107,8 +112,10 @@ export default function ClaimWorkspaceClient() {
       const data = (await response.json().catch(() => ({}))) as {
         id?: string;
         requested?: boolean;
+        code?: string;
         error?: string;
       };
+      if (response.status === 403 && data.code === "public_signup_closed") { setAccess("closed"); return; }
       if (response.ok && data.requested) {
         setRequestedTeam(Number(teamNumber));
         return;
@@ -127,6 +134,12 @@ export default function ClaimWorkspaceClient() {
     }
   }
 
+  if (access !== "ready") return <main className="module-page">
+    <PageHeader title={access === "closed" ? "New team registration is closed" : access === "checking" ? "Checking team registration…" : "Couldn’t check your access"}
+      description={access === "closed" ? "New teams can join the waitlist. If your team already uses Vantage, use its invitation or team code." : access === "checking" ? "Checking whether you can set up a team." : "Check your connection and try again."}/>
+    {access === "closed" ? <><Button as="a" variant="primary" href="/#waitlist">Join the waitlist</Button> <a href="/join-team">Join an existing team</a></> :
+      access === "unavailable" ? <Button onClick={() => window.location.reload()}>Try again</Button> : null}
+  </main>;
   if (requestedTeam != null) {
     return (
       <main className="module-page">

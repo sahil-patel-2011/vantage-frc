@@ -71,6 +71,7 @@ export type TeamLookupInput = {
   knownTeamNumber?: number | null;
   /** Explicit failure from requesting this exact team's access. */
   workspaceMissing?: boolean;
+  publicSignupOpen?: boolean;
   /** This person's open or answered request to put this team on Vantage (0733). */
   teamRequest?: { teamNumber: number; status: string } | null;
   /** Adults get the /claim path; students are told to ask a mentor. */
@@ -222,17 +223,17 @@ export function lookupTeamNumber(input: TeamLookupInput): TeamLookupResult {
     };
   }
 
-  // Server-confirmed: we asked for this exact number and no workspace was found. Finishing sent
-  // the Vantage team a request to set it up; nobody claims a team number on their own.
+  // Absence is not a request receipt. Only the returned pending row above
+  // proves somebody has been asked to review a new team.
   if (serverSaw && input.workspaceMissing && (input.accessStatus === "none" || input.accessStatus == null)) {
     return {
       kind: "no_workspace",
       tone: "info",
       teamNumber: parsed,
       title: `Team ${parsed} isn't on Vantage yet`,
-      body: "Your request to set it up went to the Vantage team. If it's approved, you'll run the team and invite your teammates.",
+      body: input.publicSignupOpen === false ? "New team registration is closed. No setup request was sent." : "No setup request has been confirmed. You can request the team for review.",
       ok: true,
-      action: null,
+      action: input.publicSignupOpen === false ? { href: "/#waitlist", label: "Join the waitlist" } : null,
     };
   }
 
@@ -241,7 +242,8 @@ export function lookupTeamNumber(input: TeamLookupInput): TeamLookupResult {
     tone: "info",
     teamNumber: parsed,
     title: `You'll ask to join Team ${parsed}`,
-    body: "When you finish, the team's owners get your request. If the team isn't on Vantage yet, the Vantage team reviews it instead, and you can become its owner.",
+    body: input.publicSignupOpen === false ? "If your team is on Vantage, its leaders review your request. For a new team, join the waitlist instead."
+      : "When you finish, the team's owners get your request. If the team isn't on Vantage yet, the Vantage team reviews it instead, and you can become its owner.",
     ok: true,
     action: null,
   };

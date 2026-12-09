@@ -505,7 +505,7 @@ export type OnboardingPendingPlan = {
   notified: string;
   stages: PendingStage[];
   meanwhile: PendingMeanwhileLink[];
-  primaryAction: { kind: "check" | "edit" | "invite" | "claim" | "join" | "admin"; label: string };
+  primaryAction: { kind: "check" | "edit" | "invite" | "claim" | "join" | "admin" | "waitlist"; label: string };
 };
 
 const MEANWHILE_BASE: PendingMeanwhileLink[] = [
@@ -544,6 +544,7 @@ export function buildOnboardingPendingPlan(input: {
   orgName: string | null;
   adult: boolean;
   workspaceMissing?: boolean;
+  publicSignupOpen?: boolean;
   /** A platform admin on no team: their way on is the admin console, not "join a team". */
   platformAdmin?: boolean;
   teamRequest?: PendingTeamRequest | null;
@@ -692,6 +693,11 @@ export function buildOnboardingPendingPlan(input: {
 
   // Server accepted the profile but found no workspace for that number.
   if (input.accessStatus === "none" && input.teamNumber && input.workspaceMissing) {
+    if (input.publicSignupOpen === false) return {
+      kind: "no_workspace", eyebrow: "Team registration", headline: `Team ${input.teamNumber} isn’t on Vantage yet`,
+      notified: "", stages: [{ key: "waitlist", title: "Join the team waitlist", detail: "New team registration is closed. No workspace has been created.", phase: "current" }],
+      meanwhile: MEANWHILE_BASE, primaryAction: { kind: "waitlist", label: "Join the waitlist" },
+    };
     return {
       kind: "no_workspace",
       eyebrow: "TEAM NOT SET UP YET",

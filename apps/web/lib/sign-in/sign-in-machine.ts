@@ -573,7 +573,7 @@ export function postAuthDestination(input: {
   if (destination === "/join-team" || destination === "/claim") return next;
   if (!input.gate) return next;
   if (input.gate.complete && input.gate.accessStatus === "approved") return next;
-  if (input.gate.accessStatus === "none") return "/join-team";
+  if (input.gate.accessStatus === "none" && destination !== "/desktop-link") return "/join-team";
   return `/onboarding?next=${encodeURIComponent(next)}`;
 }
 

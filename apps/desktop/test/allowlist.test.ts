@@ -72,6 +72,11 @@ describe("desktop navigation allowlist", () => {
     expect(isAllowedWhileSignedOut(`${origin}/signin`, origin)).toBe(true);
     expect(isAllowedWhileSignedOut(`${origin}/`, origin)).toBe(true);
     expect(isAllowedWhileSignedOut(`${origin}/pricing`, origin)).toBe(true);
+    for (const page of ["/signup","/sign-up","/register","/join-team?resume=example","/account-recovery"]) {
+      expect(isAllowedWhileSignedOut(`${origin}${page}`, origin)).toBe(true);
+      expect(isAllowedWhileSignedOut(`https://unrelated.example${page}`, origin)).toBe(false);
+    }
+    for (const path of ["/signup/private", "/claim", "/api/teams/join"]) expect(isAllowedWhileSignedOut(`${origin}${path}`, origin)).toBe(false);
     expect(isAllowedWhileSignedOut(`${origin}/api/auth/callback/google`, origin)).toBe(true);
     expect(isAllowedWhileSignedOut(`${origin}/invite/abc123`, origin)).toBe(true);
     expect(isAllowedWhileSignedOut("https://accounts.google.com/o/oauth2/v2/auth", origin)).toBe(true);

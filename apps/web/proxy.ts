@@ -261,12 +261,13 @@ function signInRedirect(request: NextRequest) {
   return NextResponse.redirect(signIn);
 }
 
-function onboardingRedirect(request: NextRequest) {
+function onboardingRedirect(request: NextRequest, pending = false) {
   const onboarding = new URL("/onboarding", request.url);
   const { pathname, search, searchParams } = request.nextUrl;
   const path = pathname === "/signin" || pathname === "/sign-in"
     ? onboardingReturnPath(searchParams.get("next"), "/dashboard") : `${pathname}${search}`;
-  if (path !== "/dashboard" && path !== "/") {
+  if (pending) onboarding.searchParams.set("state", "pending");
+  if (path !== "/dashboard" && path !== "/" && (!pending || new URL(path, request.url).pathname === "/desktop-link")) {
     onboarding.searchParams.set("next", path);
   }
   return NextResponse.redirect(onboarding);
@@ -285,12 +286,6 @@ function accessUnavailable(request: NextRequest) {
   const destination = new URL("/access-unavailable", request.url);
   destination.searchParams.set("next", `${request.nextUrl.pathname}${request.nextUrl.search}`);
   return NextResponse.redirect(destination, { status: 307, headers: { "cache-control": "private, no-store" } });
-}
-
-function approvalPendingRedirect(request: NextRequest) {
-  const onboarding = new URL("/onboarding", request.url);
-  onboarding.searchParams.set("state", "pending");
-  return NextResponse.redirect(onboarding);
 }
 
 export async function proxy(request: NextRequest) {
@@ -452,7 +447,7 @@ export async function proxy(request: NextRequest) {
     // A page left open after its owner took this person off the team lands here on every save;
     // "Team approval is required" read as a fault (QA A3-15). Reloading shows why.
     if (pathname.startsWith("/api/")) return NextResponse.json({ error: "You're not on this team any more, or not yet. Reload the page to see why and what to do next.", code: "workspace_approval_required" }, { status: 403 });
-    return approvalPendingRedirect(request);
+    return onboardingRedirect(request, true);
   }
 
   if (pathname === "/signin" || pathname === "/sign-in" || pathname === "/onboarding") {
