@@ -1247,28 +1247,36 @@ body.has-app-shell main.display-setup .preset-picker { grid-template-columns: re
 .kp-plan span { font-size: 0.6em; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.75; margin-right: 0.4em; color: #fff; }
 
 .display-layout-choice { display: grid; max-width: 32rem; gap: .35rem; font-weight: 600; }
-.display-kiosk .pit-wall { display: grid; grid-template-columns: minmax(15rem, 1fr) minmax(0, 2.4fr); gap: clamp(.6rem,1.3vw,2rem); align-items: stretch; min-height: 0; }
-.pit-wall.stream-only { grid-template-columns: 1fr; }
+.display-kiosk .pit-wall { display: grid; grid-template-columns: clamp(12rem, 17vw, 22rem) minmax(0,1fr); gap: clamp(.5rem,.8vw,1rem); flex: 1; align-items: center; min-height: 0; }
+.display-kiosk .pit-wall.stream-only { grid-template-columns: 1fr; }
 .wall-rail { display: grid; gap: .65rem; min-width: 0; align-content: start; }
 .wall-rail > .kp, .wall-scores { container-type: inline-size; }
 .wall-rail .kp-value { font-size: clamp(1.1rem, 2.4vw, 2.9rem); }
 .wall-rail .kp-lines { font-size: clamp(1rem, 1.55vw, 2rem); }
 .wall-rail[data-dense] > article { padding-block: .6rem; }
-.display-preview-grid.is-wall:not(.is-single) { grid-template-columns: minmax(0,1fr) minmax(0,2.4fr); }
-.wall-rail > article, .wall-stream { margin: 0; min-width: 0; border: 1px solid rgb(255 255 255 / .15); border-radius: 1rem; padding: clamp(.7rem,1.5vw,1.65rem); background: rgb(255 255 255 / .06); color: inherit; }
+.display-preview-grid.is-wall:not(.is-single) { grid-template-columns: minmax(0,1fr) minmax(0,4fr); }
+.wall-rail > article { margin: 0; min-width: 0; border: 1px solid light-dark(#d5d5da,#353539); border-radius: .85rem; padding: clamp(.7rem,1vw,1.1rem); background: light-dark(#fff,#1c1c1e); color: inherit; }
 .pit-wall h2 { font-size: clamp(.875rem,1.15vw,1.4rem); margin: 0 0 .45rem; color: inherit; font-weight: 550; }
 .pit-wall p, .pit-wall small { font-size: clamp(.875rem,1.1vw,1.35rem); margin: .35rem 0 0; line-height: 1.35; }
-.wall-clock > strong, .wall-scores dd { font: 650 clamp(2rem,4vw,5rem)/1.05 var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
+.wall-clock > strong, .wall-scores dd { font: 650 clamp(1.7rem,2.55vw,3.8rem)/1.05 system-ui,sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
 .wall-scores dl { display: flex; gap: clamp(1rem,3vw,3rem); margin: 0; }
 .wall-scores dt { font-weight: 550; }
-.wall-scores dl > div:first-child dt, .wall-queue-line [data-bumpers="red"] { color: #ffb6b5; }
-.wall-scores dl > div:last-child dt, .wall-queue-line [data-bumpers="blue"] { color: #aacfff; }
+.wall-scores dl > div:first-child, .wall-clock [data-side="red"], .wall-queue-line [data-bumpers="red"] { color: light-dark(#a82a2a,#ffb6b5); }
+.wall-scores dl > div:last-child, .wall-clock [data-side="blue"], .wall-queue-line [data-bumpers="blue"] { color: light-dark(#0057ae,#aacfff); }
 .wall-queue-line { display: flex; align-items: baseline; gap: .55em; flex-wrap: wrap; }
 .wall-queue-line b { border: 1px solid currentColor; border-radius: 999px; padding: .12em .65em; font-weight: 550; }
 .wall-scores dd { margin: 0; }
-.wall-stream { display: grid; grid-template-rows: auto 1fr; align-content: center; }
-.wall-stream iframe { width: 100%; aspect-ratio: 16/9; align-self: center; border: 0; background: #000; border-radius: .55rem; }
+.wall-stream { margin:0; min-width:0; }
+.wall-stream h2 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.wall-stream iframe { display:block; width:100%; max-height:calc(100dvh - 7rem); aspect-ratio:16/9; border:0; background:#000; border-radius:.65rem; }
+[data-wall-theme="system"] { color-scheme:light dark; }
+[data-wall-theme="light"] { color-scheme:light; }
+[data-wall-theme="dark"] { color-scheme:dark; }
+.display-kiosk[data-wall-theme], .display-preview-grid[data-wall-theme] { background:light-dark(#f5f5f7,#080809); color:light-dark(#1d1d1f,#f5f5f7); }
+.display-kiosk[data-wall-theme] .wall-rail { max-height:calc(100dvh - 7rem); overflow:auto; }
+.display-kiosk[data-wall-theme] :is(header,footer) { color:#f5f5f7; background:#171719; }
 @media (max-width: 700px) {
   .display-kiosk .pit-wall { grid-template-columns: 1fr; }
+  .display-kiosk[data-wall-theme] .wall-rail { grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr)); max-height:none; }
   .display-kiosk:has(.pit-wall) { overflow: auto; height: auto; min-height: 100dvh; }
 }

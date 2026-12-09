@@ -8,7 +8,7 @@ import {
   isDisplayWidgetType,
 } from "../../../../lib/display";
 import { DISPLAY_TOKEN_LIST_LIMIT } from "../../../../lib/display/display-related";
-import { MAX_WIDGETS, streamOnBoard } from "../../../../lib/display/widget-layout";
+import { MAX_WIDGETS, streamOnBoard, wallTheme } from "../../../../lib/display/widget-layout";
 import { parseYouTubeEmbed } from "../../../../lib/youtube";
 import { publicErrorMessage } from "../../../../lib/security/public-error";
 
@@ -145,6 +145,7 @@ export async function POST(request: Request) {
       }
       const saved = widgets.map(widget => widget.type === "pit_stream" && stream ? { ...widget, config: {
         url: `https://www.youtube.com/watch?v=${stream.videoId}`,
+        theme: wallTheme(widget.config?.theme),
         ...(typeof widget.config?.title === "string" ? { title: widget.config.title.slice(0,120) } : {}),
       } } : widget);
 

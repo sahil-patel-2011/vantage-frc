@@ -25,6 +25,7 @@ import { EventBoardCard } from "./event-board-card";
 import { TvLinkPanel } from "./tv-link-panel";
 import {
   MATCH_WALL,
+  boardWallTheme, wallTheme, type WallTheme,
   streamOnBoard,
   WIDGET_LABEL,
   fromGridLayout,
@@ -107,6 +108,7 @@ export default function DisplaySetup({ orgId }: { orgId: string }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [preset, setPreset] = useState("next_match");
   const [streamUrl, setStreamUrl] = useState("");
+  const [tvTheme, setTvTheme] = useState<WallTheme>("system");
   const pendingBoardId = useRef<string | null>(null);
   const savingBoard = useRef(false);
   const [widgets, setWidgets] = useState<DisplayWidgetType[]>(PRESET_WIDGETS.next_match ?? []);
@@ -233,6 +235,7 @@ export default function DisplaySetup({ orgId }: { orgId: string }) {
     setEditingId(null);
     setName("");
     setStreamUrl("");
+    setTvTheme("system");
     choosePreset("next_match");
   }
 
@@ -242,6 +245,7 @@ export default function DisplaySetup({ orgId }: { orgId: string }) {
     setName(board.name);
     setPreset(board.preset);
     setStreamUrl(streamOnBoard(board.widgets));
+    setTvTheme(boardWallTheme(board.widgets));
     setWidgets(fromGridLayout(board.widgets));
     document.getElementById("display-new-board")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -281,7 +285,7 @@ export default function DisplaySetup({ orgId }: { orgId: string }) {
       id: editingId ?? pendingBoardId.current,
       name: boardName,
       preset: preset !== "custom" && !matchesPreset(widgets, preset) ? "custom" : preset,
-      widgets: toGridLayout(widgets, streamUrl),
+      widgets: toGridLayout(widgets, streamUrl, tvTheme),
     });
     savingBoard.current = false; setBusy(false);
     if (!result.ok) {
@@ -557,10 +561,14 @@ export default function DisplaySetup({ orgId }: { orgId: string }) {
                 </label>
 
                 <DisplayWidgetEditor widgets={widgets} onChange={setWidgets} disabled={busy} />
-                {widgets.includes("pit_stream") ? <label>YouTube field stream
+                {widgets.includes("pit_stream") ? <><label>YouTube field stream
                   <input value={streamUrl} type="url" required placeholder="https://www.youtube.com/live/…" onChange={event => setStreamUrl(event.target.value)} />
                   <small>Use the event’s watch or share link. The stream stays beside your match tiles.</small>
-                </label> : null}
+                </label><label>TV appearance
+                  <select value={tvTheme} onChange={event => setTvTheme(wallTheme(event.target.value))}>
+                    <option value="system">Follow TV system</option><option value="dark">Dark</option><option value="light">Light</option>
+                  </select><small>Save here to update paired, connected screens on their next refresh.</small>
+                </label></> : null}
 
                 <div className="display-actions">
                   {canSync ? (
@@ -581,7 +589,7 @@ export default function DisplaySetup({ orgId }: { orgId: string }) {
               <section className="display-preview" aria-label="How the TV will look">
                 <span>HOW THE TV WILL LOOK</span>
                 <h2>{name.trim() || "New board"}</h2>
-                <div className={`display-preview-grid${widgets.length > 1 ? "" : " is-single"}${widgets.includes("pit_stream") ? " is-wall" : ""}`}>
+                <div data-wall-theme={widgets.includes("pit_stream") ? tvTheme : undefined} className={`display-preview-grid${widgets.length > 1 ? "" : " is-single"}${widgets.includes("pit_stream") ? " is-wall" : ""}`}>
                   {widgets.includes("pit_stream") ? <>
                     {widgets.length > 1 && <div className="display-preview-stack">{widgets.filter(w => w !== "pit_stream").map(w => <article key={w}><strong>{WIDGET_LABEL[w]}</strong></article>)}</div>}
                     <article className="is-hero"><strong>Field stream</strong><small>{streamUrl ? "YouTube" : "Add a stream link"}</small></article>

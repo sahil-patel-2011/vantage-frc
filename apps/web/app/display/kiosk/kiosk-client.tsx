@@ -22,6 +22,8 @@ import { MatchWall } from "./match-wall";
 import { useBoardSnapshot } from "../use-board-snapshot";
 import { predictionWinDisplay } from "../../../lib/strategy/prediction-display";
 import { KioskPanel } from "./kiosk-panels";
+import { boardWallTheme } from "../../../lib/display/widget-layout";
+import { useVisibleClock } from "../use-visible-clock";
 
 export default function KioskClient({
   params,
@@ -32,20 +34,19 @@ export default function KioskClient({
 }) {
   const { data, error, refresh } = useBoardSnapshot<DisplaySnapshot>("/api/display/snapshot", params);
   const [online, setOnline] = useState(true);
-  const [now, setNow] = useState(() => Date.now());
+  const isWall = Boolean(data?.board.widgets?.some(widget => widget.type === "pit_stream"));
+  const now = useVisibleClock(Boolean(data?.nextMatch) && !isWall);
   const [chromeVisible, setChromeVisible] = useState(mode !== "pit");
   const nextMatch = data?.nextMatch ?? null;
   const ownKey = data?.organization?.teamNumber ? `frc${data.organization.teamNumber}` : null;
   const { intel, forecast } = useMatchBoardIntel(params, nextMatch, ownKey, data?.updatedAt);
 
   useEffect(() => {
-    const clock = setInterval(() => setNow(Date.now()), 1000);
     const status = () => setOnline(navigator.onLine);
     status();
     addEventListener("online", status);
     addEventListener("offline", status);
     return () => {
-      clearInterval(clock);
       removeEventListener("online", status);
       removeEventListener("offline", status);
     };
@@ -107,7 +108,9 @@ export default function KioskClient({
 
   return (
     <main
+      data-wall-theme={isWall ? boardWallTheme(data.board.widgets) : undefined}
       className={`display-kiosk preset-${data.board.preset}${heroBoard ? " has-hero" : ""}${mode === "pit" ? " display-kiosk-pit" : ""}${mode === "pit" && chromeVisible ? " is-chrome" : ""}`}
+      onKeyDown={() => { if (mode === "pit") setChromeVisible(true); }}
       onPointerDown={() => {
         if (mode === "pit") setChromeVisible(true);
       }}
@@ -138,8 +141,8 @@ export default function KioskClient({
         <time dateTime={data.updatedAt}>{error || !online ? "Last copy · queue may have changed · " : "Updated "}{new Date(data.updatedAt).toLocaleTimeString()}</time>
       </section>
 
-      {boardWidgets.some(widget => widget.type === "pit_stream") ? (
-        <MatchWall widgets={boardWidgets} data={data} now={now} intel={intel} forecast={forecast} />
+      {isWall ? (
+        <MatchWall widgets={boardWidgets} data={data} intel={intel} forecast={forecast} />
       ) : heroBoard ? (
         <section className={`display-kiosk-hero${rest.length ? "" : " is-single"}`} aria-label="Board panels">
           {hero ? (

@@ -32,7 +32,7 @@ export type DisplayWidgetType = (typeof DISPLAY_WIDGET_TYPES)[number];
 
 export type DisplayWidget = {
   type: DisplayWidgetType | string;
-  config?: { url?: string; title?: string };
+  config?: { url?: string; title?: string; theme?: "system" | "dark" | "light" };
   x?: number;
   y?: number;
   w?: number;
@@ -158,7 +158,7 @@ export function displayKioskHref(origin: string, token: string, mode: DisplayKio
 
 /** Chromium kiosk launch for a Raspberry Pi or similar pit TV stick. */
 export function pitChromiumKioskCommand(url: string): string {
-  return `chromium-browser --kiosk --noerrdialogs --disable-infobars --app=${url}`;
+  return `chromium --kiosk --app='${url.replaceAll("'", "'\\''")}'`;
 }
 
 export const LEAVE_PIT_MS = 15 * 60_000;

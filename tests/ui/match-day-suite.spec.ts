@@ -128,7 +128,7 @@ test("the saved Pit TV layout keeps the stream and tile order after reload", asy
   await page.getByLabel("YouTube field stream").fill("https://www.youtube.com/live/fixture1234");
   await page.getByRole("button",{name:"Save board",exact:true}).click();
   await expect(page.getByText('Saved "Drive station TV".')).toBeVisible();
-  expect(board).toMatchObject({preset:"custom",widgets:[{type:"next_match"},{type:"prediction"},{type:"pit_stream",config:{url:"https://www.youtube.com/live/fixture1234"}},{type:"team_intel"}]});
+  expect(board).toMatchObject({preset:"custom",widgets:[{type:"next_match"},{type:"prediction"},{type:"pit_stream",config:{url:"https://www.youtube.com/live/fixture1234",theme:"system"}}]});
   await page.reload();
   const saved=page.locator(".disp-board-row").filter({hasText:"Drive station TV"});
   await saved.getByRole("button",{name:/More/}).click();
