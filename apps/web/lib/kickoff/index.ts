@@ -1,4 +1,4 @@
-import type { Capability, NextSeasonSignal, SignalKind } from "./next-season";
+import { CAPABILITY_LABEL, type Capability, type NextSeasonSignal, type SignalKind } from "./next-season";
 // Kickoff & Game Analysis — framework-free domain logic shared by the API
 // route, the client UI, and unit tests. No server or React imports belong here.
 
@@ -190,15 +190,7 @@ function secondsValue(value: unknown) {
 }
 
 const SIGNAL_KINDS = ["announcement", "ftc-game", "teaser", "rumour"] as const;
-const CAPABILITIES = [
-  "scoring-height",
-  "ground-pickup",
-  "climb",
-  "traversal",
-  "human-player",
-  "autonomous",
-  "defense",
-] as const;
+const CAPABILITIES = Object.keys(CAPABILITY_LABEL) as Capability[];
 
 /**
  * A calendar date, round-tripped so a typo like 2026-02-31 is refused rather
@@ -219,7 +211,7 @@ function capabilityList(value: unknown): Capability[] {
   if (value == null) return [];
   if (!Array.isArray(value)) throw new Error("Capabilities must be a list");
   const out = new Set<Capability>();
-  for (const item of value.slice(0, 7)) {
+  for (const item of value) {
     out.add(enumValue(item, CAPABILITIES, "Capability"));
   }
   return [...out];

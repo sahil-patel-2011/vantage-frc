@@ -154,7 +154,7 @@ function TriageShell({
       </PageHeader>
       {children}
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading pit-repair triage">
+        <div role="status" aria-busy="true" aria-label="Loading pit-repair triage">
           <SoftBlockSkeleton lines={4} />
         </div>
       ) : shell === "error" ? (

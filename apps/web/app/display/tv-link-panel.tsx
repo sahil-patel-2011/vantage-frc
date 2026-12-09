@@ -31,6 +31,8 @@ export function TvLinkPanel({
   const eventBoard = displayKioskHref(origin, token, eventMode ? "pit" : "stage");
   const [qr, setQr] = useState<string | null>(null);
   const [check, setCheck] = useState<Check>({ state: "idle", detail: "" });
+  const [pi,setPi]=useState<{open:()=>Promise<void>}|null>(null);
+  useEffect(()=>{setPi((window as Window & {vantageDesktop?:{pi?:{open:()=>Promise<void>}}}).vantageDesktop?.pi ?? null);},[]);
 
   useEffect(() => {
     let active = true;
@@ -125,9 +127,15 @@ export function TvLinkPanel({
             </p>
           )}
           <p>
-            Raspberry Pi or a kiosk stick, starting full screen on boot:
+            On Raspberry Pi OS with a desktop, open Chromium in kiosk mode:
             <code>{pitChromiumKioskCommand(yourBoard)}</code>
           </p>
+          <p>For a Pi 5, set Wi-Fi in Raspberry Pi Imager before writing the card, or use Ethernet.
+            A TV link cannot connect a Pi that is offline. If the arena network has a sign-in page,
+            finish it in Chromium before switching to kiosk mode. Keep one stream tab open.</p>
+          <p>Once connected, edit the board on your laptop. Changes to its panels, stream and appearance
+            reach the same TV link automatically; no keyboard or new pairing is needed.</p>
+          {pi && <Button variant="secondary" type="button" onClick={()=>void pi.open()}>Set up an offline Pi</Button>}
         </details>
       </div>
       {qr ? (

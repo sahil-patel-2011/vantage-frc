@@ -25,15 +25,9 @@ export default async function DisplayPage({
           <Button as="a" variant="primary" href="/workspace">
             Choose your team
           </Button>
-          <Button as="a" variant="secondary" href="/competition?tab=command">
-            Event day
-          </Button>
-          <Button as="a" variant="secondary" href="/competition?tab=strategy">
-            Strategy
-          </Button>
         </div>
       </main>
     );
   }
-  return <DisplaySetup orgId={orgId} />;
+  return <DisplaySetup key={orgId} orgId={orgId} />;
 }

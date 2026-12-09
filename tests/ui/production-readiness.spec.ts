@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { accessible, isolateUi, orgId, responses, schema } from "./fixture";
+import { accessible, isolateUi, orgId, responses, schema, schemaId, userId } from "./fixture";
+import { searchOpener, searchPalette } from "../browser/nav";
 
 for (const width of [390, 768]) test(`opening menu preserves an already focused destination at ${width}px`, async ({ page, context }) => {
   await page.setViewportSize({ width, height: 900 });
@@ -8,46 +9,42 @@ for (const width of [390, 768]) test(`opening menu preserves an already focused 
   await expect(page.getByRole("heading", { level: 1, name: "Profile", exact: true })).toBeVisible();
   await page.clock.install();
   await page.clock.pauseAt(new Date(Date.now() + 1000));
-  const opener = page.getByRole("button", { name: "Menu", exact: true });
+  const opener = searchOpener(page);
   await opener.click();
-  const ai = page.getByRole("navigation", { name: "Main menu", exact: true }).locator("details").filter({ has: page.locator("summary").filter({ has: page.getByText("AI", { exact: true }) }) });
-  const summary = ai.locator("summary");
+  const palette = searchPalette(page);
+  const summary = palette.getByText("Pinned tools", { exact: true });
   await summary.focus();
   await page.clock.runFor(80);
   await expect(summary).toBeFocused();
   await summary.press("Enter");
-  await expect(ai.getByRole("link", { name: "Writer", exact: true })).toBeVisible();
+  await expect(palette.getByRole("navigation", { name: "Pinned" }).getByRole("link", { name: "Scout", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.clock.runFor(80);
   await expect(opener).toBeFocused();
 });
 
-for (const width of [390, 1440]) test(`Account team picker preserves the active settings section at ${width}px`, async ({ page, context }) => {
+for (const width of [390, 1440]) test(`Your teams keeps the current team and Back restores Appearance at ${width}px`, async ({ page, context }) => {
   await page.setViewportSize({ width, height: 900 });
   await isolateUi(page, context);
   await page.goto(`/account?tab=appearance&orgId=${orgId}`);
-  const link = page.getByRole("region", { name: "This team", exact: true }).getByRole("link", { name: "Switch team", exact: true });
-  await expect(link).toBeVisible();
-  const picker = new URL(await link.getAttribute("href") ?? "", page.url());
-  expect(picker.pathname).toBe("/workspace");
-  const next = new URL(picker.searchParams.get("next") ?? "", page.url());
-  expect(next.pathname).toBe("/account");
-  expect(next.searchParams.get("tab")).toBe("appearance");
-  expect(next.searchParams.get("orgId")).toBe(orgId);
-  // Capture the actual navigation, including the shared click handler.
-  // The destination response is intercepted before any server data access.
-  await page.route("**/workspace?**", route => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Picker request</title><h1>Choose your team</h1>" }));
-  const navigation = page.waitForRequest(request => new URL(request.url()).pathname === "/workspace");
+  await expect(page.getByRole("heading", { name: "Appearance", level: 1 })).toBeVisible();
+  if (width < 1100) await page.getByRole("navigation", { name: "Settings navigation" }).getByRole("link", { name: "Settings", exact: true }).click();
+  const link = width < 1100
+    ? page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: /^Your teams/ })
+    : page.getByRole("complementary", { name: "Sidebar" }).getByRole("link", { name: /Switch team/ });
+  await expect(link).toHaveAttribute("href", `/account/teams?orgId=${orgId}`);
+  // The real destination needs a database; verify the request, context and browser history.
+  await page.route("**/account/teams?**", route => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Your teams</title><h1>Your teams</h1>" }));
   await link.click();
-  const request = await navigation;
-  expect(request.isNavigationRequest()).toBe(true);
-  const requested = new URL(request.url());
-  expect(requested.searchParams.has("orgId")).toBe(false);
-  expect(requested.searchParams.get("next")).toBe(picker.searchParams.get("next"));
-  await expect(page.getByRole("heading", { name: "Choose your team" })).toBeVisible();
+  await expect(page).toHaveURL(`/account/teams?orgId=${orgId}`);
+  await expect(page.getByRole("heading", { name: "Your teams", level: 1 })).toBeVisible();
   await page.goBack();
+  if (width < 1100) {
+    await expect(page).toHaveURL(`/settings?orgId=${orgId}`);
+    await page.goBack();
+  }
   await expect(page).toHaveURL(`/account?tab=appearance&orgId=${orgId}`);
-  await expect(page.getByRole("tab", { name: "Appearance", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: "Appearance", level: 1 })).toBeVisible();
 });
 
 for (const width of [390, 1440]) test(`cached form refresh cannot overwrite a selected draft at ${width}px`, async ({ page, context }) => {
@@ -62,7 +59,7 @@ for (const width of [390, 1440]) test(`cached form refresh cannot overwrite a se
     refreshing = true;
     if (delay) await delay;
     await route.fulfill({ status: unavailable ? 503 : 200, json: unavailable ? { error: "Forms unavailable." } : {
-      eventKey: "2026test", year: 2026, canManageSchemas: true,
+      userId, eventKey: "2026test", year: 2026, canManageSchemas: true,
       schemas: ["pit", "match"].map(type => ({ ...schema, id: type === "pit" ? schema.id : "6925a000-0000-4000-8000-000000000004", type, version: revision,
         definition: { title: `${type} version ${revision}`, fields: [{ key: "notes", label: `${type} observation`, type: "text" }] },
       })),
@@ -72,7 +69,7 @@ for (const width of [390, 1440]) test(`cached form refresh cannot overwrite a se
   const title = builder.getByLabel("Form title", { exact: true });
   const type = builder.getByRole("combobox", { name: "Form type", exact: true });
   await page.goto(`/competition?tab=forms&orgId=${orgId}`);
-  await expect(title).toHaveValue("pit version 1");
+  await expect(title).toHaveValue("match version 1");
   await expect(type).toBeEnabled(); // Initial cache write has completed.
   revision = 2;
   refreshing = false;
@@ -80,28 +77,28 @@ for (const width of [390, 1440]) test(`cached form refresh cannot overwrite a se
   try {
     await page.reload();
     await expect.poll(() => refreshing).toBe(true);
-    await expect(title).toHaveValue("pit version 1");
+    await expect(title).toHaveValue("match version 1");
     await expect(title).toBeDisabled();
     await expect(type).toBeDisabled();
     await expect(builder).toContainText("Checking the latest forms");
   } finally { release?.(); }
   delay = undefined;
-  await expect(title).toHaveValue("pit version 2");
-  await expect(type).toBeEnabled();
-  await type.selectOption("match");
   await expect(title).toHaveValue("match version 2");
-  await title.fill("Edited match form");
+  await expect(type).toBeEnabled();
   await type.selectOption("pit");
   await expect(title).toHaveValue("pit version 2");
-  await type.selectOption("match");
-  await expect(title).toHaveValue("Edited match form");
-  unavailable = true;
-  await page.reload();
-  await expect(title).toHaveValue("pit version 2");
-  await expect(type).toBeEnabled();
-  await expect(builder).toContainText("Showing the last copy on this device");
+  await title.fill("Edited pit form");
   await type.selectOption("match");
   await expect(title).toHaveValue("match version 2");
+  await type.selectOption("pit");
+  await expect(title).toHaveValue("Edited pit form");
+  unavailable = true;
+  await page.reload();
+  await expect(title).toHaveValue("match version 2");
+  await expect(type).toBeEnabled();
+  await expect(builder).toContainText("Showing the last copy on this device");
+  await type.selectOption("pit");
+  await expect(title).toHaveValue("Edited pit form");
 });
 
 for (const width of [390, 1440]) for (const theme of ["light", "dark"]) {
@@ -110,12 +107,12 @@ for (const width of [390, 1440]) for (const theme of ["light", "dark"]) {
     await isolateUi(page, context, theme);
     let status = 200;
     await page.route("**/api/scouting/form-responses?**", route => route.fulfill({ status, json: status === 200 ? responses : { error: status === 403 ? "Team access revoked." : "Responses unavailable." } }));
-    await page.goto(`/competition?tab=forms&orgId=${orgId}`);
+    await page.goto(`/competition?tab=forms&type=pit&orgId=${orgId}`);
     await page.getByRole("navigation", { name: "Form workspace" }).getByRole("button", { name: "Responses", exact: true }).click();
     const panel = page.getByRole("region", { name: "Form responses" });
     // A section with an accessible label is a region in the accessibility tree.
     await expect(panel).toContainText("2 responses");
-    await expect(panel).toContainText("1 answered · Average 0.0");
+    await expect(panel).toContainText("1 answered · 1 missing · Average 0.0");
     await panel.getByLabel("Team number", { exact: true }).fill("254");
     await expect(panel).toContainText("1 response");
     await expect(panel).not.toContainText("Average 0.0");
@@ -155,26 +152,28 @@ test("failed preference loads cannot overwrite saved choices", async ({ page, co
     const url = path === "cockpit" ? "**/api/account/cockpit" : "**/api/navigation/preferences";
     await page.route(url, route => {
       if (route.request().method() !== "GET") writes.push(path);
-      return route.fulfill({ status: failing ? 503 : 200, json: failing ? { error: "Unavailable" } : path === "cockpit" ? { cockpit: { confirmWrites: false } } : { tabs: ["/dashboard", "/competition", "/competition?tab=scouting", "/team"] } });
+      return route.fulfill({ status: failing ? 503 : 200, json: failing ? { error: "Unavailable" } : path === "cockpit" ? { cockpit: { pauseLiveWhenHidden: false } } : { tabs: ["/dashboard", "/competition", "/competition?tab=scouting", "/team"] } });
     });
   }
   await page.goto(`/account?tab=appearance&orgId=${orgId}`);
   await page.getByText("This device and Home", { exact: true }).click();
-  await expect(page.getByText("Your code preferences could not load.")).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: "Confirm before Bugbot opens a pull request", exact: true })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Reset shortcuts", exact: true })).toBeDisabled();
+  const pins = page.getByRole("region", { name: "Pinned" });
+  const live = page.getByRole("checkbox", { name: /^Pause My Day/ });
+  await expect(live).toHaveCount(0);
+  await expect(page.getByRole("alert").filter({ hasText: "Match-day preferences could not load" })).toBeVisible();
+  await expect(pins.getByRole("alert")).toHaveText("Your pins could not load.");
+  await expect(pins.getByRole("button", { name: "Edit pins" })).toBeDisabled();
   expect(writes).toEqual([]);
   failing = false;
-  await page.getByRole("button", { name: "Retry code preferences", exact: true }).click();
-  await expect(page.getByRole("checkbox", { name: "Confirm before Bugbot opens a pull request", exact: true })).toBeEnabled();
-  await expect(page.getByRole("checkbox", { name: "Confirm before Bugbot opens a pull request", exact: true })).not.toBeChecked();
-  await page.getByRole("button", { name: "Retry shortcuts", exact: true }).click();
-  await expect(page.getByText("Your shortcuts could not load.")).toHaveCount(0);
+  await pins.getByRole("button", { name: "Try again" }).click();
+  await expect(pins.getByRole("button", { name: "Edit pins" })).toBeEnabled();
+  await page.getByRole("button", { name: "Retry match-day preferences" }).click();
+  await expect(live).toBeEnabled();
+  await expect(live).not.toBeChecked();
   expect(writes).toEqual([]);
 });
 
 for (const width of [390, 1440]) test(`saved corrections refresh past the device cache at ${width}px`, async ({ page, context }) => {
-  const { schemaId, userId } = await import("./fixture");
   await page.setViewportSize({ width, height: 900 });
   await isolateUi(page, context);
   let score = 1;
@@ -194,6 +193,7 @@ for (const width of [390, 1440]) test(`saved corrections refresh past the device
   const href = `/competition?tab=scouting&orgId=${orgId}&matchKey=2026test_qm1&teamKey=frc254`;
   await page.goto(href);
   const auto = page.getByRole("spinbutton", { name: "Auto points", exact: true });
+  await page.getByRole("button", { name: "Edit my report" }).click();
   await expect(auto).toHaveValue("1");
   // The first visit writes the normal browser cache. The next visit gets that
   // old cache immediately while its server copy contains the correction.
@@ -201,19 +201,21 @@ for (const width of [390, 1440]) test(`saved corrections refresh past the device
   score = 9; refreshStarted = false; gate.wait = new Promise<void>(resolve => { gate.release = resolve; });
   await page.goto(href);
   await expect.poll(() => refreshStarted).toBe(true);
-  await expect(auto).toBeVisible();
-  gate.release!();
+  try {
+    await expect(page.getByRole("status").filter({ hasText: "Checking your latest report" })).toBeVisible();
+    await expect(auto).not.toBeVisible();
+  } finally { gate.release!(); }
+  await page.getByRole("button", { name: "Edit my report" }).click();
   await expect(auto).toHaveValue("9");
-  await expect(page.locator(".scout-answers")).toContainText("You already scouted");
+  await expect(page.getByRole("status").filter({ hasText: "You already scouted 254" })).toBeVisible();
 });
 
 for (const width of [390, 1440]) test(`search opens connection setup directly and keeps the team at ${width}px`, async ({ page, context }) => {
-  const { searchOpener } = await import("../browser/nav");
   await page.setViewportSize({ width, height: 900 });
   await isolateUi(page, context);
   await page.goto(`/ai?tab=writer&orgId=${orgId}`);
   await searchOpener(page).click();
-  await page.getByRole("combobox", { name: "Search pages, tools, and your team's data", exact: true }).fill("Connect AI");
+  await searchPalette(page).getByRole("combobox").fill("Connect AI");
   await page.getByRole("option", { name: "Connect AI AI › Controls", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/ai/connect\\?orgId=${orgId}`));
   await expect(page.getByRole("heading", { name: "Connect AI", exact: true })).toBeVisible();
@@ -230,7 +232,7 @@ test("response metrics follow the selected scout and adapt when lead access chan
     scouts: ["Ada", "Ben"].map((name, index) => ({ id: String(index), name, total: 1, teams: 1, lastAt: "2026-10-06T12:00:00Z" })),
     idle: [],
   } : responses }));
-  await page.goto(`/competition?tab=forms&orgId=${orgId}`);
+  await page.goto(`/competition?tab=forms&type=pit&orgId=${orgId}`);
   await page.getByRole("navigation", { name: "Form workspace" }).getByRole("button", { name: "Responses", exact: true }).click();
   const panel = page.getByRole("region", { name: "Form responses" });
   await panel.getByLabel("Scout", { exact: true }).selectOption("0");

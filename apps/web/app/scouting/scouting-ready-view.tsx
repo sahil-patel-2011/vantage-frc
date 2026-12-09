@@ -15,6 +15,7 @@ import { PitTeamField, ScoutTargetChoices } from "./scout-target-by-hand";
 import { VenueShortcutCheatsheet, type VenueShortcut } from "../../hooks/use-venue-shortcuts";
 import { formatDraftSavedAgo, payloadHasDraftContent, scoutDraftStorageKey, rememberActiveScoutDraft } from "../../lib/scouting/draft-autosave";
 import { robotStation, scoutContext } from "../../lib/scouting/scout-context";
+import { excludedByLineup } from "../../lib/scouting/scheduled-stations";
 import { hubHref } from "../../lib/nav/hubs";
 import type { QuarantinedItem } from "../../lib/scout-offline";
 import {
@@ -36,7 +37,6 @@ import {
 import { MyReports } from "./my-reports";
 import {
   myReports,
-  scoutedRobots,
   scoutRosterFor,
   type Bootstrap,
   type MyEntry,
@@ -49,6 +49,9 @@ import { ScoutQuarantinePanel } from "./scouting-quarantine";
 import ScoutVoiceNotesPanel from "./scout-voice-notes-panel";
 import { availableMatchStages, fieldsForMatchStage, reachableMatchStage, SCOUT_STAGE_LABELS, type ScoutFormStage } from "../../lib/scouting/match-form-flow";
 import { NextMatchCard } from "./next-match-card";
+import { StationGate } from "./station-gate";
+import { useAutomaticStation } from "./use-automatic-station";
+import type { useStationCoverage } from "./use-station-coverage";
 import { MatchFormControls, MatchTimer } from "./match-timer";
 import { ScoutSaveConfirmation } from "./scout-save-confirmation";
 import { focusInvalidScoutField } from "./scouting-form-focus";
@@ -119,6 +122,7 @@ export type ScoutingReadyViewProps = {
   embedded: boolean;
   online: boolean;
   fromCache: boolean;
+  refreshingReports: boolean;
   syncState: "idle" | "syncing" | "degraded";
   counts: { entries: number; media: number; quarantined: number };
   offlineDetail: string | undefined;
@@ -135,11 +139,14 @@ export type ScoutingReadyViewProps = {
   matchKey: string;
   teamKey: string;
   payload: Record<string, unknown>;
-  /** Robots saved on this phone since the page opened, before the server list catches up. */
-  savedHere: Array<{ matchKey: string; teamKey: string }>;
-  deviceReports: import("./scouting-model").MyEntry[];
+  stations: ReturnType<typeof useStationCoverage>;
+  suggested: boolean;
+  setSuggested: (suggested: boolean) => void;
+  returnToStations: () => void;
+  deviceReports: MyEntry[];
   confidence: "high" | "normal" | "low";
   entryClientId: string;
+  askToEdit: boolean;
   draftSavedAt: string | null;
   draftDirty: boolean;
   flagsByField: Map<string, OfficialFlag[]>;
@@ -156,8 +163,6 @@ export type ScoutingReadyViewProps = {
   fixLastSave?: () => void;
   /** Open one of your reports in the form to correct it. */
   editMyReport?: (report: MyEntry) => void;
-  /** False until the team's live data is in, or after a save with nothing next. */
-  autoPickEnabled?: boolean;
   /** Only answers the scout typed make a draft; a loaded report or carried answers do not. */
   userEdited?: boolean;
   trust: { fieldTrust: FieldTrustSummary[]; leaderboard: Array<{
@@ -200,6 +205,7 @@ export function ScoutingReadyView({
   embedded,
   online,
   fromCache,
+  refreshingReports,
   syncState,
   counts,
   offlineDetail,
@@ -215,10 +221,14 @@ export function ScoutingReadyView({
   matchKey,
   teamKey,
   payload,
-  savedHere,
+  stations,
+  suggested,
+  setSuggested,
+  returnToStations,
   deviceReports,
   confidence,
   entryClientId,
+  askToEdit,
   draftSavedAt,
   draftDirty,
   validationIssues = [],
@@ -233,7 +243,6 @@ export function ScoutingReadyView({
   saveReceipt,
   fixLastSave,
   editMyReport,
-  autoPickEnabled = true,
   userEdited = true,
   trust,
   cheatOpen,
@@ -265,19 +274,20 @@ export function ScoutingReadyView({
   const context =
     type === "match" ? scoutContext({ matches: data?.matches ?? [], matchKey, teamKey }) : null;
   const canSave = Boolean(schema) && (type === "match" ? Boolean(matchKey && teamKey) : Boolean(teamKey));
+  const directHandoff = counts.entries > 0 && (!online || syncState === "degraded");
   // What the card counts as scouted. The server list only refreshes on reload,
   // so after Save the card still thought the match just saved was next, and
   // showed "Back to next" on the match Save had moved to.
   // Every robot the team has scouted at the event (not only the latest 30 entries), plus this phone's saves.
-  const scouted = useMemo(() => [...scoutedRobots(data), ...savedHere], [data, savedHere]);
+  const scouted = stations.coverage.occupiedTargets;
   const pitRoster = useMemo(() => scoutRosterFor(data), [data]);
   const mine = useMemo(() => myReports(data, deviceReports).filter(report => report.type === type), [data, deviceReports, type]);
-  // Matches this scout already watched, so reopening the tab does not send them back to one.
-  const myMatchKeys = useMemo(() => {
-    const keys = new Set<string>(savedHere.map((entry) => entry.matchKey));
-    for (const entry of mine) if (entry.type === "match" && entry.matchKey) keys.add(entry.matchKey);
-    return [...keys];
-  }, [mine, savedHere]);
+  // Don't offer a fresh blank entry while the cached copy says this scout
+  // already reported this robot. An unfinished local draft stays editable.
+  const checkingCorrection = refreshingReports && !userEdited && !draftSavedAt && type === "match" && mine.some(
+    row => row.clientId && row.matchKey === matchKey && row.teamKey.toLowerCase() === teamKey.toLowerCase(),
+  );
+  const watched = useMemo(() => new Set(mine.flatMap(report => report.type === "match" && report.matchKey ? [report.matchKey] : [])), [mine]);
   const formStartRef = useRef<HTMLSpanElement | null>(null);
   const stages = useMemo(() => availableMatchStages(formFields), [formFields]);
   const firstStage = stages[0] ?? "review";
@@ -301,7 +311,7 @@ export function ScoutingReadyView({
 
   // While a robot's form is open, a phone gives it the whole screen: the floating tab bar sat
   // on its + buttons and Save (soft-ui.css hides the bar under this class). The picker keeps it.
-  const formOpen = Boolean(context);
+  const formOpen = Boolean(context) && !suggested;
   useEffect(() => {
     document.body.classList.toggle("is-scouting-form", formOpen);
     return () => document.body.classList.remove("is-scouting-form");
@@ -316,6 +326,7 @@ export function ScoutingReadyView({
   }, []);
   const pickRobot = useCallback(
     (nextMatch: string, nextTeam: string) => {
+      setSuggested(false);
       if (nextMatch === matchKey && nextTeam === teamKey) {
         scrollToForm();
         return;
@@ -325,7 +336,7 @@ export function ScoutingReadyView({
       setMatchKey(nextMatch);
       setTeamKey(nextTeam);
     },
-    [matchKey, teamKey, scrollToForm, setMatchKey, setTeamKey],
+    [matchKey, teamKey, scrollToForm, setMatchKey, setTeamKey, setSuggested],
   );
   useLayoutEffect(() => {
     if (!scrollToFormPending.current) return;
@@ -333,14 +344,15 @@ export function ScoutingReadyView({
     scrollToForm();
   }, [matchKey, teamKey, scrollToForm]);
 
-  // The robot picked for you on arrival: selected, but the page stays where it is.
-  const autoPickRobot = useCallback(
-    (nextMatch: string, nextTeam: string) => {
-      setMatchKey(nextMatch);
-      setTeamKey(nextTeam);
-    },
-    [setMatchKey, setTeamKey],
-  );
+  const selectedMatch = data?.matches?.find(match => match.matchKey === matchKey);
+  const automatic = useAutomaticStation({
+    matches: data?.matches ?? [], assignments: data?.assignments ?? [], coverage: stations.coverage,
+    ownTeamKey: data?.teamNumber ? `frc${data.teamNumber}` : null,
+    select: next => pickRobot(next.matchKey, next.teamKey), close: returnToStations,
+  });
+  const stopAutomatic = automatic.stop;
+  useEffect(() => { stopAutomatic(); }, [tab, data?.eventKey, data?.scoutIdentity?.userId, stopAutomatic]);
+  function pickManually(match: string, team: string) { automatic.clear(); pickRobot(match, team); }
 
   const backToPicker = useCallback(() => {
     document
@@ -393,7 +405,6 @@ return (
       queue count says the same thing and says it with a number.
     */}
     <div className="scout-status-bar">
-      <a className="scout-free-link" href={`${hubHref("/competition", "scouting", orgId)}&mode=free`}>Practice scouting</a>
       {scoutEventLabel({ eventName: data?.eventName, eventKey: data?.eventKey }) ? (
         <strong className="scout-status-event">
           {scoutEventLabel({ eventName: data?.eventName, eventKey: data?.eventKey })}
@@ -412,7 +423,7 @@ return (
       ) : null}
       {/* No signal here, a teammate has some: hand the entries over by QR. It lives beside the
           queue count because it answers the same question, not as a tab of its own. */}
-      {tab !== "handoff" ? (
+      {directHandoff && tab !== "handoff" ? (
         <button type="button" className="scout-task-link" onClick={() => onTabChange("handoff")}>QR handoff</button>
       ) : null}
       {syncNote ? (
@@ -472,6 +483,7 @@ return (
       onChange={onTabChange}
       orgId={orgId}
       embedded={embedded}
+      directHandoff={directHandoff}
       eventKey={data?.eventKey ?? null}
       lead={Boolean(data?.canManageSchemas)}
     />
@@ -673,14 +685,15 @@ return (
               {data?.matches?.length ? (
                 <NextMatchCard
                   matches={data.matches}
+                  watched={watched}
+                  coverage={stations.coverage}
                   scouted={scouted}
                   assignments={data.assignments ?? []}
                   matchKey={matchKey}
                   teamKey={teamKey}
-                  onPick={pickRobot}
-                  onAutoPick={autoPickRobot}
-                  myMatchKeys={myMatchKeys}
-                  autoPickEnabled={autoPickEnabled}
+                  onPick={pickManually}
+                  onAutomaticPick={schema && stations.localReady ? automatic.start : undefined}
+                  suggested={suggested}
                   ownTeamNumber={data?.teamNumber}
                 />
               ) : null}
@@ -691,22 +704,24 @@ return (
                 <details className="scout-other-target">
                   <summary data-disclosure>Another match, or a team that isn’t listed</summary>
                   <ScoutTargetChoices
+                    coverage={stations.coverage}
                     matchOptions={matchOptions}
                     hasSchedule
                     eventKey={data?.eventKey ?? ""}
                     matchKey={matchKey}
                     teamKey={teamKey}
-                    onPick={pickRobot}
+                    onPick={pickManually}
                   />
                 </details>
               ) : (
                 <ScoutTargetChoices
+                  coverage={stations.coverage}
                   matchOptions={matchOptions}
                   hasSchedule={false}
                   eventKey={data?.eventKey ?? ""}
                   matchKey={matchKey}
                   teamKey={teamKey}
-                  onPick={pickRobot}
+                  onPick={pickManually}
                 />
               )}
             </div>
@@ -726,6 +741,17 @@ return (
           )}
           </div>
           <div className="scout-answers">
+          <span id="scout-form-start" className="scout-form-start" ref={formStartRef} aria-hidden="true" />
+          {type === "match" && automatic.notice ? <p role="status">{automatic.notice}</p> : null}
+          {checkingCorrection ? <p role="status">Checking your latest report before editing…</p> : <StationGate key={data?.scoutIdentity?.userId} userId={data?.scoutIdentity?.userId} enabled={type === "match" && canSave} ready={stations.localReady}
+            suggested={suggested}
+            onAutomaticResult={automatic.resultFor(matchKey, teamKey)}
+            askToEdit={askToEdit}
+            lineupMismatch={selectedMatch && excludedByLineup(selectedMatch, teamKey)}
+            orgId={orgId} eventKey={data?.eventKey ?? ""} matchKey={matchKey} teamKey={teamKey}
+            online={online} state={stations.coverage.state(matchKey, teamKey)}
+            correctionId={mine.some(row => row.clientId === entryClientId && row.matchKey === matchKey && row.teamKey.toLowerCase() === teamKey.toLowerCase()) ? entryClientId : null}
+            onBack={() => { returnToStations(); backToPicker(); }}>
 
           {!canSave ? <div className="scout-awaiting-robot">
             <span className="scout-context-eyebrow">{type === "match" ? "Match scouting" : "Pit visit"}</span>
@@ -738,7 +764,6 @@ return (
               {/* Where "Scout team 1323" lands. The bar under it sticks to the
                   top while the form scrolls, so the robot being counted, and
                   the match clock, stay in sight the whole way down. */}
-              <span id="scout-form-start" className="scout-form-start" ref={formStartRef} aria-hidden="true" />
               <div className="scout-context-bar" role="group" aria-label="Robot you are scouting">
                 <div className="scout-context-line">
                   <p>
@@ -747,21 +772,18 @@ return (
                     {context.matchLabel ? <> · {context.matchLabel}</> : null}
                     {context.stationLabel ? <span className="scout-context-station"> · {context.stationLabel}</span> : null}
                   </p>
-                  {/* The same robot, one stage at a time with big buttons; the draft carries over. */}
-                  <a className="scout-context-change scout-context-quick" href={`/scout/match?${new URLSearchParams({ orgId, matchKey, teamKey })}`}>
-                    Quick mode
-                  </a>
-                  <button type="button" className="scout-context-change" onClick={backToPicker}>
-                    Change
-                  </button>
-                  {/* Discarding is in the robot's own menu, red, and asks first (cancelReport): a
-                      thumb aiming for Save at the end of the form can't land on it. */}
                   <ActionMenu
                     overflowOnly
                     tone="row"
                     label={`Report for team ${context.teamNumber}`}
+                    overflowLabel="Options"
                     triggerTestId="scout-report-more"
                     actions={[{
+                      id: "robot", label: "Change robot", onClick: () => { automatic.clear(); returnToStations(); backToPicker(); },
+                    }, {
+                      id: "quick", label: "Quick mode",
+                      href: `/scout/match?${new URLSearchParams({ orgId, eventKey: data?.eventKey ?? "", matchKey, teamKey })}`,
+                    }, {
                       id: "discard",
                       label: "Discard this report",
                       intent: "destructive",
@@ -933,13 +955,14 @@ return (
             </p>
           ) : null}
           <ScoutActionHistoryView payload={payload} labels={Object.fromEntries(formFields.map((field) => [field.key, field.label]))} />
+          </StationGate>}
           {message ? (
             <p className="form-message" role="status">
               {message}
             </p>
           ) : null}
           {editMyReport ? (
-            <MyReports reports={mine} pendingCount={counts.entries} onEdit={editMyReport} />
+            <MyReports reports={mine} pendingCount={counts.entries} refreshing={refreshingReports} onEdit={editMyReport} />
           ) : null}
           </div>
           </div>

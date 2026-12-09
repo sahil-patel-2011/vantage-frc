@@ -12,6 +12,7 @@ import { CadStepPane } from "./cad-step-pane";
 import { CadToolsPanel, type CadToolRow } from "./cad-tools-panel";
 import { realReturnedId } from "./cad-session";
 import { onshapeEditHref } from "../../lib/cad/onshape-edit-link";
+import { withOrgHref } from "../../lib/nav/product-nav";
 import {
   MODE_LABELS,
   TASK_STATUS_LABELS,
@@ -232,7 +233,7 @@ export function CadReadyView({
           <h1 id="cad-start-title">Link an Onshape document</h1>
           <p className="app-muted">
             Paste the link to a Part Studio or assembly. It opens here, and the CAD assistant can build parts in it
-            once Onshape is connected for your team.
+            once Onshape is connected for your team. New to CAD? <a href={withOrgHref("/cad/setup#frcdesign", orgId)}>Set up Onshape and the FRC parts library.</a>
           </p>
           {docField}
         </section>

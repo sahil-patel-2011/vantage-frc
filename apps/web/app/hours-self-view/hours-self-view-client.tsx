@@ -141,7 +141,7 @@ function HoursShell({
       </PageHeader>
       {children}
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading my hours">
+        <div role="status" aria-busy="true" aria-label="Loading my hours">
           <SoftBlockSkeleton lines={4} />
         </div>
       ) : shell === "error" ? (

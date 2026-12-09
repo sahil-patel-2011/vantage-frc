@@ -130,7 +130,7 @@ function CountShell({
       </PageHeader>
       {children}
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading Scout-Assisted Count">
+        <div role="status" aria-busy="true" aria-label="Loading Scout-Assisted Count">
           <SoftBlockSkeleton lines={4} />
         </div>
       ) : shell === "error" ? (

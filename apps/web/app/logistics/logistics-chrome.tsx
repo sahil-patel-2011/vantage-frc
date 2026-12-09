@@ -76,7 +76,7 @@ export function LogisticsShell({
           <LogisticsRelated orgId={orgId} include={[...LOGISTICS_RELATED_INCLUDE]} />
         </PageHeader>
         {children}
-        <div aria-busy="true" aria-label="Loading logistics">
+        <div role="status" aria-busy="true" aria-label="Loading logistics">
           <TextBlockSkeleton lines={2} />
           <div style={{ height: 16 }} />
           <CardGridSkeleton cols={2} rows={2} />

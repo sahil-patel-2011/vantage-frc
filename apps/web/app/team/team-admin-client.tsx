@@ -121,6 +121,7 @@ export default function TeamAdminClient({ orgId }: { orgId: string }) {
   const [actor, setActor] = useState<{ userId: string | null; role: string | null }>({ userId: null, role: null });
   const [memberBusyId, setMemberBusyId] = useState<string | null>(null);
   const [removeTarget, setRemoveTarget] = useState<Member | null>(null);
+  const [graduate, setGraduate] = useState(false);
   const [accessTarget, setAccessTarget] = useState<Member | null>(null);
   const [stepDownOpen, setStepDownOpen] = useState(false);
   const viewRef = useRef<TeamAdminSnapshot | null>(null);
@@ -333,23 +334,23 @@ export default function TeamAdminClient({ orgId }: { orgId: string }) {
   }
 
   /** Take someone off the team (PATCH /api/organizations/members). */
-  async function removeMember(member: Member) {
+  async function removeMember(member: Member, toAlumni = false) {
     if (memberBusyId) return;
     setMemberBusyId(member.userId);
     try {
       const response = await fetch("/api/organizations/members", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ orgId, userId: member.userId, action: "remove" }),
+        body: JSON.stringify({ orgId, userId: member.userId, action: toAlumni ? "graduate" : "remove" }),
       });
       const data = (await response.json().catch(() => ({}))) as { error?: string };
       setMessage(
         response.ok
-          ? `${member.name || member.email} is no longer on the team. We let them know.`
+          ? toAlumni ? `${member.name || member.email} moved to the alumni directory. Team access has ended.` : `${member.name || member.email} is no longer on the team. We let them know.`
           : (data.error ?? "That didn't save. Try again."),
       );
       if (response.ok) await load();
-    } finally {
+    } catch { setMessage("Couldn’t confirm the change. Refresh the people list and try again."); } finally {
       setMemberBusyId(null);
     }
   }
@@ -757,7 +758,8 @@ export default function TeamAdminClient({ orgId }: { orgId: string }) {
           busyUserId={memberBusyId ?? resetBusyUserId}
           onAccess={(member) => setAccessTarget(member)}
           onPasswordReset={(member) => setResetTarget(member)}
-          onRemove={(member) => setRemoveTarget(member)}
+          onRemove={(member) => { setGraduate(false); setRemoveTarget(member); }}
+          onGraduate={(member) => { setGraduate(true); setRemoveTarget(member); }}
           onStepDown={() => setStepDownOpen(true)}
         />
         </>
@@ -790,9 +792,9 @@ export default function TeamAdminClient({ orgId }: { orgId: string }) {
         opts={
           removeTarget
             ? {
-                title: `Remove ${removeTarget.name || removeTarget.email} from the team?`,
-                body: "They lose access to this team straight away, and we tell them they were removed. Their account stays theirs, and what they did stays with the team. You can invite them again later.",
-                confirmLabel: "Remove from team",
+                title: graduate ? `Move ${removeTarget.name || removeTarget.email} to alumni?` : `Remove ${removeTarget.name || removeTarget.email} from the team?`,
+                body: graduate ? "Their name goes in the team’s alumni directory. Active team access ends. Their Vantage account and the work they contributed stay intact." : "They lose access to this team straight away, and we tell them they were removed. Their account stays theirs, and what they did stays with the team. You can invite them again later.",
+                confirmLabel: graduate ? "Move to alumni" : "Remove from team",
                 tone: "destructive",
               }
             : null
@@ -800,7 +802,7 @@ export default function TeamAdminClient({ orgId }: { orgId: string }) {
         onResolve={(ok) => {
           const member = removeTarget;
           setRemoveTarget(null);
-          if (ok && member) void removeMember(member);
+          if (ok && member) void removeMember(member, graduate);
         }}
       />
 

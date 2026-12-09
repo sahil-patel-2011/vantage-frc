@@ -29,9 +29,10 @@ test("removing a card offers Undo, and Ctrl+Z steps back too", async ({ page }) 
   const count = await cards.count();
   expect(count).toBeGreaterThan(1);
 
-  await cards.nth(1).getByTestId("dash-size-toggle").click();
-  const remove = cards.nth(1).getByTestId("dash-remove-widget");
-  const label = (await remove.getAttribute("aria-label"))!.replace(/^Remove /, "");
+  const grip = cards.nth(1).getByTestId("dash-drag-handle");
+  const label = (await grip.getAttribute("aria-label"))!.replace(/^Arrange /, "");
+  await grip.click();
+  const remove = page.getByRole("dialog").getByRole("button", { name: "Remove from board" });
   await remove.click();
   await expect(cards).toHaveCount(count - 1);
   // The status appears by the toolbar, not at the top of the page.
@@ -40,8 +41,8 @@ test("removing a card offers Undo, and Ctrl+Z steps back too", async ({ page }) 
   await page.getByTestId("dash-toast-undo").click();
   await expect(cards).toHaveCount(count);
 
-  await cards.first().getByTestId("dash-size-toggle").click();
-  await cards.first().getByTestId("dash-remove-widget").click();
+  await cards.first().getByTestId("dash-drag-handle").click();
+  await remove.click();
   await expect(cards).toHaveCount(count - 1);
   await page.locator("body").click({ position: { x: 5, y: 300 } });
   await page.keyboard.press("Control+z");
@@ -59,8 +60,9 @@ test("Escape asks before discarding changes, and Reset only changes the draft", 
   await expect(page.getByTestId("dash-edit-toolbar")).toHaveCount(0);
 
   await page.getByTestId("dash-customize").click();
-  await cards.first().getByTestId("dash-size-toggle").click();
-  await cards.first().getByTestId("dash-remove-widget").click();
+  const remove = page.getByRole("dialog").getByRole("button", { name: "Remove from board" });
+  await cards.first().getByTestId("dash-drag-handle").click();
+  await remove.click();
   await expect(cards).toHaveCount(count - 1);
   await page.keyboard.press("Escape");
   const dialog = page.getByRole("dialog", { name: "Discard changes?" });
@@ -79,10 +81,8 @@ test("Escape asks before discarding changes, and Reset only changes the draft", 
   await expect(page.getByTestId("dash-edit-toolbar")).toBeVisible();
 
   const resetCount = await cards.count();
-  // Use a different position after Reset. Two rapid clicks at the same point
-  // intentionally protect the next card from accidental double removal.
-  await cards.last().getByTestId("dash-size-toggle").click();
-  await cards.last().getByTestId("dash-remove-widget").click();
+  await cards.last().getByTestId("dash-drag-handle").click();
+  await remove.click();
   await expect(cards).toHaveCount(resetCount - 1);
   await page.getByTestId("dash-edit-cancel").click();
   await page.getByRole("dialog", { name: "Discard changes?" }).getByRole("button", { name: "Discard changes" }).click();
@@ -121,15 +121,17 @@ test.describe("as the team owner", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/dashboard");
     const cards = page.getByTestId("dash-grid-item");
-    await expect(cards).toHaveCount(7);
+    await expect(cards.first()).toBeVisible();
     const ids = await cards.evaluateAll(nodes => nodes.map(node => node.getAttribute("data-widget-id")));
     await page.getByTestId("dash-customize").click();
-    await expect(cards).toHaveCount(7);
+    await expect(cards.locator('[data-testid="dash-drag-handle"]').first()).toBeVisible();
+    const savedIds = await cards.evaluateAll(nodes => nodes.map(node => node.getAttribute("data-widget-id")));
+    expect(savedIds.filter(id => ids.includes(id))).toEqual(ids);
     await expect(page.getByTestId("dash-hidden-row")).toHaveCount(0);
     await page.getByTestId("dash-edit-more").click();
     await page.getByTestId("dash-preview").click();
     await expect(page.getByTestId("dash-preview-back")).toBeVisible();
-    await expect(cards).toHaveCount(7);
+    await expect(cards).toHaveCount(ids.length);
     expect(await cards.evaluateAll(nodes => nodes.map(node => node.getAttribute("data-widget-id")))).toEqual(ids);
     await page.getByTestId("dash-preview-back").click();
     await expect(page.getByTestId("dash-edit-toolbar")).toBeVisible();
@@ -150,10 +152,12 @@ test.describe("as the team owner", () => {
     await expect(toast).toHaveText(/Nothing to tidy\./);
   });
 
-  test("Save for team asks first and keeps you on your own board", async ({ page }) => {
+  test("Save for team asks first and keeps you on your own board", async ({ page, context }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await enterEdit(page);
-    const chip = page.getByTestId("dash-board-chip");
+    const orgId = (await (await context.request.get("/api/me")).json()).orgId;
+    const activeId = async () => (await (await context.request.get(`/api/dashboards?orgId=${orgId}`)).json()).active.id;
+    const before = await activeId();
     await page.getByTestId("dash-edit-more").click();
     await page.getByTestId("dash-save-team").click();
     const dialog = page.getByRole("dialog", { name: /team board|for the team/ });
@@ -161,7 +165,7 @@ test.describe("as the team owner", () => {
     await dialog.getByRole("button", { name: "Keep editing" }).click();
     // Nothing was saved or switched: still editing, still on a board of your own.
     await expect(page.getByTestId("dash-edit-toolbar")).toBeVisible();
-    await expect(chip).toHaveAttribute("data-scope", "personal");
+    expect(await activeId()).toBe(before);
     await expect(page.getByTestId("dash-toast")).toHaveCount(0);
   });
 
@@ -199,10 +203,13 @@ test.describe("on a phone", () => {
     expect(top).toBeLessThan(844 - 200);
   });
 
-  test("the remove and move controls are finger-sized", async ({ page }) => {
+  test("the arrange handle and its removal action are finger-sized", async ({ page }) => {
     await enterEdit(page);
-    for (const id of ["dash-size-toggle", "dash-drag-handle"]) {
-      const box = await page.getByTestId(id).first().boundingBox();
+    const grip = page.getByTestId("dash-drag-handle").first();
+    const handleBox = await grip.boundingBox();
+    await grip.tap();
+    const removeBox = await page.getByRole("button", { name: "Remove from board" }).boundingBox();
+    for (const box of [handleBox, removeBox]) {
       expect(box!.width).toBeGreaterThanOrEqual(44);
       expect(box!.height).toBeGreaterThanOrEqual(44);
       // All of it on screen.

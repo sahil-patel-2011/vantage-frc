@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  SUPPORT_RELATED_INCLUDE,
   summarizeSupportTickets,
-  supportNextActions,
   supportRelatedLinks,
   supportStatusTone,
   ticketAwaitsReply,
 } from "./support-related";
 import type { SupportTicket } from "./types";
-import { expectPlainCopy } from "../ui/copy-assertions";
 
 function ticket(partial: Partial<SupportTicket> & Pick<SupportTicket, "id" | "status">): SupportTicket {
   return {
@@ -26,12 +23,15 @@ function ticket(partial: Partial<SupportTicket> & Pick<SupportTicket, "id" | "st
 }
 
 describe("support Soft-UI helpers", () => {
-  it("builds Account / Help / Workspace / Notifications cross-links", () => {
-    const links = supportRelatedLinks("org-1", { include: [...SUPPORT_RELATED_INCLUDE] });
-    expect(links.map((l) => l.id)).toEqual(["account", "help", "workspace", "notifications"]);
-    expect(links.find((l) => l.id === "account")?.href).toBe("/account?orgId=org-1");
-    expect(links.find((l) => l.id === "help")?.href).toBe("/docs?orgId=org-1");
-    expect(links.every((l) => !/demo/i.test(l.label))).toBe(true);
+  it("keeps each destination once, including working inbox settings for the current team", () => {
+    const destinations = supportRelatedLinks("org-1").map(({ href }) => href);
+    expect(destinations).toEqual([
+      "/account?orgId=org-1",
+      "/docs?orgId=org-1",
+      "/workspace?orgId=org-1",
+      "/notifications?orgId=org-1",
+      "/notifications/preferences?orgId=org-1",
+    ]);
   });
 
   it("includes Help when requested", () => {
@@ -40,21 +40,11 @@ describe("support Soft-UI helpers", () => {
     expect(links.find((l) => l.id === "help")?.href).toBe("/docs");
   });
 
-  it("requires workspace before next actions", () => {
-    const actions = supportNextActions({});
-    expect(actions.map((a) => a.id)).toEqual(["workspace", "account", "help"]);
-    expect(actions.every((a) => !/\bDEMO\b/.test(a.label))).toBe(true);
-    actions.forEach((a) => expectPlainCopy(a.detail));
-  });
-
-  it("asks for first ticket when empty — never DEMO tickets", () => {
-    const actions = supportNextActions({ orgId: "org-1", ticketCount: 0 });
-    expect(actions[0]?.id).toBe("submit");
-    expect(actions[0]?.primary).toBe(true);
-    expect(actions.map((a) => a.id)).toContain("help");
-    expect(actions.map((a) => a.id)).toContain("account");
-    expect(actions.every((a) => !/\bDEMO\b/.test(a.label))).toBe(true);
-    actions.forEach((a) => expectPlainCopy(a.detail));
+  it("leaves choosing a team to the setup action and keeps help available", () => {
+    const destinations = supportRelatedLinks(null, { active: "workspace" }).map(({ href }) => href);
+    expect(destinations).not.toContain("/workspace");
+    expect(destinations).toContain("/docs");
+    expect(destinations).toContain("/notifications/preferences");
   });
 
   it("summarizes only real tickets — empty stays zero", () => {

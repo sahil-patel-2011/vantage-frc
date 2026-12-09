@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { historicalScenarios } from "./historical-scenarios";
 import {
   capabilityReads,
   daysUntil,
+  projectPlacementRun,
+  scoringOutlook,
   type NextSeasonSignal,
 } from "./next-season";
 
@@ -126,6 +129,41 @@ describe("capabilityReads", () => {
     ]);
     expect(reads[0]?.independentSources).toBe(0);
     expect(reads[0]?.confidence).toBe("thin");
+    const unlabeled = signal({ kind: "announcement", source: " " });
+    expect(capabilityReads([unlabeled])[0]).toMatchObject({ confidence: "thin", independentSources: 0 });
+    expect(capabilityReads([unlabeled, signal({ kind: "teaser", source: "video" })])[0]?.confidence).toBe("thin");
+  });
+});
+
+describe("historical planning scenarios", () => {
+  it("only prioritizes mechanisms on relevant, supported target-season clues", () => {
+    const height = signal({ kind: "announcement", pointsAt: ["scoring-height"] });
+    const rumour = signal({ kind: "rumour", pointsAt: ["precision-placement", "shooting"] });
+    const placement = signal({ kind: "announcement", pointsAt: ["precision-placement"] });
+    const shooting = signal({ kind: "announcement", pointsAt: ["shooting"] });
+    expect(scoringOutlook(capabilityReads([height, rumour])).focus).toBe("undetermined");
+    expect(scoringOutlook(capabilityReads([height, placement])).focus).toBe("placement");
+    expect(scoringOutlook(capabilityReads([shooting, rumour])).focus).toBe("shooting");
+    expect(scoringOutlook(capabilityReads([placement, shooting])).focus).toBe("mixed");
+  });
+  it("uses only earlier released examples; a mixed game may support both drills, not odds", () => {
+    expect(historicalScenarios(2023)).toEqual([]);
+    expect(historicalScenarios(2024).map(s => s.task)).toEqual(["placement"]);
+    const scenarios = historicalScenarios(2027);
+    expect(scenarios.map(s => s.task)).toEqual(["placement", "shooting"]);
+    expect(scenarios.every(s => s.precedents.some(p => p.game === "REEFSCAPE") &&
+      s.precedents.every(p => p.year < 2027 && p.source.startsWith("https://")))).toBe(true);
+    expect(historicalScenarios(2025).flatMap(s => s.precedents).every(p => p.year < 2025)).toBe(true);
+  });
+});
+
+describe("placement rehearsal", () => {
+  it("uses observed successes per elapsed second, including retries, not assumed game points", () => {
+    expect(projectPlacementRun(10, 6, 90, 120)).toEqual({ expected: 8, successRate: .6, secondsPerAttempt: 9 });
+    expect(projectPlacementRun(5, 0, 60, 120)?.expected).toBe(0);
+    expect(projectPlacementRun(1, 2, 60, 120)).toBeNull();
+    expect(projectPlacementRun(0, 0, 60, 120)).toBeNull();
+    expect(projectPlacementRun(2, 1, 0, 120)).toBeNull();
   });
 });
 

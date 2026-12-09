@@ -176,7 +176,7 @@ export async function computeAlumniNetworkView(
               s.available_from::text AS "availableFrom", s.available_to::text AS "availableTo",
               s.notes, s.status, s.created_at::text AS "createdAt"
        FROM alumni_network_mentor_slots s
-       JOIN alumni_network_profiles p ON p.id = s.profile_id
+       JOIN alumni_network_profiles p ON p.id = s.profile_id AND p.org_id = s.org_id
        WHERE s.org_id = $1
        ORDER BY s.available_from DESC, s.created_at DESC`,
       [org.orgId],
@@ -294,10 +294,11 @@ export async function addMentorSlot(
     notes: string | null;
   },
 ): Promise<void> {
-  await client.query(
+  const slot = await client.query(
     `INSERT INTO alumni_network_mentor_slots (
        org_id, profile_id, topic, available_from, available_to, notes, created_by
-     ) VALUES ($1,$2,$3,$4::date,$5::date,$6,$7)`,
+     ) SELECT $1::uuid,p.id,$3,$4::date,$5::date,$6,$7 FROM alumni_network_profiles p
+       WHERE p.org_id=$1::uuid AND p.id=$2::uuid RETURNING id`,
     [
       input.orgId,
       input.profileId,
@@ -308,6 +309,7 @@ export async function addMentorSlot(
       input.userId,
     ],
   );
+  if (!slot.rowCount) throw new Error("Choose an alumni profile on this team.");
 }
 
 export async function updateMentorSlotStatus(

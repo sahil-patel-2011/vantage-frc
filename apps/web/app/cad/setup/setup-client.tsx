@@ -22,6 +22,7 @@ import { getFeatureSnapshot, putFeatureSnapshot, clearFeatureSnapshot } from "..
 import { classifyLoadFailure, loadFailureCopy } from "../../../lib/ui/load-failure";
 import { FusionEditBoard } from "../fusion-edit-board";
 import { OnshapeEditBoard } from "../onshape-edit-board";
+import { FrcDesignGuide } from "./frcdesign-guide";
 
 type CadTarget = "onshape" | "fusion360";
 type Step = 1 | 2 | 3;
@@ -347,6 +348,7 @@ export default function CadSetupWizard({ orgId }: { orgId: string }) {
             </Button>
           ) : null}
         </EmptyState>
+        <FrcDesignGuide orgId={orgId} />
       </PageMain>
     );
   }
@@ -380,6 +382,7 @@ export default function CadSetupWizard({ orgId }: { orgId: string }) {
       ) : null}
 
       {cadTarget === "fusion360" ? <FusionEditBoard /> : <OnshapeEditBoard />}
+      {cadTarget === "onshape" ? <FrcDesignGuide orgId={orgId} /> : null}
 
       <ol className="cad-setup-steps" aria-label="CAD setup progress">
         {([1, 2, 3] as const).map((n) => (

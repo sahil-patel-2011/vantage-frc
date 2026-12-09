@@ -2,7 +2,7 @@ import { auth } from "@vantage/core";
 import { withRls } from "@vantage/db";
 import { headers } from "next/headers";
 import { addAlumni, loadAlumniDirectory, removeAlumni } from "../../../../lib/alumni";
-import { publicErrorMessage } from "../../../../lib/security/public-error";
+import { isDatabaseError, publicErrorMessage, viewOnlyResponse } from "../../../../lib/security/public-error";
 
 // Team alumni network: a shared per-team directory of persisted rows. Any member
 // can read and add alumni; RLS lets admins (or the original adder) delete.
@@ -14,8 +14,15 @@ async function session() {
   return value;
 }
 
-const fail = (error: unknown) =>
-  Response.json({ error: publicErrorMessage(error, "Alumni request failed") }, { status: 400 });
+const privateHeaders = { "cache-control":"private, no-store" };
+const fail = (error: unknown) => {
+  const viewOnly = viewOnlyResponse(error);
+  if (viewOnly) return viewOnly;
+  const message = error instanceof Error ? error.message : "";
+  const permissionDenied=(error as {code?:unknown}|null)?.code==="42501";
+  const status = message==="Authentication required" ? 401 : permissionDenied || message==="Organization access denied" || message==="Not allowed to remove this entry" ? 403 : isDatabaseError(error) ? 503 : 400;
+  return Response.json({error:publicErrorMessage(error,"Alumni request failed")},{status,headers:privateHeaders});
+};
 
 export async function GET(request: Request) {
   try {
@@ -25,7 +32,7 @@ export async function GET(request: Request) {
     const data = await withRls({ userId: current.user.id, orgId }, (client) =>
       loadAlumniDirectory(client, { orgId, userId: current.user.id }),
     );
-    return Response.json(data);
+    return Response.json(data,{headers:privateHeaders});
   } catch (error) {
     return fail(error);
   }

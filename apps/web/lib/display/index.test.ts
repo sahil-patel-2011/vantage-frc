@@ -54,7 +54,7 @@ describe("display helpers", () => {
       "https://app.example/display/pit?token=tok_1",
     );
     expect(displayKioskHref("https://app.example/", "tok_1", "kiosk")).toContain("/display/kiosk?token=");
-    expect(pitChromiumKioskCommand("https://app.example/display/pit?token=tok_1")).toMatch(/chromium-browser --kiosk/);
+    expect(pitChromiumKioskCommand("https://app.example/display/pit?token=tok_1")).toBe("chromium --kiosk --app='https://app.example/display/pit?token=tok_1'");
   });
 
   it("labels matches and validates presets/widgets", () => {

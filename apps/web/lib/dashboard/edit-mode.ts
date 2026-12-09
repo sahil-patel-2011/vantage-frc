@@ -8,7 +8,6 @@ import {
   DASHBOARD_COLUMNS,
   findDashboardSlot,
   homeViewLayout,
-  isAlwaysShown,
   packDashboardLayout,
   packFillingGaps,
   usesSharedSetupPrompt,
@@ -127,10 +126,12 @@ export function groupWidgetRows<T extends { entry: WidgetCatalogEntry }>(
 }
 
 function layoutKey(layout: readonly DashboardWidgetLayout[]): string {
-  return [...layout]
-    .map((item) => `${item.i}|${item.type}|${item.x}|${item.y}|${item.w}|${item.h}|${isAlwaysShown(item) ? "always" : ""}`)
-    .sort()
-    .join(";");
+  // Config is persisted JSON. Resetting a legacy option is a real change
+  // even when the cards have identical geometry and visibility flags.
+  return JSON.stringify([...layout].sort((a, b) => a.i.localeCompare(b.i)).map(item =>
+    [item.i, item.type, item.x, item.y, item.w, item.h, item.config ?? {}]),
+    (_, value: unknown) => value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b))) : value);
 }
 
 /** Same cards in the same places at the same sizes. Array order does not matter. */
@@ -189,10 +190,9 @@ export function editBoardLayout(
   _keep: ReadonlySet<string> = new Set(),
   _widgets?: Record<string, { status?: string } | undefined>,
 ): DashboardWidgetLayout[] {
-  // Array order kept (positions from the pack): React moving the dragged card's node mid-drag
-  // drops the pointer capture the drag runs on.
-  // The same narrow-strip fill Home applies, so the editor shows the widths Home will show.
-  return layout.map(item => ({ ...item }));
+  // Quiet cards are editable, but a legacy saved board must not resurrect a
+  // disabled feature. The display packing never writes back into this array.
+  return homeViewLayout(layout, { editing: true, shell: "ready" });
 }
 
 /**
@@ -282,14 +282,14 @@ export function closeInteriorGaps(layout: DashboardWidgetLayout[], cols: number)
     out.every((other) => other === self || !(x >= other.x && x < other.x + other.w && y < other.y + other.h && other.y < y + h));
   const ordered = [...out].sort((a, b) => a.y - b.y || a.x - b.x);
   for (const item of ordered) {
-    if (item.y + item.h > lastStart) continue;
+    if (item.config?.fixedSize === true || item.y + item.h > lastStart) continue;
     // At most twice its own width: "Hours this month" grown to a full-width row was one number
     // across 1,100px.
     const maxWidth = item.w * 2;
     while (item.w < maxWidth && item.x + item.w < cols && free(item.x + item.w, item.y, item.h, item)) item.w += 1;
   }
   for (const item of ordered) {
-    if (item.y + item.h > lastStart) continue;
+    if (item.config?.fixedSize === true || item.y + item.h > lastStart) continue;
     const rowFree = (row: number) =>
       out.every((other) => other === item || !(row >= other.y && row < other.y + other.h && other.x < item.x + item.w && item.x < other.x + other.w));
     while (item.y + item.h < lastStart && rowFree(item.y + item.h)) item.h += 1;

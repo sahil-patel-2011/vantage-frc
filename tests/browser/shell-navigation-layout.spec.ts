@@ -41,11 +41,12 @@ test("pins are shortcuts on top of the five places, never a second set of them",
   await page.route("**/api/navigation/preferences", route => route.fulfill({ json: {
     tabs: ["/dashboard", "/competition", "/rankings", "/ai?tab=chat"],
   } }));
-  // Phone: the bottom bar is the five places whatever is pinned; pins lead empty search.
+  // Phone: editing account pins changes the menu shortcuts, not the personal bar.
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto("/dashboard");
   await expect(primaryNavigation(page).getByRole("link")).toHaveText(["Home", "Compete", "Team", "Build", "Business"]);
   await openSearch(page);
+  await searchPalette(page).getByText("Pinned tools", { exact: true }).click();
   // A pin to a place itself (Home) is not repeated: the bar already has it.
   await expect(searchPalette(page).getByRole("navigation", { name: "Pinned", exact: true }).getByRole("link")).toHaveText(["Event day", "Stats", "Ask AI"]);
   await page.keyboard.press("Escape");
@@ -83,7 +84,7 @@ test("the five places and search survive routes and desktop breakpoint changes",
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.locator(".soft-topbar")).toHaveCount(1);
     await expect(page.locator(".vrail")).toHaveCount(0);
-    // No menu drawer and no hamburger, at any width.
+    // The hamburger shares the search opener, not a second drawer.
     await expect(page.locator(".soft-drawer:visible, .soft-menu-btn:visible")).toHaveCount(0);
     await expect(page.locator(".app-sidebar")).toBeVisible({ visible: width >= 1100 });
     await expect(page.locator(".soft-island")).toBeVisible({ visible: width < 1100 });

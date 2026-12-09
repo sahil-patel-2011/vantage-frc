@@ -15,7 +15,6 @@ import {
 } from "../../lib/business/portal";
 import {
   groupSponsorsByStage,
-  nextPipelineStage,
   pipelineStageLabel,
 } from "../../lib/sponsors/pipeline";
 import {
@@ -584,7 +583,6 @@ function PipelineCard({
   mutate: Mutate;
 }) {
   const health = sponsorHealth(sponsor);
-  const next = nextPipelineStage(stage);
   return (
     <article>
       <header>
@@ -617,7 +615,7 @@ function PipelineCard({
       {view.canManageFinance ? (
         <footer className="biz-pipeline-actions">
           <select
-            aria-label={`Move ${sponsor.name}`}
+            aria-label={`Pipeline stage for ${sponsor.name}`}
             value={stage}
             disabled={busy}
             onChange={(event) =>
@@ -634,15 +632,6 @@ function PipelineCard({
               </option>
             ))}
           </select>
-          {next ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void mutate({ action: "set-pipeline-stage", sponsorId: sponsor.id, pipelineStage: next })}
-            >
-              → {pipelineStageLabel(next)}
-            </button>
-          ) : null}
         </footer>
       ) : null}
     </article>

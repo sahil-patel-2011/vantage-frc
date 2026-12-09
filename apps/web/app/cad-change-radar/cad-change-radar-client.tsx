@@ -133,7 +133,7 @@ function RadarShell({
       </PageHeader>
       {children}
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading CAD Change Impact Radar">
+        <div role="status" aria-busy="true" aria-label="Loading CAD Change Impact Radar">
           <SoftBlockSkeleton lines={4} />
         </div>
       ) : shell === "error" ? (

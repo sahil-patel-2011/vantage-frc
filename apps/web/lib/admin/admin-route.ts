@@ -1,5 +1,5 @@
 import type { PoolClient } from "@neondatabase/serverless";
-import { assertPlatformAdmin, auth, PlatformAdminRequiredError } from "@vantage/core";
+import { assertPlatformAdmin, assertPlatformPrivilegeMfa, auth, PlatformAdminRequiredError } from "@vantage/core";
 import { withRls } from "@vantage/db";
 import { headers } from "next/headers";
 import { publicErrorMessage } from "../security/public-error";
@@ -53,6 +53,7 @@ export async function asPlatformAdmin<T>(
         "reauth_required",
       );
     }
+    if(options.fresh)await assertPlatformPrivilegeMfa(client,{userId:session.user.id,sessionId:session.session.id});
     return work(client, session);
   });
 }

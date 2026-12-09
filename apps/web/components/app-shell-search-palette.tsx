@@ -6,11 +6,12 @@ import { Icon } from "./icon";
 import { aiSkillForPage, askAiHref } from "../lib/ai-skills/catalog";
 import { withOrgHref } from "../lib/nav/product-nav";
 import type { PinDefinition } from "../lib/nav/pins";
+import type { Place, PlaceId } from "../lib/nav/places";
 import { ShellSearchResults } from "./shell-search-results";
 import { useExitPresence } from "./ui/use-exit-presence";
 import { looksLikeQuestion, type ShellSearch } from "./use-shell-search";
 
-const FOCUSABLE = 'a[href]:not([tabindex="-1"]),button:not(:disabled):not([tabindex="-1"]),input:not(:disabled)';
+const FOCUSABLE = 'a[href]:not([tabindex="-1"]),button:not(:disabled):not([tabindex="-1"]),input:not(:disabled),summary';
 
 /**
  * The search palette: ⌘K / Ctrl+K anywhere, and the top bar's "Search or ask". One field in a
@@ -21,6 +22,9 @@ const FOCUSABLE = 'a[href]:not([tabindex="-1"]),button:not(:disabled):not([tabin
  */
 export function AppShellSearchPalette({
   open,
+  browseFirst,
+  places,
+  currentPlace,
   onClose,
   search,
   orgId,
@@ -29,6 +33,9 @@ export function AppShellSearchPalette({
   onEditPins,
 }: {
   open: boolean;
+  browseFirst: boolean;
+  places: Place[];
+  currentPlace: PlaceId | null;
   onClose: () => void;
   search: ShellSearch;
   orgId: string;
@@ -50,7 +57,13 @@ export function AppShellSearchPalette({
     // ⌘K from the page itself has <body> as the "opener"; focusing that again on close left
     // keyboard users at the top of the document, so the search button takes its place.
     openerRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
-    const frame = requestAnimationFrame(() => inputRef.current?.focus());
+    // Opening the menu to change places should not bring up a phone keyboard.
+    const frame = requestAnimationFrame(() => {
+      // A keyboard or assistive-technology user may already be on a destination.
+      if (!cardRef.current?.contains(document.activeElement)) {
+        (browseFirst ? cardRef.current : inputRef.current)?.focus();
+      }
+    });
     return () => {
       cancelAnimationFrame(frame);
       const opener = openerRef.current;
@@ -64,7 +77,7 @@ export function AppShellSearchPalette({
         (visible(opener) ? opener : fallback)?.focus();
       });
     };
-  }, [open]);
+  }, [open, browseFirst]);
 
   if (!presence.present) return null;
 
@@ -82,7 +95,7 @@ export function AppShellSearchPalette({
     if (!items.length) return;
     const first = items[0]!;
     const last = items[items.length - 1]!;
-    if (event.shiftKey && document.activeElement === first) {
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === cardRef.current)) {
       event.preventDefault();
       last.focus();
     } else if (!event.shiftKey && document.activeElement === last) {
@@ -92,6 +105,7 @@ export function AppShellSearchPalette({
   };
 
   const listId = "search-palette-results";
+  const browsing = browseFirst && !search.queryActive;
   const hasRows = search.rows.length > 0;
   const question = search.query.trim();
   const pageSearch = typeof window === "undefined" ? "" : window.location.search;
@@ -109,8 +123,9 @@ export function AppShellSearchPalette({
         ref={cardRef}
         className="search-palette-card"
         role="dialog"
+        tabIndex={-1}
         aria-modal="true"
-        aria-label="Search Vantage"
+        aria-label={browseFirst ? "Menu and search" : "Search Vantage"}
         onKeyDown={keepFocusInside}
       >
         <div className="search-palette-field">
@@ -121,7 +136,7 @@ export function AppShellSearchPalette({
             role="combobox"
             aria-label="Search pages, tools, and your team's data, or ask AI"
             aria-expanded={hasRows}
-            aria-controls={listId}
+            aria-controls={browsing ? undefined : listId}
             aria-autocomplete="list"
             aria-activedescendant={search.activeIndex >= 0 ? `search-palette-row-${search.activeIndex}` : undefined}
             value={search.query}
@@ -158,38 +173,36 @@ export function AppShellSearchPalette({
         </div>
         {/* Rows are reached with the arrow keys from the field, so the list itself is not a Tab stop. */}
         <div className="search-palette-results soft-nav-results" tabIndex={-1}>
-          {!search.queryActive && pins.length > 0 ? (
-            <section className="search-palette-pins" aria-labelledby="search-palette-pins-label">
-              <header>
-                <p className="command-group-head" id="search-palette-pins-label">Pinned</p>
-                {onEditPins ? <button type="button" className="search-palette-pins-edit" onClick={onEditPins}>Edit</button> : null}
-              </header>
-              <nav aria-labelledby="search-palette-pins-label">
-                {pins.map((pin) => (
-                  <a key={pin.href} href={withOrgHref(pin.href, orgId || null)} onClick={onClose}>
-                    <i><Icon name={pin.icon} /></i>
-                    <span>{pin.label}</span>
-                  </a>
-                ))}
-              </nav>
-            </section>
+          {browsing ? (
+            <nav className="palette-places" aria-label="All places">
+              {places.map(place => (
+                <a key={place.id} href={withOrgHref(place.href, orgId || null)} onClick={onClose}
+                  aria-current={currentPlace === place.id ? "location" : undefined}>
+                  <Icon name={place.icon} /><span>{place.label}</span>
+                  {currentPlace === place.id ? <Icon name="check" /> : <Icon name="chevron" />}
+                </a>
+              ))}
+            </nav>
+          ) : null}
+          {!search.queryActive && (pins.length > 0 || onEditPins) ? (
+            <PalettePins pins={pins} orgId={orgId} onEdit={onEditPins} onClose={onClose} folded={browsing} />
           ) : null}
           <a ref={askRef} className="search-palette-ask" href={askHref} onClick={onClose} data-default={looksLikeQuestion(search.query) || undefined}>
             <i><Icon name="sparkles" /></i>
             <span>{question ? <>Ask AI: <strong>“{question}”</strong></> : "Ask AI a question"}</span>
             <small>Answers from your team&apos;s records</small>
           </a>
-          <ShellSearchResults
+          {!browsing ? <ShellSearchResults
             search={search}
             idPrefix="search-palette"
             orgId={orgId}
             shortcutHint={shortcutHint}
             rowsTabbable={false}
             fullSearchButton={false}
-          />
+          /> : null}
           {search.searchError ? <p className="app-muted" role="status">{search.searchError}</p> : null}
         </div>
-        <footer className="search-palette-foot">
+        {!browsing ? <footer className="search-palette-foot">
           <p className="search-palette-keys" aria-hidden="true">
             <span><kbd>↑</kbd><kbd>↓</kbd> move</span>
             <span><kbd>↵</kbd> open</span>
@@ -199,8 +212,27 @@ export function AppShellSearchPalette({
           <button type="button" className="search-palette-full" onClick={search.openFullSearch}>
             {search.queryActive ? `Open full search for “${search.query.trim()}”` : "Open full search"}
           </button>
-        </footer>
+        </footer> : null}
       </div>
     </div>
   );
+}
+
+function PalettePins({ pins, orgId, onEdit, onClose, folded }: {
+  pins: PinDefinition[]; orgId: string; onEdit?: () => void; onClose: () => void; folded: boolean;
+}) {
+  const content = <section className="search-palette-pins" aria-label="Pinned tools">
+    <header>
+      <p className="command-group-head">{folded ? "Your shortcuts" : "Pinned"}</p>
+      {onEdit ? <button className="search-palette-pins-edit" type="button" onClick={onEdit}>Edit</button> : null}
+    </header>
+    <nav aria-label="Pinned">
+      {pins.map((pin) => (
+        <a key={pin.href} href={withOrgHref(pin.href, orgId || null)} onClick={onClose}>
+          <i><Icon name={pin.icon} /></i><span>{pin.label}</span>
+        </a>
+      ))}
+    </nav>
+  </section>;
+  return folded ? <details className="palette-pinned-tools"><summary>Pinned tools</summary>{content}</details> : content;
 }

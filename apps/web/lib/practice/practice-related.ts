@@ -1,22 +1,6 @@
-import { hubHref } from "../nav/hubs";
-import type { TeamHubRelatedId } from "../team/team-related";
+import { teamHubRelatedLinks } from "../team/team-related";
 import { sessionStats, type DriverSession, type LinkableAttendance } from "../driver-practice";
-
-/** Focused Soft-UI Team strip when Practice is open (never DEMO placeholders). */
-export const PRACTICE_TEAM_RELATED_INCLUDE: TeamHubRelatedId[] = [
-  "calendar",
-  "attendance",
-  "batteries",
-  "messages",
-];
-
-export type PracticeNextAction = {
-  id: string;
-  label: string;
-  detail: string;
-  href: string;
-  primary?: boolean;
-};
+import { pathAllowedByHubAccess, type ClientHubAccessRow } from "../nav/hub-access-filter";
 
 /**
  * Deep-link into Attendance for a linked roll call.
@@ -69,129 +53,18 @@ export function formatSessionEvidence(session: Pick<DriverSession, "cycles" | "g
   return parts.join(" · ");
 }
 
-/**
- * Readable Soft-UI next actions for Practice schedules.
- * Points at real sessions / roll calls / calendar — never DEMO attendance %.
- */
-export function practiceNextActions(input: {
-  orgId?: string | null;
-  sessions: DriverSession[];
-  attendanceEventCount: number;
-}): PracticeNextAction[] {
-  const orgId = input.orgId ?? null;
-  const sessions = input.sessions;
-
-  if (!orgId) {
-    return [
-      {
-        id: "workspace",
-        label: "Choose your team",
-        detail: "Choose your team before scheduling practice.",
-        href: "/workspace",
-        primary: true,
-      },
-    ];
-  }
-
-  const actions: PracticeNextAction[] = [];
-
-  if (sessions.length === 0) {
-    actions.push({
-      id: "first-session",
-      label: "Start your first session",
-      detail: "Add a goal for the day, then log scoring reps — success rate stays blank until reps exist.",
-      href: hubHref("/team", "practice", orgId),
-      primary: true,
+/** The selected session already owns its roll-call and task links. Keep only distinct destinations. */
+export function practiceRelatedLinks(
+  orgId: string,
+  selected: Pick<DriverSession, "attendanceEventId" | "buildTaskId"> | null,
+  hubAccess?: ClientHubAccessRow[] | null,
+) {
+  if (!orgId) return [{ id: "workspace", label: "Choose your team", href: "/workspace" }];
+  return teamHubRelatedLinks(orgId, { include: ["calendar", "attendance", "todos", "batteries", "messages"] })
+    .filter((link) => {
+      if (!pathAllowedByHubAccess(link.href, hubAccess)) return false;
+      if (link.id === "attendance") return !selected || Boolean(selected.attendanceEventId);
+      if (link.id === "todos") return !selected?.buildTaskId;
+      return true;
     });
-    actions.push({
-      id: "calendar",
-      label: "Block practice on Calendar",
-      detail: "Schedule field time with the team calendar, then open a matching Practice session.",
-      href: hubHref("/team", "calendar", orgId),
-    });
-    actions.push({
-      id: "attendance",
-      label: "Create a roll call",
-      detail:
-        "Attendance events use occurred_on dates. Emails already on the roster stay when you add people.",
-      href: hubHref("/team", "attendance", orgId),
-    });
-    return actions;
-  }
-
-  const withoutGoal = sessions.filter((s) => !s.goal.trim());
-  if (withoutGoal.length > 0) {
-    actions.push({
-      id: "add-goal",
-      label: `Add a session goal${withoutGoal.length > 1 ? ` (${withoutGoal.length})` : ""}`,
-      detail: `${withoutGoal[0]!.title} has no goal yet — write what the drive team should improve.`,
-      href: hubHref("/team", "practice", orgId),
-      primary: true,
-    });
-  }
-
-  const withoutReps = sessions.filter((s) => s.cycles.length === 0);
-  if (withoutReps.length > 0 && actions.length < 3) {
-    actions.push({
-      id: "log-reps",
-      label: `Log reps for ${withoutReps[0]!.title}`,
-      detail: "Cycle times and make/miss stay empty until someone times a rep.",
-      href: hubHref("/team", "practice", orgId),
-      primary: actions.length === 0,
-    });
-  }
-
-  const unlinked = sessions.filter((s) => !s.attendanceEventId);
-  if (unlinked.length > 0 && input.attendanceEventCount > 0 && actions.length < 3) {
-    const sample = unlinked[0]!;
-    actions.push({
-      id: "link-roll",
-      label: "Link attendance roll call",
-      detail: `Connect ${sample.title} to who showed up — links use real occurred_on dates, never attendance %.`,
-      href: hubHref("/team", "practice", orgId),
-      primary: actions.length === 0,
-    });
-  }
-
-  if (input.attendanceEventCount === 0 && actions.length < 3) {
-    actions.push({
-      id: "make-roll",
-      label: "Open Attendance",
-      detail: "Create a practice roll call with an occurred_on date, then link it from a session.",
-      href: hubHref("/team", "attendance", orgId),
-      primary: actions.length === 0,
-    });
-  }
-
-  const linked = sessions.find((s) => s.attendanceEventId);
-  if (linked?.attendanceEventId && actions.length < 4) {
-    actions.push({
-      id: "open-roll",
-      label: "Open linked roll call",
-      detail: linked.attendanceOccurredOn
-        ? `Mark who was present on ${linked.attendanceOccurredOn}.`
-        : "Mark who was present for the linked attendance event.",
-      href: attendanceRollCallHref(orgId, {
-        eventId: linked.attendanceEventId,
-        occurredOn: linked.attendanceOccurredOn,
-      }),
-    });
-  }
-
-  actions.push({
-    id: "batteries",
-    label: "Batteries for practice",
-    detail: "Log practice discharge and resistance from the same pack ops as pit.",
-    href: hubHref("/team", "batteries", orgId),
-    primary: actions.length === 0,
-  });
-
-  actions.push({
-    id: "calendar",
-    label: "Team calendar",
-    detail: "Upcoming practice blocks live on Calendar & subteams.",
-    href: hubHref("/team", "calendar", orgId),
-  });
-
-  return actions.slice(0, 5);
 }

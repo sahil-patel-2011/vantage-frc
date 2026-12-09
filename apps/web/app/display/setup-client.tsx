@@ -24,6 +24,9 @@ import { DisplayWidgetEditor } from "./display-widget-editor";
 import { EventBoardCard } from "./event-board-card";
 import { TvLinkPanel } from "./tv-link-panel";
 import {
+  MATCH_WALL,
+  boardWallTheme, wallTheme, type WallTheme,
+  streamOnBoard,
   WIDGET_LABEL,
   fromGridLayout,
   isWidgetType,
@@ -32,6 +35,7 @@ import {
   normalizeWidgets,
   toGridLayout,
 } from "../../lib/display/widget-layout";
+import { parseYouTubeEmbed } from "../../lib/youtube";
 
 type Board = {
   id: string;
@@ -103,6 +107,10 @@ export default function DisplaySetup({ orgId }: { orgId: string }) {
   const [name, setName] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [preset, setPreset] = useState("next_match");
+  const [streamUrl, setStreamUrl] = useState("");
+  const [tvTheme, setTvTheme] = useState<WallTheme>("system");
+  const pendingBoardId = useRef<string | null>(null);
+  const savingBoard = useRef(false);
   const [widgets, setWidgets] = useState<DisplayWidgetType[]>(PRESET_WIDGETS.next_match ?? []);
   const [message, setMessage] = useState("");
   const [messageOk, setMessageOk] = useState(false);
@@ -217,35 +225,46 @@ export default function DisplaySetup({ orgId }: { orgId: string }) {
 
   function choosePreset(value: string) {
     setPreset(value);
-    setWidgets(normalizeWidgets(PRESET_WIDGETS[value] ?? []));
+    setWidgets(value === "match_wall" ? [...MATCH_WALL] : normalizeWidgets(PRESET_WIDGETS[value] ?? []));
+    if (value === "match_wall" && !streamUrl) setStreamUrl(streamOnBoard(boards.find(b => b.name === "Vantage Pit Stream")?.widgets ?? []));
   }
 
   function startNewBoard() {
+    if (savingBoard.current) return;
+    pendingBoardId.current = null;
     setEditingId(null);
     setName("");
+    setStreamUrl("");
+    setTvTheme("system");
     choosePreset("next_match");
   }
 
   function editBoard(board: Board) {
+    if (savingBoard.current) return;
     setEditingId(board.id);
     setName(board.name);
     setPreset(board.preset);
+    setStreamUrl(streamOnBoard(board.widgets));
+    setTvTheme(boardWallTheme(board.widgets));
     setWidgets(fromGridLayout(board.widgets));
     document.getElementById("display-new-board")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   async function postBoard(body: Record<string, unknown>): Promise<{ id?: string; error?: string; ok: boolean }> {
-    const r = await fetch("/api/display/boards", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ orgId, ...body }),
-    });
-    const d = (await r.json().catch(() => ({}))) as { id?: string; error?: string };
-    return { ...d, ok: r.ok };
+    try {
+      const r = await fetch("/api/display/boards", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ orgId, ...body }),
+        signal: AbortSignal.timeout(12_000),
+      });
+      const d = (await r.json().catch(() => ({}))) as { id?: string; error?: string };
+      return { ...d, ok: r.ok && Boolean(d.id) };
+    } catch { return { ok: false, error: "Couldn’t confirm the board save. Your layout is still here." }; }
   }
 
   async function saveBoard() {
-    if (!canSync) return;
+    if (!canSync || savingBoard.current || busy) return;
     const boardName = name.trim();
     if (!boardName) {
       say("Give the board a name first.", false);
@@ -257,12 +276,18 @@ export default function DisplaySetup({ orgId }: { orgId: string }) {
       return;
     }
     // A preset whose panels were changed is saved as custom so the TV draws exactly these panels.
+    if (widgets.includes("pit_stream") && !parseYouTubeEmbed(streamUrl)) {
+      say("Paste a YouTube stream link or remove the Field stream panel.", false); return;
+    }
+    savingBoard.current = true; setBusy(true);
+    pendingBoardId.current ??= crypto.randomUUID();
     const result = await postBoard({
-      id: editingId ?? undefined,
+      id: editingId ?? pendingBoardId.current,
       name: boardName,
       preset: preset !== "custom" && !matchesPreset(widgets, preset) ? "custom" : preset,
-      widgets: toGridLayout(widgets),
+      widgets: toGridLayout(widgets, streamUrl, tvTheme),
     });
+    savingBoard.current = false; setBusy(false);
     if (!result.ok) {
       say(result.error ?? "Couldn't save the board. Try again.", false);
       return;
@@ -293,7 +318,7 @@ export default function DisplaySetup({ orgId }: { orgId: string }) {
   async function duplicateBoard(board: Board) {
     if (!canSync) return;
     const copyName = `${board.name} copy`;
-    const result = await postBoard({ name: copyName, preset: board.preset, widgets: toGridLayout(fromGridLayout(board.widgets)) });
+    const result = await postBoard({ name: copyName, preset: board.preset, widgets: toGridLayout(fromGridLayout(board.widgets), streamOnBoard(board.widgets)) });
     if (!result.ok) {
       say(result.error ?? "Couldn't copy the board.", false);
       return;
@@ -445,6 +470,10 @@ export default function DisplaySetup({ orgId }: { orgId: string }) {
             </Button>
           ) : null}
         </EmptyState>
+      ) : loading && !boards.length ? (
+        <div className="display-empty" role="status" aria-busy="true">
+          <span className="sr-only">Loading boards</span><TextBlockSkeleton lines={3} />
+        </div>
       ) : (
         <div className="disp-stack">
           {/* Once a TV link is live the three ticks greeted people who had done nothing yet, as if
@@ -473,13 +502,7 @@ export default function DisplaySetup({ orgId }: { orgId: string }) {
             </EmptyState>
           ) : null}
 
-          {loading && !boards.length ? (
-            <div className="display-empty" role="status" aria-busy="true">
-              <span className="sr-only">Loading boards</span>
-              <TextBlockSkeleton lines={3} />
-            </div>
-          ) : (
-            <EventBoardCard
+          <EventBoardCard
               orgId={orgId}
               boardId={eventCarrier?.id ?? null}
               previewSeed={previewSeed?.orgId === orgId ? previewSeed.data : null}
@@ -487,8 +510,7 @@ export default function DisplaySetup({ orgId }: { orgId: string }) {
               busy={busy}
               onCreate={() => void turnOnEventBoard()}
               onGetTvLink={(boardId) => void getEventTvLink(boardId)}
-            />
-          )}
+          />
 
           {/* Folded under the recommended event board: the whole editor used to sit open right
               below it. It opens while a board is being edited. */}
@@ -497,23 +519,15 @@ export default function DisplaySetup({ orgId }: { orgId: string }) {
           <section className="disp-build" aria-labelledby="disp-build-title">
             <header className="disp-section-head">
               <h2 id="disp-build-title">Build your own</h2>
-              <p>Choose the panels yourself. Panel 1 is shown large; the rest stack beside it.</p>
+              <p>{widgets.includes("pit_stream") ? "The stream stays on the right. Arrange the other tiles in the order your crew reads them on the left." : "Choose the panels yourself. Panel 1 is shown large; the rest stack beside it."}</p>
             </header>
 
-            <div className="preset-picker" role="group" aria-label="Start from">
-              {PRESET_META.map(({ id, title, copy }) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={preset === id ? "active" : ""}
-                  aria-pressed={preset === id}
-                  onClick={() => choosePreset(id)}
-                >
-                  <strong>{title}</strong>
-                  <span>{copy}</span>
-                </button>
-              ))}
-            </div>
+            <label className="display-layout-choice">Starting layout
+              <select value={preset} disabled={busy} onChange={event => choosePreset(event.target.value)}>
+                <option value="match_wall">Match day · queue, scores and stream</option>
+                {PRESET_META.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
+              </select>
+            </label>
 
             <div className="display-editor">
               <form
@@ -543,17 +557,25 @@ export default function DisplaySetup({ orgId }: { orgId: string }) {
                   />
                 </label>
 
-                <DisplayWidgetEditor widgets={widgets} onChange={setWidgets} />
+                <DisplayWidgetEditor widgets={widgets} onChange={setWidgets} disabled={busy} />
+                {widgets.includes("pit_stream") ? <><label>YouTube field stream
+                  <input value={streamUrl} type="url" required placeholder="https://www.youtube.com/live/…" onChange={event => setStreamUrl(event.target.value)} />
+                  <small>Use the event’s watch or share link. The stream stays beside your match tiles.</small>
+                </label><label>TV appearance
+                  <select value={tvTheme} onChange={event => setTvTheme(wallTheme(event.target.value))}>
+                    <option value="system">Follow TV system</option><option value="dark">Dark</option><option value="light">Light</option>
+                  </select><small>Save here to update paired, connected screens on their next refresh.</small>
+                </label></> : null}
 
                 <div className="display-actions">
                   {canSync ? (
-                    <Button variant="primary" type="submit">
+                    <Button variant="primary" type="submit" disabled={busy}>
                       {editingBoard ? "Save changes" : "Save board"}
                     </Button>
                   ) : (
                     <p className="app-muted">An owner or admin saves boards. You can still open a saved board fullscreen.</p>
                   )}
-                  {preset !== "custom" && !matchesPreset(widgets, preset) ? (
+                  {preset !== "custom" && (preset === "match_wall" ? widgets.join() !== MATCH_WALL.join() : !matchesPreset(widgets, preset)) ? (
                     <Button variant="secondary" type="button" onClick={() => choosePreset(preset)}>
                       Undo my panel changes
                     </Button>
@@ -564,8 +586,11 @@ export default function DisplaySetup({ orgId }: { orgId: string }) {
               <section className="display-preview" aria-label="How the TV will look">
                 <span>HOW THE TV WILL LOOK</span>
                 <h2>{name.trim() || "New board"}</h2>
-                <div className={`display-preview-grid${widgets.length > 1 ? "" : " is-single"}`}>
-                  {widgets.length ? (
+                <div data-wall-theme={widgets.includes("pit_stream") ? tvTheme : undefined} className={`display-preview-grid${widgets.length > 1 ? "" : " is-single"}${widgets.includes("pit_stream") ? " is-wall" : ""}`}>
+                  {widgets.includes("pit_stream") ? <>
+                    {widgets.length > 1 && <div className="display-preview-stack">{widgets.filter(w => w !== "pit_stream").map(w => <article key={w}><strong>{WIDGET_LABEL[w]}</strong></article>)}</div>}
+                    <article className="is-hero"><strong>Field stream</strong><small>{streamUrl ? "YouTube" : "Add a stream link"}</small></article>
+                  </> : widgets.length ? (
                     <>
                       <article className="is-hero">
                         <strong>{WIDGET_LABEL[widgets[0]!]}</strong>

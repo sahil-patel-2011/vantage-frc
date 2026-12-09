@@ -126,7 +126,7 @@ function IndexShell({
       </PageHeader>
       {children}
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading Match Video Index">
+        <div role="status" aria-busy="true" aria-label="Loading Match Video Index">
           <SoftBlockSkeleton lines={4} />
         </div>
       ) : shell === "error" ? (

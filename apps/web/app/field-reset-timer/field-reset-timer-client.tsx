@@ -136,7 +136,7 @@ function TimerShell({
       </PageHeader>
       {children}
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading Field Reset Timer">
+        <div role="status" aria-busy="true" aria-label="Loading Field Reset Timer">
           <SoftBlockSkeleton lines={4} />
         </div>
       ) : shell === "error" ? (

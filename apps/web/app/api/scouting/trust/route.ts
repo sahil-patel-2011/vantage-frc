@@ -13,6 +13,7 @@ import {
 import { headers } from "next/headers";
 import { officialComparisonForField } from "@vantage/scouting/official-fields";
 import { summarizeOriginalQuestionTrust } from "../../../../lib/scouting/quality-question-summary";
+import { loadEventValidations } from "../../../../lib/scouting/event-validation-load";
 import { z } from "zod";
 import { classifyDbError } from "../../../../lib/db-error";
 import { parseSecureJson, RequestSecurityError } from "../../../../lib/security/request";
@@ -61,11 +62,7 @@ async function load(orgId: string, userId: string, eventKeyOverride?: string | n
       client.query<{ id: string; year: number; type: "match" | "pit"; version: number; definition: SchemaDefinition; clonedFrom: string | null }>(
         `SELECT id,year,type,version,schema AS definition,cloned_from_schema_id AS "clonedFrom"
          FROM scout_schemas WHERE org_id=$1 ORDER BY year DESC,type,version DESC`, [orgId]),
-      eventKey ? client.query<{ schemaId: string; fieldKey: string; status: "match" | "conflict" | "unavailable" | "not_comparable" }>(
-        `SELECT e.schema_id AS "schemaId",v.field_key AS "fieldKey",v.status
-         FROM scout_entry_validations v JOIN match_scout_entries e ON e.id=v.entry_id
-         WHERE v.org_id=$1 AND e.org_id=v.org_id AND e.event_key=$2 AND v.official_source='tba' AND (v.detail LIKE '[robot-check-v3] %' OR v.detail LIKE 'Video re-scout: [robot-check-v3] %')
-           AND NOT EXISTS (SELECT 1 FROM scout_field_policies p WHERE p.org_id=v.org_id AND p.schema_id=e.schema_id AND p.field_key=v.field_key AND NOT p.enabled)`, [orgId, eventKey]) : Promise.resolve({ rows: [] }),
+      eventKey ? loadEventValidations(client, orgId, eventKey) : Promise.resolve({ rows: [] }),
       client.query<{ schemaId: string; fieldKey: string; preferredSource: string; officialKey: string | null; teamIndexed: boolean; enabled: boolean; updatedAt: string }>(
         `SELECT schema_id AS "schemaId",field_key AS "fieldKey",preferred_source AS "preferredSource",
                 official_key AS "officialKey",team_indexed AS "teamIndexed",enabled,updated_at::text AS "updatedAt"

@@ -26,9 +26,12 @@ type Row = {
 /** A tiny stand-in for the request's database client: receipts and match rows, nothing else. */
 function fakeClient(state: { receipts: Array<{ clientId: string; entryType: "match" | "pit"; serverEntryId: string }>; rows: Row[] }) {
   const inserted: Array<{ clientId: string; entryId: string }> = [];
+  const calls: string[] = [];
   return {
-    inserted,
+    inserted, calls,
     async query<T>(sql: string, params: unknown[] = []): Promise<{ rows: T[] }> {
+      calls.push(sql);
+      if (sql.includes("pg_advisory_xact_lock")) return { rows: [] };
       if (sql.includes("FROM scout_sync_receipts")) {
         const found = state.receipts.find((receipt) => receipt.clientId === params[1]);
         return { rows: (found ? [found] : []) as T[] };
@@ -49,7 +52,7 @@ function fakeClient(state: { receipts: Array<{ clientId: string; entryType: "mat
             (row) =>
               row.eventKey === params[1] &&
               row.matchKey === params[2] &&
-              row.teamKey === params[3] &&
+              row.teamKey.toLowerCase() === String(params[3]).toLowerCase() &&
               row.scoutUserId === params[4],
           ) as T[],
         };
@@ -83,7 +86,14 @@ describe("resolveSyncTarget", () => {
       rows: [{ id: "row-1", eventKey: "2026gacmp", matchKey: "2026gacmp_qm33", teamKey: "frc1678", scoutUserId: ME, clientId: "old-id" }],
     });
     const target = await resolveSyncTarget(client, { orgId: ORG, userId: ME, entry: entry() });
+    expect(client.calls[0]).toContain("pg_advisory_xact_lock");
     expect(target).toMatchObject({ kind: "existing-report", entry: { clientId: "old-id", payload: { autoPoints: 4 } } });
+  });
+  it("reuses the stored offseason team spelling and report ID on correction", async () => {
+    const client = fakeClient({ receipts: [], rows: [{ id: "row-b", eventKey: "2026gacmp", matchKey: "2026gacmp_qm33",
+      teamKey: "frc1678b", scoutUserId: ME, clientId: "first" }] });
+    const target = await resolveSyncTarget(client, { orgId: ORG, userId: ME, entry: entry({ teamKey: "frc1678B" }) });
+    expect(target).toMatchObject({ kind: "existing-report", entry: { teamKey: "frc1678b", clientId: "first" } });
   });
 
   it("leaves a teammate's report of the same robot alone (two scouts, two reports)", async () => {
@@ -164,6 +174,8 @@ describe("entryRefusal", () => {
     const playoff = schedule("sf", ["frc1", "frc2", "frc3"], ["frc4", "frc5", "frc6"]);
     expect(await entryRefusal(playoff, entry({ matchKey: "2026gacmp_sf1m1", teamKey: "frc254" }))).toBeNull();
     expect(await entryRefusal(schedule("qm", [], []), entry({ teamKey: "frc254" }))).toBeNull();
+    expect(await entryRefusal(schedule("qm", ["frc1", "", "frc3"], ["frc4", "frc5", "frc6"]), entry({ teamKey: "frc254" }))).toBeNull();
+    expect(await entryRefusal(schedule("qm", ["frc1", "frc2", "frc3"], ["frc4", "frc5", "frc6b"]), entry({ teamKey: "frc6B" }))).toBeNull();
     expect(await entryRefusal(qual33, entry({ matchKey: "2026gacmp_qm99", teamKey: "frc254" }))).toBeNull();
   });
 

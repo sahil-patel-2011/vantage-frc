@@ -39,10 +39,10 @@ function readInitialQuery(): string {
   return new URLSearchParams(window.location.search).get("q") ?? "";
 }
 
-function ArticleCard({ article }: { article: HelpArticle }) {
+export function ManualArticleCard({ article, showCategory = false }: { article: HelpArticle; showCategory?: boolean }) {
   return (
     <a className="help-article-card" href={helpArticleHref(article.slug)}>
-      <span className="eyebrow">{helpCategoryLabel(article.category)}</span>
+      {showCategory ? <span className="eyebrow">{helpCategoryLabel(article.category)}</span> : null}
       <strong>{article.title}</strong>
       <span>{article.summary}</span>
     </a>
@@ -171,7 +171,7 @@ export default function HelpClient({ sectionGuide }: HelpClientProps = {}) {
               <ul className="help-article-list" aria-label="Search results">
                 {ranked.map((article) => (
                   <li key={article.id}>
-                    <ArticleCard article={article} />
+                    <ManualArticleCard article={article} showCategory />
                   </li>
                 ))}
               </ul>
@@ -191,7 +191,7 @@ export default function HelpClient({ sectionGuide }: HelpClientProps = {}) {
                   <ul className="help-article-list">
                     {articles.map((article) => (
                       <li key={article.id}>
-                        <ArticleCard article={article} />
+                        <ManualArticleCard article={article} />
                       </li>
                     ))}
                   </ul>

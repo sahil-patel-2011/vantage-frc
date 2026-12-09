@@ -32,7 +32,7 @@ describe("matchSpecificPlan", () => {
     });
     expect(plan[0]).toBe("Defend 118: 118 is 43% of the opposing alliance (+10.1% win chance)");
     expect(plan[1]).toMatch(/^Play a clean match: scouting has you at 2 penalty points per match/);
-    expect(plan).toContain("7457 broke down in 25% of the matches we scouted: plan to win if they stop.");
+    expect(plan).toContain("Plan a backup for 7457: scouts reported downtime or a no-show (estimated reliability 75% from answered failure questions).");
     // The penalties lever already covers fouls; the exchange-rate lever is not a step.
     expect(plan.join(" ")).not.toMatch(/Keep fouls down|ten more points/);
     expect(plan.length).toBeLessThanOrEqual(4);

@@ -41,7 +41,7 @@ function farmShellBody({
   switch (kind) {
     case "loading":
       return (
-        <div aria-busy="true" aria-label="Loading the print farm">
+        <div role="status" aria-busy="true" aria-label="Loading the print farm">
           <SoftBlockSkeleton lines={4} />
         </div>
       );

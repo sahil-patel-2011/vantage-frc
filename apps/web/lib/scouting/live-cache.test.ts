@@ -17,4 +17,11 @@ describe("live scouting cache errors", () => {
     expect(await cacheLiveScouting("team", { matches: [2] })).toBeNull();
     expect(cache.snapshot).toHaveBeenCalledWith("team", { matches: [2] });
   });
+  it("does not replace the hub's active snapshot when looking at a linked schedule", async () => {
+    cache.snapshot.mockClear();
+    const linked = { eventKey: "2027away", matches: [3] };
+    expect(await cacheLiveScouting("team", linked, linked.eventKey)).toBeNull();
+    expect(cache.event).toHaveBeenCalledWith("team", linked, "2027away");
+    expect(cache.snapshot).not.toHaveBeenCalled();
+  });
 });

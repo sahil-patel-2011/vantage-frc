@@ -56,8 +56,12 @@ export async function GET(request: Request) {
     const view = await withRls({ userId: session.user.id }, (client) =>
       computeAlumniNetworkView(client, { userId: session.user.id, requestedOrg }),
     );
-    return Response.json(view);
-  } catch {
+    if (requestedOrg && view.status==="setup_required" && !view.orgId) {
+      return Response.json({error:"You no longer have access to this team."},{status:403,headers:{"cache-control":"private, no-store"}});
+    }
+    return Response.json({...view,viewerId:session.user.id},{headers:{"cache-control":"private, no-store"}});
+  } catch (error) {
+    if((error as {code?:unknown}|null)?.code==="42501")return Response.json({error:"Alumni access was denied."},{status:403,headers:{"cache-control":"private, no-store"}});
     return Response.json(
       {
         status: "setup_required",
@@ -67,7 +71,7 @@ export async function GET(request: Request) {
         ],
         orgId: null,
       } satisfies AlumniNetworkView,
-      { status: 200 },
+      { status: 503, headers:{"cache-control":"private, no-store"} },
     );
   }
 }
@@ -177,7 +181,7 @@ export async function POST(request: Request) {
       return computeAlumniNetworkView(client, { userId, requestedOrg: orgId });
     });
 
-    return Response.json(view);
+    return Response.json({...view,viewerId:userId},{headers:{"cache-control":"private, no-store"}});
   } catch (error) {
     const message = publicErrorMessage(error, "Alumni network request failed");
     const status = message === "forbidden" ? 403 : 400;

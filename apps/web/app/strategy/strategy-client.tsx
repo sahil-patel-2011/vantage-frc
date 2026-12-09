@@ -29,6 +29,7 @@ import { LivePanel } from "./strategy-live-panel";
 import { URL_CHANGE_EVENT } from "../../lib/nav/url-change";
 import "./strategy.css";
 import { StrategyMatchPicker } from "./strategy-match-picker";
+import { PlacementEvidencePanel } from "./placement-evidence-panel";
 
 export default function StrategyClient({ embedded = false }: { embedded?: boolean } = {}) {
   const [view, setView] = useState<StrategyView | null>(null);
@@ -240,6 +241,7 @@ export default function StrategyClient({ embedded = false }: { embedded?: boolea
             included — and the only way back to the pick list was to edit the
             URL, mid-alliance-selection. */}
         {sectionTabs}
+        <PlacementEvidencePanel rows={view?.placements} briefing={view && view.status !== "live" ? view.placementBriefing : undefined} />
         {error && shell !== "error" ? (
           <p className="telemetry-status" role="alert">
             {error}
@@ -281,12 +283,12 @@ export default function StrategyClient({ embedded = false }: { embedded?: boolea
           <Button variant="secondary" type="button" onClick={() => window.print()}>
             Print
           </Button>
-          <Button variant="secondary" type="button" disabled={recomputing || loading} onClick={() => void recomputePrediction()}>
+          <Button variant={shownTab === "matchup" ? "primary" : "secondary"} type="button" disabled={recomputing || loading} onClick={() => void recomputePrediction()}>
             {recomputing ? "Recomputing…" : "Recompute prediction"}
           </Button>
           {orgId ? (
             <>
-              <Button as="a" variant="secondary" href={withOrgHref("/strategy/draft", orgId)}>
+              <Button as="a" variant={shownTab === "picks" ? "primary" : "secondary"} href={withOrgHref("/strategy/draft", orgId)}>
                 Draft board
               </Button>
               <Button as="a" variant="secondary"
@@ -330,6 +332,7 @@ export default function StrategyClient({ embedded = false }: { embedded?: boolea
           <StrategyMatchPicker orgId={view.orgId} current={view.matchKey} />
           {/* The chance to win first; the briefing link after it (it pushed the answer off a phone's first screen). */}
           <LivePanel view={view} />
+          <PlacementEvidencePanel rows={view.placements} />
           <PredictionEvaluation orgId={previewOrgId} />
           <StrategyBriefingCard
             orgId={view.orgId}

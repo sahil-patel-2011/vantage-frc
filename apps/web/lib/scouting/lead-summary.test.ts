@@ -24,6 +24,7 @@ describe("scouting summary", () => {
       userId: "a",
     });
     expect(summary.pit).toEqual({
+      reports: 1,
       total: 3,
       visited: 1,
       notVisited: [roster[0], roster[2]],

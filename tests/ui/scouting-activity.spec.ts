@@ -58,7 +58,8 @@ for (const width of [390, 1440]) for (const theme of ["light", "dark"]) test(`ma
   await accessible(page, '.scout-answers');
   await page.screenshot({ path: info.outputPath(`activity-${width}-${theme}.png`) });
   await page.clock.setFixedTime(new Date(epoch + 170000));
-  await expect(page.getByRole("timer").getByRole("button", { name: "Save this match", exact: true })).toBeVisible();
+  await expect(page.getByRole("timer")).toContainText("Match over");
+  await expect(page.getByRole("button", { name: "Save this match", exact: true })).toBeVisible();
   await context.setOffline(true);
   await page.getByRole("button", { name: "Save on this phone", exact: true }).click();
   await expect(page.locator("#scout-save-confirmation")).toBeVisible();
@@ -119,6 +120,7 @@ test("practice scouting retains its clock, rejects an unfinished bout and saves 
   await page.clock.setFixedTime(new Date(epoch + 1000));
   await expect(recorder).toContainText("0:01 elapsed");
   await recorder.getByRole("button", { name: "Shooting", exact: true }).click();
+  await page.getByRole("button", { name: "Review answers", exact: true }).click();
   await page.getByRole("button", { name: "Save report", exact: true }).click();
   await expect(page.getByRole("region", { name: "Practice scouting" })).toContainText("Stop the current match activity before saving");
   expect(reports).toHaveLength(0);
@@ -129,6 +131,7 @@ test("practice scouting retains its clock, rejects an unfinished bout and saves 
   await recorder.getByRole("button", { name: "Stop shooting", exact: true }).click();
   await recorder.getByLabel("Fuel released in last shooting bout", { exact: true }).fill("0");
   await accessible(page, ".free-scout");
+  await page.getByRole("button", { name: "Review answers", exact: true }).click();
   await page.getByRole("button", { name: "Save report", exact: true }).click();
   await expect.poll(() => reports.length).toBe(1);
   await expect(page.getByRole("region", { name: "Practice reports" })).toContainText("Uploaded");
@@ -148,15 +151,15 @@ test("a new team builds and publishes the season form without losing collection 
       published.push({ id: schemaId, orgId, year: 2026, type: "match", version: 1, definition: body.definition });
       return route.fulfill({ json: { id: schemaId, version: 1 } });
     }
-    return route.fulfill({ json: { eventKey: "2026test", year: 2026, schemas: published, canManageSchemas: true } });
+    return route.fulfill({ json: { userId, eventKey: "2026test", year: 2026, schemas: published, canManageSchemas: true } });
   });
   await page.goto(`/competition?tab=forms&orgId=${orgId}`);
   await page.getByRole("combobox", { name: "Form type", exact: true }).selectOption("match");
   const auto = page.locator(".sfb-question").filter({ has: page.locator(".sfb-question-select", { hasText: "Auto fuel scored" }) });
   await auto.locator(".sfb-question-select").click();
-  await auto.getByText("Description, chart and advanced options", { exact: true }).click();
+  await auto.getByText("Question settings", { exact: true }).click();
   await expect(auto.getByLabel("Match section for question 2", { exact: true })).toHaveValue("auto");
-  await expect(auto.getByRole("checkbox", { name: "Keep untouched counts blank", exact: true })).toBeChecked();
+  await expect(auto.getByText(/Untouched counts stay blank/)).toBeVisible();
   await auto.getByLabel("Match section for question 2", { exact: true }).selectOption("review");
   await page.getByLabel("Form title", { exact: true }).fill("Regional observations");
   await accessible(page, ".sfb-page");

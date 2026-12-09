@@ -1,7 +1,7 @@
 import type { PoolClient } from "@neondatabase/serverless";
 import { describe, expect, it, vi } from "vitest";
 import { classifyMatchDelta, summarizeAlerts } from ".";
-import { computeMatchDeltaWatcherView } from "./compute-match-delta-watcher";
+import { computeMatchDeltaWatcherView, scanEventForDeltas } from "./compute-match-delta-watcher";
 
 const USER = "11111111-1111-4111-8111-111111111111";
 const ORG = "22222222-2222-4222-8222-222222222222";
@@ -185,8 +185,8 @@ describe("computeMatchDeltaWatcherView", () => {
           rowCount: 1,
         };
       }
-      if (sql.includes("count(*) FILTER")) {
-        return { rows: [{ totalScored: "5", correct: "3" }], rowCount: 1 };
+      if (sql.includes("m.winning_alliance AS winner")) {
+        return { rows: [.8,.8,.2,.9,.5].map((pRed,i)=>({matchKey:`${EVENT}_qm${i+1}`,pRed,winner:i===0 || i===2?"blue":"red"})), rowCount: 5 };
       }
       return { rows: [], rowCount: 0 };
     });
@@ -201,8 +201,23 @@ describe("computeMatchDeltaWatcherView", () => {
       expect(view.alerts).toHaveLength(1);
       expect(view.alerts[0].severity).toBe("critical");
       expect(view.summary.totalWatchedMatches).toBe(5);
-      expect(view.summary.accuracyRate).toBeCloseTo(0.6);
+      expect(view.summary.winnerPicks).toBe(4);
+      expect(view.summary.accuracyRate).toBeCloseTo(0.75);
       expect(view.config?.enabled).toBe(true);
     }
   });
+});
+
+it("reconciles an upset after an official correction and reads the canonical TBA lineup shape",async()=>{
+  let winner="blue";const writes:string[][]=[], reconciles:unknown[][]=[];
+  const client=mockClient((sql,params)=>{
+    if(sql.includes("m.winning_alliance AS winner")) return {rows:[{matchKey:"m1",pRed:.8,winner,redAlliance:{teamKeys:["frc1"]},blueAlliance:{team_keys:["frc2"]}}],rowCount:1};
+    if(sql.includes("INSERT INTO match_delta_watcher_alerts"))writes.push(params[9] as string[]);
+    if(sql.includes("DELETE FROM match_delta_watcher_alerts"))reconciles.push(params);
+    return {rows:[],rowCount:0};
+  });
+  const input={orgId:ORG,userId:USER,eventKey:EVENT,upsetThreshold:.65};
+  expect(await scanEventForDeltas(client,input)).toBe(1);expect(writes).toEqual([["frc1","frc2"]]);
+  winner="red";expect(await scanEventForDeltas(client,input)).toBe(0);
+  expect(reconciles).toEqual([[ORG,EVENT,["m1"],["winner_mismatch"]],[ORG,EVENT,[],[]]]);
 });

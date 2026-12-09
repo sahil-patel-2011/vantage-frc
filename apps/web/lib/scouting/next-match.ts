@@ -9,6 +9,8 @@
 
 import { isMatchPlayed, type PlayStateMatch } from "./play-state";
 import { matchLabel as sharedMatchLabel } from "../matches/match-label";
+import { scheduledStationKeys } from "./scheduled-stations";
+import { isBackupRole } from "./assignment-accountability";
 
 export type ScheduleMatch = {
   matchKey: string;
@@ -89,7 +91,7 @@ export function scheduleIsOver(schedule: ScheduleMatch[], now = Date.now()): boo
 }
 
 export type ScoutedEntry = { matchKey: string | null; teamKey: string };
-export type Assignment = { matchKey: string; teamKey: string };
+export type Assignment = { matchKey: string; teamKey: string; role?: string | null };
 
 export type RobotSlot = {
   teamKey: string;
@@ -181,7 +183,7 @@ function startIndex(schedule: ScheduleMatch[], scouted: ScoutedEntry[], now: num
     for (let index = 0; index < schedule.length; index++) {
       const match = schedule[index]!;
       if (!matchOpenForScouting(match, schedule, now)) continue;
-      const robots = [...(match.redAlliance?.teamKeys ?? []), ...(match.blueAlliance?.teamKeys ?? [])];
+      const robots = [...scheduledStationKeys(match.redAlliance), ...scheduledStationKeys(match.blueAlliance)].filter(Boolean);
       if (robots.length === 0 || robots.some((team) => !done.has(`${match.matchKey}|${team}`))) return index;
     }
   }
@@ -202,21 +204,21 @@ export function matchCard(
   const match = schedule[index];
   if (!match) return null;
   const done = new Set(scouted.map((entry) => `${entry.matchKey}|${entry.teamKey}`));
-  const mine = new Set(assignments.map((assignment) => `${assignment.matchKey}|${assignment.teamKey}`));
-  const slots = (alliance: "red" | "blue", keys: string[] | null | undefined): RobotSlot[] =>
-    (keys ?? []).slice(0, 3).map((teamKey, position) => ({
+  const mine = new Set(assignments.filter(a => !isBackupRole(a.role)).map((assignment) => `${assignment.matchKey}|${assignment.teamKey.toLowerCase()}`));
+  const slots = (alliance: "red" | "blue", keys: string[]): RobotSlot[] =>
+    keys.flatMap((teamKey, position) => teamKey ? [{
       teamKey,
       teamNumber: teamKey.replace(/^frc/, ""),
       alliance,
       station: (position + 1) as 1 | 2 | 3,
-      assignedToYou: mine.has(`${match.matchKey}|${teamKey}`),
+      assignedToYou: mine.has(`${match.matchKey}|${teamKey.toLowerCase()}`),
       scouted: done.has(`${match.matchKey}|${teamKey}`),
-    }));
+    }] : []);
   return {
     index,
     total: schedule.length,
     match,
     label: matchLabel(match),
-    robots: [...slots("red", match.redAlliance?.teamKeys), ...slots("blue", match.blueAlliance?.teamKeys)],
+    robots: [...slots("red", scheduledStationKeys(match.redAlliance)), ...slots("blue", scheduledStationKeys(match.blueAlliance))],
   };
 }

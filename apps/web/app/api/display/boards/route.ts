@@ -8,6 +8,8 @@ import {
   isDisplayWidgetType,
 } from "../../../../lib/display";
 import { DISPLAY_TOKEN_LIST_LIMIT } from "../../../../lib/display/display-related";
+import { MAX_WIDGETS, streamOnBoard, wallTheme } from "../../../../lib/display/widget-layout";
+import { parseYouTubeEmbed } from "../../../../lib/youtube";
 import { publicErrorMessage } from "../../../../lib/security/public-error";
 
 async function current() {
@@ -135,6 +137,17 @@ export async function POST(request: Request) {
 
       const name = String(body.name ?? "").trim();
       if (!name) throw new Error("Board name is required");
+      if (widgets.length > MAX_WIDGETS || new Set(widgets.map(widget => widget.type)).size !== widgets.length ||
+        (preset === "custom" && !widgets.length)) throw new Error("Choose one to six different panels.");
+      const stream = parseYouTubeEmbed(streamOnBoard(widgets));
+      if (widgets.some(widget => widget.type === "pit_stream") && !stream) {
+        throw new Error("A field stream needs a valid YouTube link.");
+      }
+      const saved = widgets.map(widget => widget.type === "pit_stream" && stream ? { ...widget, config: {
+        url: `https://www.youtube.com/watch?v=${stream.videoId}`,
+        theme: wallTheme(widget.config?.theme),
+        ...(typeof widget.config?.title === "string" ? { title: widget.config.title.slice(0,120) } : {}),
+      } } : widget);
 
       const row = await client.query<{ id: string }>(
         `INSERT INTO display_boards(id, org_id, name, preset, widgets, created_by)
@@ -144,9 +157,11 @@ export async function POST(request: Request) {
            preset = excluded.preset,
            widgets = excluded.widgets,
            updated_at = now()
+         WHERE display_boards.org_id = EXCLUDED.org_id
          RETURNING id`,
-        [body.id ?? null, orgId, name, preset, JSON.stringify(widgets), session.user.id],
+        [body.id ?? null, orgId, name, preset, JSON.stringify(saved), session.user.id],
       );
+      if (!row.rowCount) throw new Error("Board not available in this team.");
       return { id: row.rows[0]!.id };
     });
 

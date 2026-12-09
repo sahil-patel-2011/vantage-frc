@@ -173,7 +173,7 @@ function PlanShell({
       </PageHeader>
       {children}
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading event-day plan">
+        <div role="status" aria-busy="true" aria-label="Loading event-day plan">
           <SoftBlockSkeleton lines={4} />
         </div>
       ) : shell === "error" ? (

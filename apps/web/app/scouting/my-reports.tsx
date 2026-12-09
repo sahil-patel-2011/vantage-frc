@@ -21,11 +21,13 @@ function matchOrderKeyFor(report: MyEntry): [number, number, number] {
 export function MyReports({
   reports,
   pendingCount,
+  refreshing = false,
   onEdit,
 }: {
   reports: MyEntry[];
   /** Saved on this phone and not uploaded yet: not in this list until they are. */
   pendingCount: number;
+  refreshing?: boolean;
   onEdit: (report: MyEntry) => void;
 }) {
   if (!reports.length && !pendingCount) return null;
@@ -43,6 +45,7 @@ export function MyReports({
           {pendingCount ? ` · ${pendingCount} waiting to upload` : ""}
         </small>
       </summary>
+      {refreshing ? <p role="status">Checking for newer reports…</p> : null}
       {ordered.length ? (
         <ul>
           {ordered.map((report) => (
@@ -57,7 +60,7 @@ export function MyReports({
               <button
                 type="button"
                 className="scout-my-reports-edit"
-                disabled={!report.clientId}
+                disabled={!report.clientId || refreshing}
                 onClick={() => onEdit(report)}
                 aria-label={`Edit your ${report.type === "pit" ? "pit" : "match"} report for ${report.teamKey.replace(/^frc/i, "")}`}
               >

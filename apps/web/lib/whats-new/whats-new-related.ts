@@ -1,9 +1,9 @@
 /** Soft-UI related surfaces for What’s new / product releases (never DEMO history). */
 export const WHATS_NEW_RELATED_LINKS = [
   { id: "support", label: "Help & Support", href: "/support" },
-  { id: "pricing", label: "Pricing", href: "/pricing" },
+  { id: "pricing", label: "Cost", href: "/pricing" },
   { id: "inbox", label: "Inbox", href: "/notifications" },
-  { id: "preferences", label: "Notification prefs", href: "/notifications/preferences" },
+  { id: "preferences", label: "Notification settings", href: "/notifications/preferences" },
 ] as const;
 
 export type WhatsNewRelatedId = (typeof WHATS_NEW_RELATED_LINKS)[number]["id"];
@@ -50,46 +50,16 @@ export type WhatsNewNextAction = {
 export function whatsNewNextActions(input: {
   releaseCount: number;
   unreadCount?: number;
+  firstUnreadSlug?: string;
 }): WhatsNewNextAction[] {
-  const actions: WhatsNewNextAction[] = [];
-
-  if (input.releaseCount === 0) {
-    return [];
-  }
-
-  if ((input.unreadCount ?? 0) > 0) {
-    actions.push({
-      id: "unread",
-      label: `Review ${input.unreadCount} unread release${input.unreadCount === 1 ? "" : "s"}`,
-      detail: "Mark as read after you’ve skimmed the notes — acks come from real product_release_acks rows.",
-      href: "/whats-new",
-      primary: true,
-    });
-  }
-
-  actions.push(
-    {
-      id: "inbox",
-      label: "Open Inbox",
-      detail: "In-app release notifications land here when notify-in-app is enabled on a publish.",
-      href: "/notifications",
-      primary: actions.length === 0,
-    },
-    {
-      id: "support",
-      label: "Help & Support",
-      detail: "Report a regression or ask how a new unlock maps to your workflow.",
-      href: "/support",
-    },
-    {
-      id: "pricing",
-      label: "Pricing",
-      detail: "See which plan tiers unlock the feature flags called out in release notes.",
-      href: "/pricing",
-    },
-  );
-
-  return actions.slice(0, 5);
+  if (!input.releaseCount || !input.unreadCount || !input.firstUnreadSlug) return [];
+  return [{
+    id: "unread",
+    label: `Review ${input.unreadCount} unread release${input.unreadCount === 1 ? "" : "s"}`,
+    detail: "Jump to the first unread release.",
+    href: `#${encodeURIComponent(input.firstUnreadSlug)}`,
+    primary: true,
+  }];
 }
 
 /** Audience label for Soft-UI cards — blank-safe, never DEMO cohorts. */

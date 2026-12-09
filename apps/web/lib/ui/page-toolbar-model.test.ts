@@ -12,8 +12,8 @@ describe("layoutPageToolbar", () => {
       a("delete", "destructive"),
     ]);
     expect(layout.primary).toBe("save");
-    expect(layout.secondary).toEqual(["edit"]);
-    expect(layout.overflow).toEqual(["delete"]);
+    expect(layout.secondary).toEqual([]);
+    expect(layout.overflow).toEqual(["edit", "delete"]);
   });
 
   it("does not invent a filled action when nobody asked for one", () => {
@@ -23,7 +23,7 @@ describe("layoutPageToolbar", () => {
     expect(layout.overflow).toEqual([]);
   });
 
-  it("demotes a second primary and caps quiet actions at three", () => {
+  it("reduces a full five-control toolbar to two, without dropping any actions", () => {
     const layout = layoutPageToolbar([
       a("first", "primary"),
       a("second", "primary"),
@@ -33,9 +33,9 @@ describe("layoutPageToolbar", () => {
       a("d"),
     ]);
     expect(layout.primary).toBe("first");
-    expect(layout.secondary).toEqual(["a", "b", "c"]);
-    expect(layout.overflow).toEqual(["d", "second"]);
-    expect(visibleToolbarControls(layout)).toBe(5);
+    expect(layout.secondary).toEqual([]);
+    expect(layout.overflow).toEqual(["a", "b", "c", "d", "second"]);
+    expect(visibleToolbarControls(layout)).toBe(2);
   });
 
   it("never puts a destructive action in the primary or quiet slots", () => {
@@ -61,7 +61,7 @@ describe("layoutPageToolbar", () => {
       const after = auditAfter(row);
       const layout = layoutPageToolbar(row.actions);
       expect(layout.primary ? [layout.primary] : [], row.route).toHaveLength(layout.primary ? 1 : 0);
-      expect(layout.secondary.length, row.route).toBeLessThanOrEqual(3);
+      expect(after.visible, row.route).toBeLessThanOrEqual(2);
       expect(layout.overflow, row.route).toEqual([...row.overflow]);
       const filled = layout.primary ? 1 : 0;
       expect(filled, row.route).toBeLessThanOrEqual(1);

@@ -134,7 +134,7 @@ function BudgetShell({
       </PageHeader>
       {children}
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading field-count budget">
+        <div role="status" aria-busy="true" aria-label="Loading field-count budget">
           <SoftBlockSkeleton lines={4} />
         </div>
       ) : shell === "error" ? (

@@ -294,7 +294,7 @@ export default function RankingsClient() {
               );
             })()
           ) : (
-            <div aria-busy="true" aria-label="Loading event rankings">
+            <div role="status" aria-busy="true" aria-label="Loading event rankings">
               <TableSkeleton rows={8} cols={3} />
             </div>
           )}

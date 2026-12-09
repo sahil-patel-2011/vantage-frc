@@ -1143,6 +1143,21 @@ export const sqlFragmentAllowlist = [
     "reason": "Identifier or SQL fragment (observableMatchSql(\"matches_ref\")) from a fixed helper or internal constant. Replacing this expression text fails until the allowlist names the new text."
   },
   {
+    "file": "apps/web/lib/scouting/event-analytics-load.ts",
+    "expression": "CACHED_MATCH_LINEUP_SQL",
+    "reason": "Static lateral projection of the two cached JSON alliances; never contains request input."
+  },
+  {
+    "file": "apps/web/lib/scouting/event-analytics-load.ts",
+    "expression": "observableMatchSql(\"m\")",
+    "reason": "The fixed match alias applies the shared observed-match rule to question coverage and scout contributions."
+  },
+  {
+    "file": "apps/web/lib/scouting/lead-summary-load.ts",
+    "expression": "CACHED_MATCH_LINEUP_SQL",
+    "reason": "Static cached-match projection for the event roster."
+  },
+  {
     "file": "apps/web/lib/scouting/lead-summary-load.ts",
     "expression": "NAME",
     "reason": "Internal constant or fragment helper (NAME) spliced into SQL. It is not a request value. Swapping the expression fails this check."
@@ -1178,9 +1193,39 @@ export const sqlFragmentAllowlist = [
     "reason": "Identifier or SQL fragment (matchStillAheadSql()) from a fixed helper or internal constant. Replacing this expression text fails until the allowlist names the new text."
   },
   {
+    "file": "apps/web/lib/strategy/compute-private-edge.ts",
+    "expression": "CACHED_MATCH_LINEUP_SQL",
+    "reason": "Static cached-match projection for membership and alliance color."
+  },
+  {
+    "file": "apps/web/lib/strategy/compute-private-edge.ts",
+    "expression": "observableMatchSql(\"m\")",
+    "reason": "Private Edge reads the same fixed observable-match predicate as the main scouting blend."
+  },
+  {
+    "file": "apps/web/lib/strategy/compute-strategy.ts",
+    "expression": "CACHED_MATCH_LINEUP_SQL",
+    "reason": "Static cached-match projection for match selection, history and observed robot checks."
+  },
+  {
     "file": "apps/web/lib/strategy/compute-strategy.ts",
     "expression": "matchStillAheadSql(\"m\")",
     "reason": "Identifier or SQL fragment (matchStillAheadSql(\"m\")) from a fixed helper or internal constant. Replacing this expression text fails until the allowlist names the new text."
+  },
+  {
+    "file": "apps/web/lib/strategy/compute-strategy.ts",
+    "expression": "observableMatchSql(\"m\")",
+    "reason": "The fixed match alias excludes future observations from strategy inputs."
+  },
+  {
+    "file": "apps/web/lib/strategy/placement-evidence-load.ts",
+    "expression": "CACHED_MATCH_LINEUP_SQL",
+    "reason": "Static cached-match projection for observed placement membership."
+  },
+  {
+    "file": "apps/web/lib/strategy/placement-evidence-load.ts",
+    "expression": "observableMatchSql(\"m\")",
+    "reason": "The fixed match alias limits placement evidence to observable matches."
   },
   {
     "file": "apps/web/lib/team-lessons/store.ts",

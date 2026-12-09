@@ -13,4 +13,9 @@ describe("measured prediction performance", () => {
     expect(result[1]!.logLoss).toBeGreaterThan(result[0]!.logLoss);
     expect(result[1]!.brier).toBeGreaterThan(result[0]!.brier);
   });
+  it("counts a coin flip for probability but not winner accuracy, including a sub-millisecond pre-start call",()=>{
+    const narrow={...row,probability:.5,predictedAt:"2026-03-01T10:00:00.002001Z",startedAt:"2026-03-01T10:00:00.002002Z"};
+    expect(evaluateRecordedPredictions([narrow])[0]).toMatchObject({matches:1,picks:0,accuracy:null,brier:.25});
+    expect(evaluateRecordedPredictions([narrow,row])[0]).toMatchObject({matches:2,picks:1,accuracy:1});
+  });
 });

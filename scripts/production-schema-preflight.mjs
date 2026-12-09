@@ -45,6 +45,17 @@ export const REQUIRED_PRODUCTION_MIGRATIONS = [
   // Per-key monthly AI spend limits: the chat resolver and the AI keys page read
   // member_llm_keys / org_llm_keys.monthly_spend_limit_usd.
   "0736_ai_key_monthly_limits.sql",
+  "0740_scout_station_presence.sql",
+  "0741_match_forecast_inputs.sql",
+  "0742_chat_thread_delete.sql",
+  "0743_gift_funding_source.sql",
+  "0744_scouting_audiences.sql",
+  "0745_member_graduation.sql",
+  "0746_match_score_history.sql",
+  "0747_desktop_second_factor.sql",
+  "0748_forecast_capture_integrity.sql",
+  "0749_account_departure_and_alumni_scope.sql",
+  "0750_shared_form_contact_fields.sql",
 ];
 
 export const BACKUP_MODE_BUILD_NOTE =

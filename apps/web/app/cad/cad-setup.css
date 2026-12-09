@@ -11,6 +11,15 @@
   font-size: 12px;
   line-height: 1.5;
 }
+.cad-first-build { scroll-margin-block-start: 5rem; border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius-lg); padding: clamp(1rem,3vw,2rem); }
+.cad-first-build header > span { color: var(--accent); font-size: .8125rem; font-weight: 600; }
+.cad-first-build h2 { margin: .25rem 0; font-size: var(--title-3); }
+.cad-first-build p { margin: .35rem 0; color: var(--muted); line-height: 1.5; max-width: 65ch; }
+.cad-first-build ol { counter-reset: cad-step; padding: 0; list-style: none; }
+.cad-first-build li { display: flex; gap: .85rem; padding: .8rem 0; border-top: 1px solid var(--line-soft); counter-increment: cad-step; }
+.cad-first-build li::before { content: counter(cad-step); display: grid; place-items: center; flex: none; width: 1.65rem; height: 1.65rem; border-radius: 50%; color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.cad-first-build summary, .cad-first-build nav a { min-height: 44px; align-content: center; cursor: pointer; }
+.cad-first-build nav { display: flex; gap: .8rem; flex-wrap: wrap; }
 .cad-setup-required {
   display: grid;
   gap: 10px;

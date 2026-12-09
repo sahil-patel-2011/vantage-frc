@@ -40,6 +40,8 @@ export type MatchDeltaConfig = {
 
 export type MatchDeltaSummary = {
   totalWatchedMatches: number;
+  /** Older offline snapshots predate the separate 50/50 denominator. */
+  winnerPicks?: number;
   totalAlerts: number;
   criticalAlerts: number;
   unacknowledgedAlerts: number;

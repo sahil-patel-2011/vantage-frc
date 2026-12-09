@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     if (!sessionIsFresh(current.session.createdAt)) throw new LifecycleError("reauth_required");
     await withRls({ userId: current.user.id }, (client) => deleteMyAccount(client, confirm));
     await forgetWaitlistEntry(current.user.email);
-    const response = Response.json({ deleted: true, next: "/?accountDeleted=1" }, {
+    const response = Response.json({ deleted: true, deletedUserId:current.user.id, next: "/?accountDeleted=1" }, {
       headers: { "cache-control": "private, no-store" },
     });
     expireSessionCookies(response.headers);

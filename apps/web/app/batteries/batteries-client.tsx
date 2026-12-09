@@ -3,7 +3,7 @@
 import { staleCopyNotice } from "../../lib/ui/stale-copy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { classifyLoadFailure, loadFailureCopy } from "../../lib/ui/load-failure";
-import { batteryNextActions, packHasMeasurement } from "../../lib/battery/battery-related";
+import { packHasMeasurement } from "../../lib/battery/battery-related";
 import { FEATURE_API_TIMEOUT_MS } from "../../lib/nav/resolve-org";
 import {
   QUEUED_ON_DEVICE,
@@ -15,7 +15,7 @@ import {
 } from "../../lib/offline";
 import {
   BatteriesLoadShell,
-  BatteriesNextActions,
+  BatteryTools,
   BatteriesReadyHeader,
   BatteriesSetupShell,
   BatteriesSummary,
@@ -148,12 +148,6 @@ export default function BatteriesClient({ embedded = false }: { embedded?: boole
       setFromCache(false);
       setCachedAt(null);
       await persistBatteriesSnapshot(orgHint, data);
-      if (data.status === "ready") {
-        setLogForm((prev) => {
-          if (prev.batteryId && data.packs.some((pack) => pack.id === prev.batteryId)) return prev;
-          return { ...prev, batteryId: data.packs[0]?.id ?? "" };
-        });
-      }
     } catch {
       if (hadCache || viewRef.current) {
         setFromCache(true);
@@ -182,19 +176,22 @@ export default function BatteriesClient({ embedded = false }: { embedded?: boole
 
   const run = useCallback(
     async (body: ActionBody, key: string) => {
-      if (isBrowserOffline() && (body.action === "log_event" || body.action === "assign_pack") && body.orgId) {
-        await queueProductWrite({
-          feature: "batteries_action",
-          orgId: body.orgId,
-          payload: body,
-        });
-        setError(QUEUED_ON_DEVICE);
-        return;
-      }
+      const canQueue = body.action === "log_event" || body.action === "assign_pack";
+      const queue = async () => {
+        try {
+          await queueProductWrite({ feature: "batteries_action", orgId: body.orgId, payload: body });
+          setOkMessage(QUEUED_ON_DEVICE);
+          return true;
+        } catch {
+          setError("Couldn't save this change on the device. Try again.");
+          return false;
+        }
+      };
       setBusyKey(key);
       setError("");
       setOkMessage("");
       try {
+        if (isBrowserOffline() && canQueue) return await queue();
         const response = await fetch("/api/batteries", {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -204,21 +201,15 @@ export default function BatteriesClient({ embedded = false }: { embedded?: boole
         const data = (await response.json()) as { error?: string };
         if (!response.ok) {
           setError(data.error ?? "Action failed.");
-          return;
+          return false;
         }
         setOkMessage(batteryRunOkMessage(body.action));
         await load();
+        return true;
       } catch {
-        if (isBrowserOffline() && (body.action === "log_event" || body.action === "assign_pack") && body.orgId) {
-          await queueProductWrite({
-            feature: "batteries_action",
-            orgId: body.orgId,
-            payload: body,
-          });
-          setError(QUEUED_ON_DEVICE);
-          return;
-        }
+        if (isBrowserOffline() && canQueue) return await queue();
         setError("Network error — changes were not saved.");
+        return false;
       } finally {
         setBusyKey(null);
       }
@@ -269,17 +260,7 @@ export default function BatteriesClient({ embedded = false }: { embedded?: boole
   const busy = busyKey != null;
   const rotationPacks = rotationPacksFrom(view);
   const canDelete = view.context.role === "owner" || view.context.role === "admin";
-  const nextActions = batteryNextActions({
-    orgId,
-    // `BatteryPackSnap.health.score` in lib/battery/battery-related.ts is still
-    // `number`, but batteryHealth returns null for an unmeasured pack. The
-    // helper never reads `score` (it goes through packHasMeasurement), so this
-    // is only a too-narrow declaration — no value is invented here. Handoff:
-    // widen that field to `number | null` and this cast goes away.
-    packs: view.packs as unknown as Parameters<typeof batteryNextActions>[0]["packs"],
-    logCount: view.logs.length,
-    nextRotationLabel: rotationPacks[0]?.label ?? null,
-  });
+  const hasPacks = view.packs.length > 0;
   const measuredCount = view.packs.filter((pack) => packHasMeasurement(pack)).length;
 
   return (
@@ -291,24 +272,10 @@ export default function BatteriesClient({ embedded = false }: { embedded?: boole
         cachedAt={cachedAt}
         error={error}
         okMessage={okMessage}
-        orgId={orgId}
       />
-      {view.packs.length > 0 ? <BatteriesNextActions actions={nextActions} ready /> : null}
-      <BatteriesSummary view={view} />
+      <BatteryTools orgId={orgId} embed={embed} />
+      {hasPacks ? <BatteriesSummary view={view} /> : null}
       <div className="batt-layout">
-        <BatteriesFleetColumn
-          view={view}
-          orgId={orgId}
-          busy={busy}
-          canDelete={canDelete}
-          measuredCount={measuredCount}
-          rotationPacks={rotationPacks}
-          run={run}
-          onLogIr={(packId) => {
-            setLogForm((prev) => ({ ...prev, batteryId: packId, kind: "resistance_test" }));
-            document.getElementById("batt-log-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
-          }}
-        />
         <BatteriesForms
           view={view}
           orgId={orgId}
@@ -319,6 +286,19 @@ export default function BatteriesClient({ embedded = false }: { embedded?: boole
           setLogForm={setLogForm}
           run={run}
         />
+        {hasPacks || view.logs.length > 0 ? <BatteriesFleetColumn
+          view={view}
+          orgId={orgId}
+          busy={busy}
+          canDelete={canDelete}
+          measuredCount={measuredCount}
+          rotationPacks={rotationPacks}
+          run={run}
+          onLogIr={(packId) => {
+            setLogForm((prev) => ({ ...prev, batteryId: packId, kind: "resistance_test" }));
+            document.getElementById("batt-log-ir")?.focus();
+          }}
+        /> : null}
       </div>
     </Root>
   );

@@ -143,7 +143,7 @@ function KitShell({
       </PageHeader>
       {children}
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading spare robot kit checklist">
+        <div role="status" aria-busy="true" aria-label="Loading spare robot kit checklist">
           <SoftBlockSkeleton lines={4} />
         </div>
       ) : shell === "error" ? (

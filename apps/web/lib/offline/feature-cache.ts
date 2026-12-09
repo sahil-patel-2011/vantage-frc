@@ -310,6 +310,7 @@ export async function putFeatureSnapshot<T>(
   orgId: string,
   data: T,
   variant = "",
+  stillCurrent: (userId:string) => boolean = () => true,
 ): Promise<void> {
   // Nothing is written once sign-out has started (a save still in flight must not leave a view
   // behind), and each snapshot belongs to the person who saved it.
@@ -319,7 +320,7 @@ export async function putFeatureSnapshot<T>(
   await checkCacheSpace(cacheJsonBytes(data));
   const db = await openDatabase();
   try {
-    if (signedOut) return;
+    if (signedOut || !stillCurrent(userId)) return;
     const store = db.transaction(STORE, "readwrite").objectStore(STORE);
     const row: FeatureSnapshot<T> = {
       key: personalFeatureCacheKey(userId, feature, orgId, variant),
@@ -369,7 +370,24 @@ export async function clearFeatureSnapshot(feature: OfflineFeature, orgId: strin
  */
 export async function clearFeatureSnapshotsForOrg(orgId: string): Promise<number> {
   const org = orgId.trim();
-  if (typeof indexedDB === "undefined" || !org) return 0;
+  return org ? clearCachedRows(row=>belongsToTeam(row,org)) : 0;
+}
+
+function belongsToTeam(row:FeatureSnapshot<unknown>,org:string):boolean {
+  return row.orgId===org || (row.orgId==="_" && (row.data as {orgId?:string}|null)?.orgId===org);
+}
+/** Purging after a denial cannot depend on the very session that just expired.
+ * The rich directory can also have a "_" shortcut tagged with its real team in data. */
+export function clearAlumniContactSnapshots(orgId: string | null, userId: string | null): Promise<number> {
+  return clearCachedRows(row => {
+    if (row.feature!=="alumni" && row.feature!=="alumni-network") return false;
+    if (userId && row.userId!==userId) return false;
+    return orgId && orgId!=="_" ? belongsToTeam(row,orgId) : Boolean(userId) || row.orgId==="_";
+  });
+}
+
+async function clearCachedRows(matches:(row:FeatureSnapshot<unknown>)=>boolean):Promise<number> {
+  if (typeof indexedDB === "undefined") return 0;
   const db = await openDatabase();
   try {
     return await new Promise<number>((resolve, reject) => {
@@ -379,7 +397,7 @@ export async function clearFeatureSnapshotsForOrg(orgId: string): Promise<number
       cursorRequest.onsuccess = () => {
         const cursor = cursorRequest.result;
         if (!cursor) return;
-        if ((cursor.value as { orgId?: string } | undefined)?.orgId === org) {
+        if (cursor.value && matches(cursor.value as FeatureSnapshot<unknown>)) {
           cursor.delete();
           removed += 1;
         }

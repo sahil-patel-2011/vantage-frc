@@ -19,7 +19,8 @@ import { useEffect, useRef, type RefObject } from "react";
  */
 export function useDismiss<T extends HTMLElement = HTMLDivElement>(
   open: boolean,
-  onClose: () => void,
+  /** Return false when a nested overlay owns this interaction. */
+  onClose: () => void | false,
 ): RefObject<T | null> {
   const ref = useRef<T | null>(null);
   // Kept in a ref so a caller passing an inline arrow does not re-subscribe on
@@ -46,8 +47,7 @@ export function useDismiss<T extends HTMLElement = HTMLDivElement>(
       if (event.key !== "Escape") return;
       // Stop here so one Escape closes one layer. Without this, a panel inside
       // a modal closes both at once.
-      event.stopPropagation();
-      onCloseRef.current();
+      if (onCloseRef.current() !== false) event.stopPropagation();
     };
 
     // pointerdown, not click: click fires on release, so a drag that starts

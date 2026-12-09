@@ -3,6 +3,7 @@ import { hubHref } from "../nav/hubs";
 import { withOrgHref } from "../nav/product-nav";
 import { setupActionsFrom } from "../setup-actions";
 import { scoutEventLabel } from "./scouting-related";
+import { parseMatchKey } from "./assignment-range";
 
 /** Soft-UI related surfaces for Lineup & Coverage (never DEMO %). */
 export const LINEUP_RELATED_LINKS = [
@@ -143,6 +144,8 @@ export function lineupScoutNowHref(
 ): string {
   const base = hubHref("/competition", "scouting", orgId);
   const params = new URLSearchParams({ matchKey, teamKey });
+  const eventKey = parseMatchKey(matchKey)?.eventKey;
+  if (eventKey) params.set("eventKey", eventKey);
   return `${base}&${params.toString()}`;
 }
 

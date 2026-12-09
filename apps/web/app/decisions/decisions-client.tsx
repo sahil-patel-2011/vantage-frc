@@ -3,7 +3,7 @@
 import { staleCopyNotice, staleCopyProps } from "../../lib/ui/stale-copy";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { OfflineBanner } from "../../components/offline-banner";
-import { EmptyState, FormGrid, FormRow, PageHeader, Panel, Button, askConfirm } from "../../components/ui";
+import { EmptyState, FormGrid, FormRow, PageHeader, PageToolbar, Panel, Button, askConfirm } from "../../components/ui";
 import { decisionCategoryLabel, decisionStatusLabel } from "../../lib/decisions";
 import {
   DECISION_CATEGORIES,
@@ -13,11 +13,9 @@ import {
 import {
   DECISIONS_RELATED_INCLUDE,
   classifyDecisionsShell,
-  decisionsNextActions,
   decisionsRelatedLinks,
   decisionsShellCopy,
   formatDecisionsMetric,
-  type DecisionsNextAction,
   type DecisionsShellKind,
 } from "../../lib/decisions/decisions-related";
 import type { DecisionCategory, DecisionStatus, ResolvedDecision } from "../../lib/decisions/types";
@@ -76,30 +74,6 @@ function DecisionsRelatedStrip({ orgId }: { orgId?: string | null }) {
   );
 }
 
-function DecisionsNextActionsPanel({ actions }: { actions: DecisionsNextAction[] }) {
-  if (!actions.length) return null;
-  return (
-    <section
-      className="app-card soft-panel edc-next-actions decision-log-next-actions"
-      aria-label="Next actions"
-    >
-      <header>
-        <h2>Next actions</h2>
-      </header>
-      <ol>
-        {actions.map((action) => (
-          <li key={action.id} className={action.primary ? "primary" : undefined}>
-            <a className="edc-next-action" href={action.href}>
-              <strong>{action.label}</strong>
-              <span>{action.detail}</span>
-            </a>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
 function DecisionsShell({
   title,
   description,
@@ -119,7 +93,6 @@ function DecisionsShell({
   children?: ReactNode;
   embedded?: boolean;
 }) {
-  const actions = decisionsNextActions({ orgId, shell });
   const workspaceHref = orgId ? withOrgHref("/workspace", orgId) : "/workspace";
   const aiHref = hubHref("/ai", "decisions", orgId);
   const Root = embedded ? "div" : "main";
@@ -173,7 +146,6 @@ function DecisionsShell({
           {error}
         </p>
       ) : null}
-      {shell === "ready" ? <DecisionsNextActionsPanel actions={actions} /> : null}
     </Root>
   );
 }
@@ -303,12 +275,6 @@ export default function DecisionsClient() {
     decisionCount,
   });
   const shellCopy = decisionsShellCopy(shell);
-  const nextActions = decisionsNextActions({
-    orgId,
-    shell,
-    decisionCount,
-    openCount,
-  });
   const aiHref = hubHref("/ai", "decisions", orgId);
   const relatedLinks = decisionsRelatedLinks(orgId, {
     include: [...DECISIONS_RELATED_INCLUDE],
@@ -390,6 +356,7 @@ export default function DecisionsClient() {
   const Root = embedded ? "div" : "main";
   const headerActions = (
     <div className="decision-log-header-actions">
+      {openCount > 0 ? <Button as="a" variant="primary" href="#decision-log-open">Review open proposals</Button> : null}
       {relatedLinks.map((link) => (
         <Button as="a" variant="secondary" key={link.id} href={link.href}>
           {link.label}
@@ -420,7 +387,7 @@ export default function DecisionsClient() {
   return (
     <Root className={`module-page decision-log-page${embedded ? " is-embedded" : ""}`}>
       {embedded ? (
-        headerActions
+        <PageToolbar label="Decision Log">{headerActions}</PageToolbar>
       ) : (
         <PageHeader
           breadcrumbs={
@@ -443,8 +410,6 @@ export default function DecisionsClient() {
           {error}
         </p>
       ) : null}
-
-      <DecisionsNextActionsPanel actions={nextActions} />
 
       {/* With nothing logged, the form is the page: an empty card pointing at it and a row of
           zeros above it said the same thing three times (UX audit). */}
@@ -504,7 +469,7 @@ function SummaryTiles({ view, loaded }: { view: LiveView; loaded: boolean }) {
 
 function OpenDecisions({ view }: { view: LiveView }) {
   return (
-    <Panel id="decision-log-open" className="decision-log-open" aria-label="Open proposals">
+    <Panel id="decision-log-open" tabIndex={-1} className="decision-log-open" aria-label="Open proposals">
       <h2 style={{ marginTop: 0 }}>Awaiting a call</h2>
       <p className="app-muted" style={{ marginTop: 0 }}>
         Proposed only — accept, reject, or supersede with real rationale. Nothing is invented.

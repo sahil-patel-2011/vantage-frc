@@ -4,7 +4,7 @@ import { staleCopyNotice } from "../../../lib/ui/stale-copy";
 import { FormsResponses } from "./forms-responses";
 import { ScoringFormulas } from "./scoring-formulas";
 import { useSearchParams } from "next/navigation";
-import { scoutingGameLabel, scoutingGameYears, latestScoutingYear } from "../../../lib/scouting/free-scout";
+import { scoutingGameLabel, latestScoutingYear } from "../../../lib/scouting/free-scout";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { type EntryType, type SchemaDefinition, type ScoutSchema } from "@vantage/scouting";
 import "../scouting.css";
@@ -13,7 +13,6 @@ import { ActionMenu, ConfirmProvider, EmptyState, FormRow, Panel, ToolStrip, But
 import { useTierDrag } from "../../../components/ui/use-tier-drag";
 import "../../../components/ui/tier-drag.css";
 import {
-  DRIVETRAIN_OPTIONS_TEXT,
   IMPORTED_FORM_DRAFT_KEY,
   classifyFormBuilderShell,
   definitionFromDraft,
@@ -21,9 +20,8 @@ import {
   formBuilderPublishBlockedReason,
   formBuilderPublishLabel,
   duplicateQuestion,
-  newDraftQuestion,
-  parseOptions,
   resolveDraftPublishStatus,
+  restoreEditorQuestions,
   retypeQuestion,
   validateDraft,
   type AnswerKind,
@@ -38,6 +36,8 @@ import { notifyTeamDataChanged } from "../../../lib/team-data-changed";
 import { defaultQuestions, formStatusLine, initialFormType, type FormBuilderMode, type SchemasPayload } from "./forms-model";
 import { FormsTabletPreview } from "./forms-tablet-preview";
 import { FormQuestionCard } from "./forms-question-card";
+import { FormsAddQuestions } from "./forms-add-questions";
+import { formGameYears } from "./question-templates";
 import { formEditorPrefix, listFormEditorDrafts, removeFormEditorDraft, saveFormEditorDraft, type FormEditorDraft, type FormEditorScope } from "../../../lib/scouting/form-editor-draft";
 
 function isSchemasPayload(value: unknown): value is SchemasPayload {
@@ -63,6 +63,8 @@ export default function FormsClient({ orgId, embedded = false }: { orgId: string
 function FormsEditor({ orgId, embedded }: { orgId: string; embedded: boolean }) {
   const confirm = useConfirm();
   const searchParams = useSearchParams();
+  const requestedYear = Number(searchParams.get("year"));
+  const openingYear = Number.isInteger(requestedYear) && requestedYear >= 1992 && requestedYear <= 2100 ? requestedYear : undefined;
   const [formulaOpen, setFormulaOpen] = useState(false);
   const requestedFormulas = searchParams.get("formulas") === "1";
   useEffect(() => { if (requestedFormulas) setFormulaOpen(true); }, [requestedFormulas]);
@@ -169,6 +171,8 @@ function FormsEditor({ orgId, embedded }: { orgId: string; embedded: boolean }) 
 
   const loadSchemaIntoDraft = useCallback((schema: ScoutSchema | undefined, nextType: EntryType, seasonYear?: number | null, restore = true) => {
     const data = payloadRef.current;
+    setRemoved(null);
+    setEditingQuestionId(null);
     const nextYear = schema?.year ?? seasonYear;
     const scope: FormEditorScope | null = data?.userId && nextYear ? { userId: data.userId, orgId, year: nextYear, type: nextType } : null;
     editorIdRef.current = null;
@@ -209,7 +213,7 @@ function FormsEditor({ orgId, embedded }: { orgId: string; embedded: boolean }) 
       recoveredDraftRef.current = draft;
       baseSchemaIdRef.current = draft.baseSchemaId;
       setTitle(draft.title);
-      setQuestions(draft.questions);
+      setQuestions(restoreEditorQuestions(draft.questions, schema && draft.baseSchemaId === schema.id ? schema.definition : undefined));
       setAcknowledgeBudget(draft.acknowledgeBudget);
       setDraftSavedAt(draft.savedAt);
       setPublicationConflict(draft.baseSchemaId !== (schema?.id ?? null));
@@ -272,7 +276,7 @@ function FormsEditor({ orgId, embedded }: { orgId: string; embedded: boolean }) 
     let keepImportedDraft = false;
     void getFeatureSnapshot<SchemasPayload>("scout-forms", orgId || "_").then(cached => {
       if (!cacheAllowed || generation !== loadGenerationRef.current) return;
-      if (!payloadRef.current && cached?.data && isSchemasPayload(cached.data)) {
+      if (!payloadRef.current && cached?.data && isSchemasPayload(cached.data) && (!requestedYear || cached.data.year === requestedYear)) {
         payloadRef.current = cached.data;
         setPayload(cached.data);
         if (cached.data.year != null) setYear(cached.data.year);
@@ -360,10 +364,10 @@ function FormsEditor({ orgId, embedded }: { orgId: string; embedded: boolean }) 
     setCachedAt(null);
     setPublished(null);
     setMessage("");
-    void load();
+    void load(openingYear);
     return () => { loadGenerationRef.current++; };
     // Mount / org only — type switches reuse the loaded schema list.
-  }, [orgId]);
+  }, [orgId, openingYear]);
 
   const focusedQuestionId = questions.some(question => question.id === editingQuestionId)
     ? editingQuestionId : questions[0]?.id;
@@ -377,13 +381,6 @@ function FormsEditor({ orgId, embedded }: { orgId: string; embedded: boolean }) 
     editor?.scrollIntoView({ block: "center", behavior: "instant" });
     editor?.querySelector<HTMLInputElement>("input:not([disabled])")?.focus({ preventScroll: true });
   }, [focusedQuestionId, questions.length, mode]);
-
-  function addQuestion(kind?: AnswerKind) {
-    const question = newDraftQuestion(kind ? { kind, label: kind === "section" ? "Teleop" : "" } : undefined);
-    setQuestions(previous => [...previous, question]);
-    questionFocusRef.current = question.id;
-    setEditingQuestionId(question.id);
-  }
 
   function switchType(next: EntryType) {
     if (busy || publishingRef.current || next === type) return;
@@ -425,7 +422,9 @@ function FormsEditor({ orgId, embedded }: { orgId: string; embedded: boolean }) 
     writtenDraftRef.current = null;
     recoveredDraftRef.current = draft;
     baseSchemaIdRef.current = draft.baseSchemaId;
-    setTitle(draft.title); setQuestions(draft.questions); setAcknowledgeBudget(draft.acknowledgeBudget);
+    setTitle(draft.title);
+    setQuestions(restoreEditorQuestions(draft.questions, currentSchema && draft.baseSchemaId === currentSchema.id ? currentSchema.definition : undefined));
+    setAcknowledgeBudget(draft.acknowledgeBudget);
     setDraftSavedAt(draft.savedAt); setPublished(null);
     setPublicationConflict(draft.baseSchemaId !== (currentSchema?.id ?? null));
     setMessage("Saved draft restored. Review the questions before publishing.");
@@ -446,20 +445,7 @@ function FormsEditor({ orgId, embedded }: { orgId: string; embedded: boolean }) 
   }
 
   function updateQuestion(id: string, patch: Partial<DraftQuestion>) {
-    setQuestions((prev) =>
-      prev.map((q) => {
-        if (q.id !== id) return q;
-        const next = { ...q, ...patch };
-        if (patch.kind === "drivetrain" && !next.optionsText.trim()) {
-          next.optionsText = DRIVETRAIN_OPTIONS_TEXT;
-        }
-        if (patch.kind === "mc" || patch.kind === "dropdown") {
-          const opts = parseOptions(next.optionsText);
-          if (opts.length < 2) next.optionsText = "Option A, Option B";
-        }
-        return next;
-      }),
-    );
+    setQuestions(previous => previous.map(question => question.id === id ? { ...question, ...patch } : question));
   }
 
   async function publish() {
@@ -582,7 +568,7 @@ function FormsEditor({ orgId, embedded }: { orgId: string; embedded: boolean }) 
         entryType={type}
         error={loadError}
         errorStatus={loadErrorStatus}
-        onRetry={() => void load()}
+        onRetry={() => void load(openingYear)}
       >
         <OfflineBanner feature="Scouting forms" fromCache={fromCache} cachedAt={cachedAt} />
       </FormBuilderShell>
@@ -725,7 +711,7 @@ function FormsEditor({ orgId, embedded }: { orgId: string; embedded: boolean }) 
         <FormRow label="Game"><select aria-label="Form game" disabled={busy} value={year ?? latestScoutingYear()} onChange={event => {
           if (!saveCurrentDraft()) return;
           setPublished(null); void load(Number(event.target.value));
-        }}>{scoutingGameYears(year ?? latestScoutingYear()).map(value => <option key={value} value={value}>{scoutingGameLabel(value)}</option>)}</select></FormRow>
+        }}>{formGameYears(year ?? latestScoutingYear()).map(value => <option key={value} value={value}>{scoutingGameLabel(value)}</option>)}</select></FormRow>
       </div>
       <div className="sfb-workspace-bar">
         <ToolStrip presentation="segments" aria-label="Form workspace" value={mode} onChange={id => setMode(id as FormBuilderMode)} items={[{ id: "edit", label: "Questions" }, { id: "preview", label: "Preview" }, { id: "responses", label: "Responses" }]} />
@@ -785,20 +771,28 @@ function FormsEditor({ orgId, embedded }: { orgId: string; embedded: boolean }) 
                 <div>
                   <h2 style={{ margin: 0 }}>Questions</h2>
                   <p className="app-muted" style={{ margin: "4px 0 0" }}>
-                    {answerQuestionCount} {answerQuestionCount === 1 ? "question" : "questions"} · Select to edit. Drag to reorder.
+                    {answerQuestionCount} {answerQuestionCount === 1 ? "question" : "questions"}{payload.canManageSchemas ? " · Select to edit. Drag to reorder." : ""}
                   </p>
                 </div>
-                <Button variant="ghost" size="sm" type="button" aria-pressed={showAllQuestions} onClick={() => setShowAllQuestions(previous => !previous)}>
+                {questions.length > 1 ? <Button variant="ghost" size="sm" type="button" aria-pressed={showAllQuestions} onClick={() => setShowAllQuestions(previous => !previous)}>
                   {showAllQuestions ? "Focus one question" : "Expand all questions"}
-                </Button>
+                </Button> : null}
               </header>
-              <div className="sfb-edit-tools">
+              {questions.length > 10 ? <div className="sfb-edit-tools">
                 <label><span>Jump to question</span><select aria-label="Jump to question" value={focusedQuestionId ?? ""} onChange={event => {
                   questionFocusRef.current = event.target.value;
                   setShowAllQuestions(false); setEditingQuestionId(event.target.value);
                 }}>{questions.map((question, index) => <option key={question.id} value={question.id}>{index + 1}. {question.label || "Untitled question"}{question.kind === "section" ? " · Section" : ""}</option>)}</select></label>
-                <Button variant="secondary" type="button" disabled={!payload.canManageSchemas || busy} onClick={() => addQuestion()}>Add question</Button>
-              </div>
+              </div> : null}
+              {payload.canManageSchemas ? <FormsAddQuestions key={`${year}:${type}`} type={type} year={year ?? latestScoutingYear()}
+                initialTemplate={openingYear === year && searchParams.get("template") === "placement" ? "placement" : undefined}
+                questions={questions} published={Boolean(currentSchema)} disabled={busy}
+                onApply={(next, focus) => {
+                  setQuestions(next);
+                  setRemoved(null);
+                  questionFocusRef.current = focus;
+                  setEditingQuestionId(focus);
+                }} /> : null}
               {removed ? (
                 <div className="sfb-undo" role="status">
                   <span>

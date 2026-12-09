@@ -174,11 +174,13 @@ describe("scout ops bridge", () => {
       matchEntry({
         id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
         teamKey: "frc1",
+        matchKey: "2026miket_qm2",
         payload: { totalPoints: 38, fouls: 2, autoPoints: 6, cycles: 9 },
       }),
       matchEntry({
         id: "cccccccc-cccc-cccc-cccc-cccccccccccc",
         teamKey: "frc1",
+        matchKey: "2026miket_qm3",
         payload: { totalPoints: 36, fouls: 1, auto: 5, gamePieces: 7 },
       }),
       {
@@ -195,7 +197,7 @@ describe("scout ops bridge", () => {
     expect(built!.foulRate).toBeGreaterThan(0);
     expect(built!.autoCapability).toBeGreaterThan(0);
     expect(built!.pitNotes.some((note) => /auto coral/i.test(note))).toBe(true);
-    expect(built!.defenseLikely).toBe(true);
+    expect(built!.defenseLikely).toBeUndefined();
     expect(built!.provenance.some((ref) => ref.influence === "pit_note")).toBe(true);
     expect(built!.provenance.some((ref) => ref.influence === "auto_capability")).toBe(true);
     expect(formatScoutProvenance(built!.provenance)).toMatch(/auto_capability|pit_note/);
@@ -314,12 +316,14 @@ describe("scout ops bridge", () => {
       matchEntry({
         id: "14141414-1414-1414-1414-141414141414",
         teamKey: "frc1",
+        matchKey: "2026miket_qm2",
         confidence: "normal",
         payload: { totalPoints: 41, fouls: 0, autoPoints: 5 },
       }),
       matchEntry({
         id: "15151515-1515-1515-1515-151515151515",
         teamKey: "frc1",
+        matchKey: "2026miket_qm3",
         confidence: "normal",
         payload: { totalPoints: 39, fouls: 1, autoPoints: 5 },
       }),

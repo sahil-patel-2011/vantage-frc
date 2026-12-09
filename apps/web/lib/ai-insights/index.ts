@@ -26,6 +26,7 @@ export const INSIGHT_KINDS = [
   "kickoff_strategist",
   "schedule_risk",
   "video_scout_summary",
+  "scouting_analytics",
   "engagement_digest",
   "model_accuracy",
   "robot_blueprint",
@@ -40,6 +41,7 @@ export const INSIGHT_CAPABILITY: Record<InsightKind, "strategy" | "maintenance" 
   kickoff_strategist: "strategy",
   schedule_risk: "strategy",
   video_scout_summary: "team_intel",
+  scouting_analytics: "team_intel",
   engagement_digest: "team_intel",
   model_accuracy: "prediction",
   robot_blueprint: "cad",
@@ -52,6 +54,7 @@ export const INSIGHT_TITLES: Record<InsightKind, string> = {
   kickoff_strategist: "Kickoff strategist",
   schedule_risk: "Schedule risk",
   video_scout_summary: "Video scout summary",
+  scouting_analytics: "Scouting analysis",
   engagement_digest: "Engagement digest",
   model_accuracy: "Prediction accuracy",
   robot_blueprint: "Blueprint review",
@@ -640,25 +643,17 @@ export function buildModelAccuracyInsight(outcomes: PredictionOutcome[], pending
   if (outcomes.length === 0) {
     lines.push(
       pending > 0
-        ? `${pending} prediction${pending === 1 ? " is" : "s are"} stored but no predicted match has a result yet — accuracy appears once matches are played.`
-        : "No predictions are stored yet — run Strategy on upcoming matches to start tracking model accuracy.",
+        ? `${pending} pre-match prediction${pending === 1 ? " awaits" : "s await"} an official result. There are no eligible decided matches to grade yet.`
+        : "No eligible pre-match predictions with a verified start and a decided outcome yet. Run Strategy before an upcoming match.",
     );
   } else {
     const accuracyPct = scored.accuracy == null ? null : Math.round(scored.accuracy * 100);
     lines.push(
-      `The model has called ${scored.count} played match${scored.count === 1 ? "" : "es"}${
-        accuracyPct != null ? ` at ${accuracyPct}% accuracy` : ""
-      }${scored.brierScore != null ? ` (Brier ${scored.brierScore})` : ""}.`,
+      `The model issued odds for ${scored.count} played match${scored.count === 1 ? "" : "es"}. ${
+        accuracyPct != null ? `It picked a winner ${scored.picks} time${scored.picks === 1 ? "" : "s"}, with ${accuracyPct}% correct.`
+          : "All calls were 50/50; there are no winner picks to grade."
+      }${scored.brierScore != null ? ` Brier score: ${scored.brierScore} (includes 50/50 calls; lower is better).` : ""}`,
     );
-    if (scored.brierScore != null) {
-      lines.push(
-        scored.brierScore <= 0.18
-          ? "Calibration is sharp — trust the probabilities in close-match decisions."
-          : scored.brierScore <= 0.25
-            ? "Calibration is reasonable — treat mid-range probabilities as coin-flips."
-            : "Calibration is noisy — feed more scouting data before leaning on the percentages.",
-      );
-    }
     if (worst && wrongness(worst) >= 0.6) {
       lines.push(
         `Biggest miss: ${worst.matchKey} — model gave red ${Math.round(worst.pRed * 100)}% and ${worst.winner} won. Debrief what the model could not see.`,
@@ -771,7 +766,7 @@ function uuid(value: unknown, label: string) {
  */
 export type InsightMode = "computed" | "ai";
 
-export type InsightRequest = { orgId: string; kind: InsightKind; robotLabel: string; mode: InsightMode };
+export type InsightRequest = { orgId: string; kind: InsightKind; robotLabel: string; mode: InsightMode; eventKey?: string };
 
 export function parseInsightRequest(input: unknown): InsightRequest {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Invalid insight request");
@@ -782,10 +777,14 @@ export function parseInsightRequest(input: unknown): InsightRequest {
   if (robotLabelRaw.length > 40) throw new Error("Robot label must be 40 characters or fewer");
   const modeRaw = body.mode == null ? "computed" : String(body.mode);
   if (modeRaw !== "computed" && modeRaw !== "ai") throw new Error("Unknown insight mode");
+  if (kind === "scouting_analytics" && (typeof body.eventKey !== "string" || !/^[a-z0-9_-]{1,120}$/i.test(body.eventKey))) {
+    throw new Error("Choose a valid scouting event");
+  }
   return {
     orgId: uuid(body.orgId, "Organization"),
     kind,
     robotLabel: robotLabelRaw || "competition",
     mode: modeRaw,
+    ...(kind === "scouting_analytics" ? { eventKey: String(body.eventKey) } : {}),
   };
 }

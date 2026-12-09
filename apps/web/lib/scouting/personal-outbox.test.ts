@@ -41,6 +41,19 @@ describe("personal scouting on shared devices", () => {
     expect(await getLastOrgId()).toBe(ORG);
   });
 
+  it("can resume a linked event offline without treating it as the active schedule", async () => {
+    const active = { eventKey: "2026a", matches: ["active"] };
+    const linked = { eventKey: "2026b", matches: ["linked"] };
+    await cacheEvent(ORG, active);
+    await cacheEvent(ORG, linked, linked.eventKey);
+    expect(await getCachedEvent(ORG)).toEqual(active);
+    expect(await getCachedEvent(ORG, active.eventKey)).toEqual(active); // old single-record cache
+    expect(await getCachedEvent(ORG, linked.eventKey)).toEqual(linked);
+    expect(await getCachedEvent(ORG, "2026other")).toBeNull();
+    identity.user = "b";
+    expect(await getCachedEvent(ORG, linked.eventKey)).toBeNull();
+  });
+
   it("rejects anonymous saves and does not read or adopt the legacy database", async () => {
     const open = indexedDB.open("vantage-scouting", 3);
     open.onupgradeneeded = () => open.result.createObjectStore("entry-outbox", { keyPath: "clientId" });

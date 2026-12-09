@@ -1,7 +1,7 @@
 "use client";
 import { useContext } from "react";
 import type { WidgetPayload } from "../../../lib/dashboard/snapshot";
-import { Button } from "../../../components/ui";
+import { ActionMenu, Button } from "../../../components/ui";
 import { withOrgHref } from "../../../lib/nav/product-nav";
 import { WidgetsLoadedContext } from "./widgets-loaded";
 import { LoadingLines } from "../../../components/ui/skeleton";
@@ -28,10 +28,15 @@ export function ScoutingCoverageCard({ payload, orgId }: { payload?: WidgetPaylo
       {data.scheduledTeams === 0 ? <p>No event schedule is available yet. Saved reports will appear as the schedule arrives.</p> : null}
       <p className="app-muted">{typeof data.reports === "number" ? `${data.reports} match reports` : ""}{typeof data.openDisagreements === "number" && data.openDisagreements > 0 ? ` · ${data.openDisagreements} to review` : ""}</p>
     </> : <p>Start with a pit visit, or practice scouting a match.</p>}
-    {/* Both secondary: Home's one primary is the "what to do now" card above (a blue "Pit
-        scout" sat under a blue setup step). Pit first, the same order as Scouting's tabs. */}
-    <div className="dash-scout-card-actions"><Button as="a" variant="secondary" href={href("scouting", "pit")}>Pit scout</Button><Button as="a" variant="secondary" href={href("scouting", "match")}>Match scout</Button></div>
-    {hasEvent ? <a href={withOrgHref("/competition?tab=picks", orgId)}>Open pick list →</a> : null}
+    {hasEvent ? <ActionMenu label="Scouting actions" className="dash-scout-card-actions" tone="row" actions={[
+      { id: "match", label: "Match scout", href: href("scouting", "match") },
+      { id: "analytics", label: "Event analytics", href: withOrgHref("/competition?tab=teams&sub=analytics", orgId) },
+      { id: "pit", label: "Pit scout", href: href("scouting", "pit") },
+      { id: "picks", label: "Open pick list", href: withOrgHref("/competition?tab=picks", orgId) },
+    ]} /> : <div className="dash-scout-card-actions">
+      <Button as="a" variant="secondary" href={href("scouting", "pit")}>Pit scout</Button>
+      <Button as="a" variant="secondary" href={href("scouting", "match")}>Match scout</Button>
+    </div>}
     </>}
   </article>;
 }

@@ -13,7 +13,8 @@ const limiter = createRateLimiter({ limit: 10, windowMs: 60_000, namespace: "des
  * approving user's id, or the error Response to send. Single-use is stamped
  * BEFORE minting: a code that reaches the mint step can never be replayed.
  */
-async function consumeAuthCode(request: Request): Promise<{ userId: string } | Response> {
+type BrowserMethod = "google"|"email_otp"|"password";
+async function consumeAuthCode(request: Request): Promise<{ userId: string; authMethod:BrowserMethod|null } | Response> {
   const client = await getDesktopLinkPool().connect();
   try {
     const body = (await request.json()) as { authCode?: unknown; verifier?: unknown };
@@ -22,8 +23,8 @@ async function consumeAuthCode(request: Request): Promise<{ userId: string } | R
     }
 
     await client.query("BEGIN");
-    const result = await client.query<DesktopLinkRow & { id: string }>(
-      `SELECT id, approved_user_id, code_challenge, auth_code_hash, auth_code_expires_at, consumed_at, expires_at
+    const result = await client.query<DesktopLinkRow & { id: string; browser_auth_method:BrowserMethod|null }>(
+      `SELECT id, approved_user_id, browser_auth_method, code_challenge, auth_code_hash, auth_code_expires_at, consumed_at, expires_at
        FROM desktop_link_requests WHERE auth_code_hash = $1 FOR UPDATE`,
       [sha256Hex(body.authCode)],
     );
@@ -44,7 +45,7 @@ async function consumeAuthCode(request: Request): Promise<{ userId: string } | R
       result.rows[0]!.id,
     ]);
     await client.query("COMMIT");
-    return { userId: decision.userId };
+    return { userId: decision.userId, authMethod:result.rows[0]!.browser_auth_method };
   } catch (error) {
     await client.query("ROLLBACK");
     return Response.json(
@@ -79,7 +80,7 @@ export async function POST(request: Request) {
     // The desktop's headers ride along so the minted session records an honest
     // ip/user-agent; there is no Request attached, so the SERVER_ONLY guard holds.
     const minted = await auth.api.createDesktopLinkSession({
-      body: { userId: consumed.userId },
+      body: { userId: consumed.userId, authMethod:consumed.authMethod ?? undefined },
       headers: request.headers,
       returnHeaders: true,
     });

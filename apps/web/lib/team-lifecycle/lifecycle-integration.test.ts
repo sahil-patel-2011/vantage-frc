@@ -5,7 +5,7 @@ import type { PoolClient } from "@neondatabase/serverless";
 import { initializeTeamDefaults } from "../provisioning/defaults";
 import { teamSetupDone } from "../role-onboarding/compute";
 import { lifecycleRefusal } from "./model";
-import { deleteMyAccount, deleteTeam, leaveTeam, listTeamLifecycle, renameTeam } from "./store";
+import { deleteMyAccount, deleteOwnedTeam, leaveTeam, listTeamLifecycle, renameTeam } from "./store";
 
 // Migration 0720 against a real database, as the request role (vantage_app) through RLS, the way
 // withRls() runs it. TEST_DATABASE_ADMIN_URL must point at a dedicated local test database.
@@ -91,11 +91,15 @@ suite("team lifecycle against PostgreSQL", () => {
 
   it("deletes an account down to a nameless row that can't sign in", async () => {
     const session = randomUUID();
+    const manual = randomUUID(), graduation = randomUUID();
+    await pool!.query("INSERT INTO team_alumni(id,org_id,added_by,full_name,former_user_id) VALUES($1,$2,$3,'Fixture directory entry',NULL),($4,$2,$3,'Fixture graduate',$5)",
+      [manual,orgId,owner,graduation,scout]);
     await pool!.query("INSERT INTO sessions(id,expires_at,token,user_id) VALUES($1::uuid,now()+interval '1 day',$2,$3)", [session, session, scout]);
     const refusal = await as(scout, (client) => deleteMyAccount(client, "someone@else.test")).catch((error: unknown) => error);
     expect(lifecycleRefusal(refusal)).toBe("confirm_mismatch");
     await as(scout, (client) => deleteMyAccount(client, `${scout.toUpperCase()}@EXAMPLE.TEST`));
     const row = (await pool!.query("SELECT name,email,email_verified FROM users WHERE id=$1", [scout])).rows[0];
+    expect((await pool!.query("SELECT id FROM team_alumni WHERE id=ANY($1::uuid[])",[[manual,graduation]])).rows).toEqual([{id:manual}]);
     expect(row).toEqual({ name: "Former member", email: `deleted-${scout}@deleted.invalid`, email_verified: false });
     for (const table of ["memberships", "sessions", "profiles"]) {
       expect((await pool!.query(`SELECT count(*)::int AS n FROM ${table} WHERE user_id=$1`, [scout])).rows[0].n).toBe(0);
@@ -103,8 +107,8 @@ suite("team lifecycle against PostgreSQL", () => {
   });
 
   it("lets only the owner delete the team, with its number typed", async () => {
-    expect(lifecycleRefusal(await as(owner, (client) => deleteTeam(client, orgId, "1")).catch((error: unknown) => error))).toBe("confirm_mismatch");
-    await as(owner, (client) => deleteTeam(client, orgId, String(teamNumber)));
+    expect(lifecycleRefusal(await as(owner, (client) => deleteOwnedTeam(client, orgId, "1")).catch((error: unknown) => error))).toBe("confirm_mismatch");
+    await as(owner, (client) => deleteOwnedTeam(client, orgId, String(teamNumber)));
     expect((await pool!.query("SELECT count(*)::int AS n FROM organizations WHERE id=$1", [orgId])).rows[0].n).toBe(0);
     expect((await pool!.query("SELECT count(*)::int AS n FROM scout_schemas WHERE org_id=$1", [orgId])).rows[0].n).toBe(0);
     expect((await pool!.query("SELECT payload->>'by' AS by FROM admin_actions WHERE action='organization.deleted' AND payload->>'orgId'=$1", [orgId])).rows).toEqual([{ by: "owner" }]);

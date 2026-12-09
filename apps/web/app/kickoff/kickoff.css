@@ -111,6 +111,9 @@
 
 /* Next-season signals. A ledger of what the team noticed, grouped by what each
    note points at — never a prediction of the game. */
+.ns-outlook { border-inline-start: 3px solid var(--accent); padding-inline-start: 14px; }
+.ns-outlook h3 { margin: 0; font-size: 1.125rem; }
+.ns-outlook p { margin: 4px 0 0; max-width: 62ch; line-height: 1.5; }
 .ns-reads {
   display: grid;
   gap: 8px;
@@ -185,6 +188,11 @@
   gap: 12px;
   margin: 4px 0 16px;
 }
+
+.placement-rehearsal { border-block: 1px solid var(--line); padding-block: 8px; }
+.placement-rehearsal summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 600; }
+.placement-trial-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.placement-trial-fields input { min-width: 0; width: 100%; }
 
 .ns-form label {
   display: grid;

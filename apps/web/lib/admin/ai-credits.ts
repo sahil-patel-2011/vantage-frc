@@ -3,7 +3,7 @@ import {
   CREDIT_GIFT_DEFAULT_USD,
   CREDIT_GIFT_FAMILIES,
   CREDIT_GIFT_MAX_USD,
-  CREDIT_GIFT_USED_UP_BELOW_USD,
+  creditGiftUsable,
   SPONSORED_PROMO_ENDS_AT,
   SPONSORED_PROMO_TEAM_NUMBER,
   creditGiftModelLabel,
@@ -55,6 +55,7 @@ export type KeyPool = {
 };
 
 export type AdminGift = {
+  fundingLabel: string | null;
   giftId: string;
   orgId: string;
   teamNumber: number | null;
@@ -99,7 +100,7 @@ export function giftStatus(
 ): AdminGift["status"] {
   if (gift.revokedAt) return "revoked";
   if (gift.expiresAt && Date.parse(gift.expiresAt) <= now.getTime()) return "expired";
-  if (gift.amountUsd - gift.usedUsd < CREDIT_GIFT_USED_UP_BELOW_USD) return "used_up";
+  if (!creditGiftUsable({amountUsd:gift.amountUsd,spentUsd:gift.usedUsd})) return "used_up";
   return "active";
 }
 
@@ -229,6 +230,7 @@ export async function loadAiCreditOverview(
   const [gifts, models, keys] = await Promise.all([
     client.query<{
       giftId: string;
+      fundingLabel: string | null;
       orgId: string;
       teamNumber: number | null;
       teamName: string;
@@ -245,7 +247,7 @@ export async function loadAiCreditOverview(
       note: string | null;
     }>(
       `SELECT g.id AS "giftId", g.org_id AS "orgId", o.team_number AS "teamNumber", o.name AS "teamName",
-              g.family, g.amount_usd::text AS "amountUsd",
+              g.family, to_jsonb(g)->>'funding_label' AS "fundingLabel", g.amount_usd::text AS "amountUsd",
               COALESCE(sum(CASE l.state WHEN 'settled' THEN COALESCE(l.cost_usd, 0)
                                         WHEN 'held' THEN l.reserved_usd ELSE 0 END), 0)::text AS "usedUsd",
               (count(l.id) FILTER (WHERE l.state = 'refused'))::text AS "refusedCalls",
@@ -310,6 +312,7 @@ export async function loadAiCreditOverview(
         const usedUsd = Math.min(amountUsd, money(row.usedUsd));
         return {
           giftId: row.giftId,
+          fundingLabel: row.fundingLabel ?? null,
           orgId: row.orgId,
           teamNumber: row.teamNumber,
           teamName: row.teamName,
@@ -336,6 +339,8 @@ export async function loadAiCreditOverview(
 }
 
 export type GiftInput = {
+  fundingKeyId: string | null;
+  requestId: string | null;
   orgId: string;
   family: CreditGiftFamily;
   amountUsd: number;
@@ -355,12 +360,16 @@ export function parseGiftInput(body: Record<string, unknown>, pool: KeyPool, now
   if (!isCreditGiftFamily(family)) throw new AdminRouteError(400, "Choose which AI the credit is for.");
 
   const rawAmount = typeof body.amountUsd === "string" ? body.amountUsd.replace(/^\$/, "").trim() : body.amountUsd;
-  const amount = rawAmount === undefined || rawAmount === null || rawAmount === "" ? CREDIT_GIFT_DEFAULT_USD : Number(rawAmount);
+  if (rawAmount !== undefined && ((typeof rawAmount!=="number" && typeof rawAmount!=="string") || rawAmount==="")) {
+    throw new AdminRouteError(400,"Enter the amount to give in dollars.");
+  }
+  const amount = rawAmount === undefined ? CREDIT_GIFT_DEFAULT_USD : Number(rawAmount);
   if (!Number.isFinite(amount) || amount <= 0) throw new AdminRouteError(400, "Enter a dollar amount above $0.");
   if (amount > CREDIT_GIFT_MAX_USD) {
     throw new AdminRouteError(400, `A gift can be at most $${CREDIT_GIFT_MAX_USD}. Give a second one for more.`);
   }
   const amountUsd = Math.round(amount * 100) / 100;
+  if(Math.abs(amountUsd-amount)>1e-9)throw new AdminRouteError(400,"Use dollars and cents, with at most two decimal places.");
   if (amountUsd <= 0) throw new AdminRouteError(400, "Enter at least $0.01.");
 
   if (!poolCanPay(pool, family)) {
@@ -385,15 +394,21 @@ export function parseGiftInput(body: Record<string, unknown>, pool: KeyPool, now
   const note = typeof body.note === "string" ? body.note.trim().replace(/\s+/g, " ") : "";
   if (note.length > 280) throw new AdminRouteError(400, "Keep the note to 280 characters.");
 
-  return { orgId, family, amountUsd, expiresAt, note: note || null };
+  const fundingKeyId = body.fundingKeyId ?? null, requestId = body.requestId ?? null;
+  if (fundingKeyId !== null && (typeof fundingKeyId !== "string" ||
+    !pool.keys.some(k => k.id === fundingKeyId && k.family === family && k.enabled && k.configured))) {
+    throw new AdminRouteError(400, "Choose an enabled funding key for this provider.");
+  }
+  if (requestId !== null && (typeof requestId !== "string" || !UUID_PATTERN.test(requestId))) throw new AdminRouteError(400, "Reopen the gift form.");
+  return { orgId, family, amountUsd, expiresAt, note: note || null, fundingKeyId, requestId };
 }
 
-export async function grantGift(client: PoolClient, input: GiftInput): Promise<string> {
-  const result = await client.query<{ id: string }>(
-    `SELECT grant_ai_credit_gift($1::uuid, $2::text, $3::numeric, $4::timestamptz, $5::text) AS id`,
-    [input.orgId, input.family, input.amountUsd.toFixed(2), input.expiresAt, input.note],
+export async function grantGift(client: PoolClient, input: GiftInput) {
+  const result = await client.query<{ receipt: {giftId: string; created: boolean} }>(
+    `SELECT grant_funded_credit($1::uuid,$2::text,$3::numeric,$4::timestamptz,$5::text,$6::uuid,$7::uuid) AS receipt`,
+    [input.orgId, input.family, input.amountUsd.toFixed(2), input.expiresAt, input.note, input.fundingKeyId, input.requestId],
   );
-  return result.rows[0]!.id;
+  return result.rows[0]!.receipt;
 }
 
 export async function revokeGift(client: PoolClient, giftId: string): Promise<void> {
@@ -405,7 +420,7 @@ export function giftRefusal(error: unknown): AdminRouteError | null {
   if (!error || typeof error !== "object") return null;
   const code = "code" in error ? String((error as { code?: unknown }).code ?? "") : "";
   if (code === "42883" || code === "42P01" || code === "42703") {
-    return new AdminRouteError(503, "AI credit needs database migration 0727. Run the migrations, then try again.", "setup_required");
+    return new AdminRouteError(503, "The AI credit store needs its database update before this change can be saved.", "setup_required");
   }
   if (code === "23514") {
     return new AdminRouteError(400, "That key can't be saved: use a provider key name, and either a pasted key or a name, not both.", "invalid_key");

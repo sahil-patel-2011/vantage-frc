@@ -25,4 +25,14 @@ describe("Support last snapshot stays on the phone", () => {
     expect(setup).toMatch(/Choose your team/);
     expect(setup).not.toMatch(/href="\/account"/);
   });
+
+  it("keeps the existing-ticket shortcut, submission and replies separate from resource links", () => {
+    const src = readFileSync(join(DIR, "support-tickets-client.tsx"), "utf8");
+    const live = src.slice(src.indexOf("const summary = summarizeSupportTickets"));
+    expect(live).toMatch(/summary\.total > 0[\s\S]*?href="#support-ticket-list"/);
+    expect(live.match(/type="submit"/g)).toHaveLength(1);
+    expect(live).toMatch(/id="support-ticket-list" tabIndex=\{-1\}[\s\S]*?<SupportResources/);
+    expect(live).toContain("{ticket.adminResponse}");
+    expect(live).not.toMatch(/<NextActions|href="\/account/);
+  });
 });

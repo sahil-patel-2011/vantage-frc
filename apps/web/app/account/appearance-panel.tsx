@@ -22,6 +22,7 @@ import {
   resolveStoredPins,
 } from "../../lib/nav/pins";
 import { Icon } from "../../components/icon";
+import { EDIT_DOCK } from "../../lib/nav/phone-dock";
 import {
   pathAllowedByHubAccess,
   pathAllowedBySponsors,
@@ -34,6 +35,7 @@ import {
 } from "../../lib/cockpit/prefs";
 import { ThemeToggle } from "../theme-provider";
 import OfflineStoragePanel from "./offline-storage-panel";
+import { DeviceOptions } from "./device-options";
 import { HomeDefaultsPanel } from "./home-defaults-panel";
 import { LoadingLines } from "../../components/ui/skeleton";
 
@@ -62,6 +64,7 @@ export default function AppearancePanel({ orgId }: { orgId: string | null }) {
   const [cockpitBusy, setCockpitBusy] = useState(false);
   const [cockpitLoaded, setCockpitLoaded] = useState(false);
   const [cockpitProblem, setCockpitProblem] = useState(false);
+  const [cockpitAttempt, setCockpitAttempt] = useState(0);
   const [cockpitNote, setCockpitNote] = useState<Status>(null);
 
   const access = useClientAccessProfile();
@@ -104,7 +107,7 @@ export default function AppearancePanel({ orgId }: { orgId: string | null }) {
       })
       .finally(() => { if (!cancelled) setCockpitLoaded(true); });
     return () => { cancelled = true; };
-  }, []);
+  }, [cockpitAttempt]);
 
   useEffect(() => {
     let cancelled = false;
@@ -264,6 +267,9 @@ export default function AppearancePanel({ orgId }: { orgId: string | null }) {
           >
             Edit pins
           </Button>
+          <Button type="button" variant="ghost" onClick={() => window.dispatchEvent(new Event(EDIT_DOCK))}>
+            Edit bottom bar
+          </Button>
         </div>
       </section>
 
@@ -311,7 +317,10 @@ export default function AppearancePanel({ orgId }: { orgId: string | null }) {
         <summary data-disclosure>This device and Home</summary>
       {/* Code scan settings live on the Code page now (Scan settings); only the live-board switch,
           which is about this device, stays here. Saves on change like the theme does. */}
-      {cockpitLoaded && !cockpitProblem ? (
+      {cockpitProblem ? <div>
+        <p role="alert">Match-day preferences could not load. Your saved choices are unchanged.</p>
+        <Button type="button" variant="secondary" onClick={() => setCockpitAttempt(attempt => attempt + 1)}>Retry match-day preferences</Button>
+      </div> : cockpitLoaded ? (
         <section className="appearance-group" aria-labelledby="appearance-live-title">
           <h3 id="appearance-live-title">Match day</h3>
           <label className="appearance-check">
@@ -336,6 +345,7 @@ export default function AppearancePanel({ orgId }: { orgId: string | null }) {
         </section>
       ) : null}
       <HomeDefaultsPanel orgId={orgId} />
+      <DeviceOptions />
       <OfflineStoragePanel />
       </details>
     </div>

@@ -104,7 +104,8 @@ export function seasonPriorForEvent(input: {
   const decay = input.seasonDecay > 0 ? input.seasonDecay : 1;
   const blocked = input.blockedEvents ?? new Set<string>();
   const eventByKey = new Map(input.events.map((event) => [event.key, event]));
-  const scales = yearScales(input.events, input.ratings);
+  const scales = yearScales(input.events.filter(event => event.key !== input.eventKey &&
+    !blocked.has(event.key) && event.end < input.start), input.ratings);
   type Acc = {
     sameWeight: number;
     sameSum: number;

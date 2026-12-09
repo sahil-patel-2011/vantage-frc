@@ -180,7 +180,7 @@ function ReadinessShell({
       </PageHeader>
       <OfflineBanner feature="Readiness Score" fromCache={fromCache} cachedAt={cachedAt} />
       {shell === "loading" ? (
-        <div style={{ display: "grid", gap: 16 }} aria-busy="true" aria-label="Loading readiness score">
+        <div style={{ display: "grid", gap: 16 }} role="status" aria-busy="true" aria-label="Loading readiness score">
           <StatRowSkeleton count={4} />
           <TableSkeleton rows={4} cols={3} />
         </div>

@@ -59,7 +59,6 @@ export function ScoutingLeadTools({
         <div className="scout-lead-tools-body">
           <p><a href={`/scout?orgId=${encodeURIComponent(orgId)}`}>Prepare this device for scouting →</a></p>
           {data?.canManageSchemas ? <nav className="scout-setup-actions" aria-label="Scouting setup">
-            <a href={hubHref("/competition", "forms", orgId)}>Edit forms</a>
             <a href={`${hubHref("/competition", "forms", orgId)}&formulas=1`}>Scoring formulas</a>
             <a href={hubHref("/competition", "scout-coverage-live", orgId)}>Assign scouts</a>
             <a href={hubHref("/competition", "scout-training-mode", orgId)}>Practice scouting</a>

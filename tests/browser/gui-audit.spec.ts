@@ -1,4 +1,5 @@
 import { primaryNavigation } from "./nav";
+import { inspectActionSurfaces } from "../action-surfaces";
 /**
  * The GUI test agent.
  *
@@ -137,6 +138,7 @@ type Row = {
   controlInventory?: Control[];
   expandedInventory?: Control[];
   disclosuresTested?: number;
+  actionSurfaces?: Awaited<ReturnType<typeof inspectActionSurfaces>>;
 };
 
 /** One in-page census. Runs in the page so it sees the rendered tree, not the source. */
@@ -307,6 +309,7 @@ test.describe("GUI test agent", () => {
           const isSettled = await settled(page);
           await page.waitForTimeout(500);
           const measured = await census(page);
+          const actionSurfaces = await inspectActionSurfaces(page);
           let expandedInventory: Control[] | undefined;
           let disclosuresTested = 0;
           if (process.env.GUI_AUDIT_DISCLOSURES === "1") {
@@ -349,6 +352,7 @@ test.describe("GUI test agent", () => {
             disposition: authWall || crash || (response?.status() ?? 0) >= 400 ? "failed" : !isSettled ? "unsettled" : setup ? "setup-or-unavailable" : "rendered",
             settled: isSettled,
             ...measured,
+            actionSurfaces,
             axe,
             runtime: runtime.slice(errorsBefore).map(({ kind, message }) => ({ kind, message })),
             elapsedMs: Date.now() - started,
@@ -378,6 +382,7 @@ test.describe("GUI test agent", () => {
     const unnamed = rows.filter((row) => row.names.missing > 0 || row.expandedInventory?.some(control => !control.disclosed && !control.name.trim()));
     const axeBad = rows.filter((row) => row.axe.length > 0);
     const errors = rows.filter((row) => row.runtime.length > 0);
+    const crowded = rows.flatMap(row => (row.actionSurfaces?.overBudget ?? []).map(group => `${row.route}@${row.width}: ${group}`));
     console.log(JSON.stringify({
       routes: routes.length, expected, rows: rows.length,
       failed: failed.map((row) => `${row.route}@${row.width}: ${row.error ?? row.destination}`),
@@ -395,6 +400,7 @@ test.describe("GUI test agent", () => {
     expect(unsettled.map((row) => row.route), "No surface may stay perpetually busy").toEqual([]);
     expect(overflow.map((row) => `${row.route}@${row.width}`), "No surface may scroll sideways").toEqual([]);
     expect(unnamed.map((row) => `${row.route}@${row.width}`), "Every control needs an accessible name").toEqual([]);
+    expect(crowded, "Shared command clusters count More as one visible control").toEqual([]);
     if (withAxe) expect(axeBad.map((row) => `${row.route}@${row.width}: ${row.axe.join(", ")}`), "No axe violations").toEqual([]);
     expect(errors.map((row) => `${row.route}@${row.width}: ${row.runtime.map((e) => e.message).join(" | ")}`), "No uncaught errors or 5xx").toEqual([]);
   });

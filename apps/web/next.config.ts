@@ -13,9 +13,11 @@ const browserDistDir = process.env.VANTAGE_BROWSER_DIST_DIR ?? "";
 const isolatedBrowserRun = process.env.NODE_ENV === "development"
   && process.env.E2E_AUTH_FIXTURE === "1"
   && /^\.next\/browser-tests\/\d+-\d+-\d+$/.test(browserDistDir);
+const isolatedUiBuild = process.env.NODE_ENV === "production" && process.env.CI === "true"
+  && !process.env.VERCEL_ENV && !process.env.DATABASE_URL && browserDistDir === ".next/ui-build";
 
 const config: NextConfig = {
-  ...(isolatedBrowserRun ? { distDir: browserDistDir, devIndicators: false } : {}),
+  ...(isolatedBrowserRun || isolatedUiBuild ? { distDir: browserDistDir, devIndicators: false } : {}),
   // Vercel Preview Comments cannot patch Next 16.3 immutable static output
   // (IMMUTABLE_STATIC_PATCH_PREVIEW_COMMENTS). Restore the default after
   // Preview Comments are off on the project.

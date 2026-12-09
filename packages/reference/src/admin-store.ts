@@ -32,6 +32,32 @@ const writeChunks = async <T>(
 };
 
 export class AdminGlobalReferenceStore implements GlobalReferenceStore {
+  /** Existing sync only: no extra TBA requests. Bound work to the next six matches per event. */
+  async recordUpcomingScores<T>(events: readonly string[], predict: (feed:T) => {
+    model:string; red:number; blue:number; pRed:number; evidence:unknown; signature:string;
+  } | null) {
+    for (const event of new Set(events)) {
+      await dbAdmin.execute(sql`INSERT INTO reference_score_feedback(event_key,captured_at,summary)
+        SELECT e.event_key,now(),score_feedback_for_event(e.event_key) FROM events_ref e
+        WHERE e.event_key=${event} AND EXISTS(SELECT 1 FROM matches_ref m WHERE m.event_key=e.event_key AND NOT m.placeholder AND match_still_ahead(m))
+          AND NOT EXISTS(SELECT 1 FROM reference_score_feedback f WHERE f.event_key=e.event_key AND f.captured_at>now()-interval '5 minutes')
+        ON CONFLICT(event_key) DO UPDATE SET captured_at=excluded.captured_at,summary=excluded.summary
+        WHERE reference_score_feedback.captured_at<excluded.captured_at`);
+      const read = await dbAdmin.execute(sql`SELECT m.match_key,calibrated_match_inputs(m.match_key) AS feed
+        FROM matches_ref m WHERE m.event_key=${event} AND NOT m.placeholder AND match_still_ahead(m)
+        AND coalesce((m.red_alliance->>'score')::int,-1)<0 AND coalesce((m.blue_alliance->>'score')::int,-1)<0
+        ORDER BY coalesce(m.predicted_time,m.event_time),m.match_key LIMIT 6`);
+      for (const row of read.rows) {
+        const call = row.feed ? predict(row.feed as T) : null;
+        if (!call) continue;
+        await dbAdmin.execute(sql`INSERT INTO reference_score_calls(match_key,model,red,blue,p_red,evidence,signature)
+          SELECT m.match_key,${call.model},${call.red},${call.blue},${call.pRed},${JSON.stringify(call.evidence)}::jsonb,${call.signature}
+          FROM matches_ref m WHERE m.match_key=${row.match_key} AND NOT m.placeholder AND match_still_ahead(m)
+          AND coalesce((m.red_alliance->>'score')::int,-1)<0 AND coalesce((m.blue_alliance->>'score')::int,-1)<0
+          ON CONFLICT DO NOTHING`);
+      }
+    }
+  }
   async getCursor(
     source: SyncSource,
     resource: string,
@@ -145,6 +171,7 @@ export class AdminGlobalReferenceStore implements GlobalReferenceStore {
         .onConflictDoUpdate({
           target: teamsRef.teamKey,
           set: {
+            placeholder:false,
             teamNumber: sql`excluded.team_number`,
             nickname: sql`excluded.nickname`,
             name: sql`excluded.name`,
@@ -205,6 +232,7 @@ export class AdminGlobalReferenceStore implements GlobalReferenceStore {
         .onConflictDoUpdate({
           target: matchesRef.matchKey,
           set: {
+            placeholder:false,
             eventKey: sql`excluded.event_key`,
             compLevel: sql`excluded.comp_level`,
             setNumber: sql`excluded.set_number`,

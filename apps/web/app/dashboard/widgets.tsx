@@ -6,6 +6,7 @@ import "./dashboard-overview.css";
 import { memo } from "react";
 import dynamic from "next/dynamic";
 import type { WidgetPayload } from "../../lib/dashboard/snapshot";
+import type { WidgetSizeKey } from "../../lib/dashboard/catalog";
 import { withOrgHref } from "../../lib/nav/product-nav";
 import { AskAiWidget } from "./widgets/ask-ai";
 import { NextMatchLive } from "./widgets/next-match";
@@ -40,12 +41,14 @@ const STUDENT_WIDGET_TYPES = new Set([
 
 export const DashboardWidgetView = memo(function DashboardWidgetView({
   type,
+  size = "l",
   payload,
   orgId,
   tbaConfigured,
   canOpenTeamData = false,
 }: {
   type: string;
+  size?: WidgetSizeKey;
   payload?: WidgetPayload;
   orgId: string;
   tbaConfigured?: boolean;
@@ -60,6 +63,7 @@ export const DashboardWidgetView = memo(function DashboardWidgetView({
     return (
       <ExtraWidgetView
         type={type}
+        size={size}
         payload={payload}
         orgId={orgId}
         tbaConfigured={tbaConfigured}
@@ -130,7 +134,7 @@ export const DashboardWidgetView = memo(function DashboardWidgetView({
     case "files_recent":
       return (
         <Shell type={type} title="Recent files" payload={payload} href={withOrg("/files")} emptyHint={hint} orgId={orgId}>
-          {payload?.status === "live" ? <FilesRecentLive data={data} /> : null}
+          {payload?.status === "live" ? <FilesRecentLive data={data} size={size} /> : null}
         </Shell>
       );
     case "team_chat":
@@ -140,7 +144,7 @@ export const DashboardWidgetView = memo(function DashboardWidgetView({
         </Shell>
       );
     case "team_todos":
-      return <DashboardHomeTasks key={orgId} orgId={orgId} role={actions?.role ?? null} payload={payload} />;
+      return <DashboardHomeTasks key={orgId} orgId={orgId} role={actions?.role ?? null} payload={payload} size={size} />;
     case "onboarding_checklist": {
       const steps =
         (data.steps as Array<{
@@ -156,6 +160,7 @@ export const DashboardWidgetView = memo(function DashboardWidgetView({
       return (
       <ExtraWidgetView
         type={type}
+        size={size}
         payload={payload}
         orgId={orgId}
         tbaConfigured={tbaConfigured}

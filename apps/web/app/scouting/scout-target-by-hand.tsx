@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button, FormRow } from "../../components/ui";
+import { stationLabel, type StationCoverage } from "../../lib/scouting/station-coverage";
 import {
   ASSIGNMENTS_ARE_SUGGESTIONS_COPY,
   COMP_LEVELS,
@@ -202,6 +203,7 @@ type TargetOption = { matchKey: string; teamKey: string; label: string; assigned
  * folded away; with no schedule they are the only way in, so they show open.
  */
 export function ScoutTargetChoices({
+  coverage,
   matchOptions,
   hasSchedule,
   eventKey,
@@ -209,6 +211,7 @@ export function ScoutTargetChoices({
   teamKey,
   onPick,
 }: {
+  coverage: StationCoverage;
   matchOptions: TargetOption[];
   hasSchedule: boolean;
   eventKey: string;
@@ -239,6 +242,7 @@ export function ScoutTargetChoices({
                 {group.options.map((option) => (
                   <option key={`${option.matchKey}-${option.teamKey}`} value={`${option.matchKey}|${option.teamKey}`}>
                     {option.assigned ? `★ ${option.label} · yours` : option.label}
+                    {" · "}{stationLabel[coverage.state(option.matchKey, option.teamKey)]}
                   </option>
                 ))}
               </optgroup>

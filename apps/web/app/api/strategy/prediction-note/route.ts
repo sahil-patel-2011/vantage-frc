@@ -1,20 +1,11 @@
 import { auth } from "@vantage/core";
 import { withRls } from "@vantage/db";
-import { isMatchForecastSkip } from "@vantage/prediction-strategy";
-import { forecastActiveMatch } from "../../../../lib/strategy/card-forecast";
-import { eventStartIso } from "../../../../lib/strategy/card-strength";
+import { readScoreInputs, scoreFromFeed } from "../../../../lib/strategy/match-score-feed";
+import { scoreCall, keepTeamCall } from "../../../../lib/strategy/score-history";
 import { headers } from "next/headers";
-import { seasonYearFromEventKey } from "../../../../lib/dashboard/score-from-metrics";
-import { loadEventScoring } from "../../../../lib/opr/alliance-results";
 import { maybeAdjustMatchForecast, predictionAiRequested } from "../../../../lib/strategy/prediction-ai";
 
 const off = () => Response.json({ enabled: false, measured: false, aiUsed: false, note: null });
-
-function teamKeys(alliance: unknown): string[] {
-  if (!alliance || typeof alliance !== "object") return [];
-  const keys = (alliance as { teamKeys?: unknown }).teamKeys;
-  return Array.isArray(keys) ? keys.map(String) : [];
-}
 
 /**
  * Background step for a match the page has already predicted.
@@ -39,30 +30,9 @@ export async function POST(request: Request) {
 
   try {
     const result = await withRls({ userId: session.user.id, orgId }, async (client) => {
-      const match = await client.query<{ eventKey: string; compLevel: string; redAlliance: unknown; blueAlliance: unknown }>(
-        `SELECT m.event_key AS "eventKey", m.comp_level AS "compLevel",
-                m.red_alliance AS "redAlliance", m.blue_alliance AS "blueAlliance"
-         FROM matches_ref m WHERE m.match_key = $1 LIMIT 1`,
-        [matchKey],
-      );
-      const row = match.rows[0];
-      const year = row ? seasonYearFromEventKey(row.eventKey) : null;
-      if (!row || !year) return { enabled: true, measured: false, aiUsed: false, note: null };
-      const dated = await client.query<{ startDate: Date | string | null }>(
-        `SELECT start_date AS "startDate" FROM events_ref WHERE event_key = $1`,
-        [row.eventKey],
-      );
-      const scoring = await loadEventScoring(client, row.eventKey);
-      const forecast = forecastActiveMatch({
-        season: year,
-        eventKey: row.eventKey,
-        startDate: eventStartIso(dated.rows[0]?.startDate),
-        level: row.compLevel,
-        red: teamKeys(row.redAlliance),
-        blue: teamKeys(row.blueAlliance),
-        played: scoring.samples,
-      });
-      if (isMatchForecastSkip(forecast)) return { enabled: true, measured: false, aiUsed: false, note: null };
+      const feed = await readScoreInputs(client, matchKey);
+      const forecast = scoreFromFeed(feed);
+      if (!feed || !forecast) return { enabled: true, measured: false, aiUsed: false, note: null };
       const adjusted = await maybeAdjustMatchForecast({
         client,
         orgId,
@@ -70,6 +40,8 @@ export async function POST(request: Request) {
         forecast,
         notes,
       });
+      await keepTeamCall(client,orgId,scoreCall(feed,forecast));
+      if (adjusted.aiUsed) await keepTeamCall(client,orgId,scoreCall(feed,forecast,adjusted));
       return {
         enabled: true,
         measured: false,

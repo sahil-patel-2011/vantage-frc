@@ -5,7 +5,7 @@ import { onTeamDataChanged } from "../../lib/team-data-changed";
 
 import { useRef, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { scoutingQualityHref, type QualityQuery } from "../../lib/scouting/quality-navigation";
+import { scoutEntryLink } from "../../lib/scouting/entry-link";
 import { qualityFieldsForSchema } from "../../lib/scouting/quality-evidence";
 import type { ScoutSchema, SyncEntry } from "@vantage/scouting";
 import { applyFormResetBehavior, recordScoutAction, undoScoutAction, validatePayload } from "@vantage/scouting";
@@ -15,6 +15,8 @@ import { isScoutIdentityField } from "@vantage/scouting/identity";
 import { lintSchemaBudget, type FieldTrustSummary } from "@vantage/scouting/trust";
 import { visibleFields, withInferredPhaseRules } from "../../lib/scouting/context-visible";
 import { buildScoutTargets, normalizeTeamKey } from "../../lib/scouting/scout-target";
+import { firstOpenStation } from "../../lib/scouting/first-open-station";
+import { orderedSchedule } from "../../lib/scouting/next-match";
 import { apiErrorMessage } from "../../lib/ui/load-failure";
 import { OfflineBanner } from "../../components/offline-banner";
 import { useVenueShortcuts } from "../../hooks/use-venue-shortcuts";
@@ -40,7 +42,7 @@ import {
   syncOutbox,
   type QuarantinedItem,
 } from "../../lib/scout-offline";
-import { nextMatchKey } from "../../lib/scouting/form-builder";
+import { useStationCoverage } from "./use-station-coverage";
 import { nextScoutTarget, robotStation, scoutContext, syncSummary, teamNumberOf } from "../../lib/scouting/scout-context";
 import { scheduleAnswers } from "../../lib/scouting/quick-scout";
 import {
@@ -52,13 +54,11 @@ import { ensureStarterForms } from "./scouting-starter-forms";
 import {
   lastMatchNote,
   myReports,
-  openAssignment,
   type Bootstrap,
   type MyEntry,
   type OfficialFlag,
   type SaveReceipt,
   type SavedScoutReport,
-  type ScoutTab,
 } from "./scouting-model";
 import { ScoutingReadyView } from "./scouting-ready-view";
 import { ScoutingShell } from "./scouting-chrome";
@@ -113,6 +113,8 @@ function ScopedScoutingClient({ orgId, embedded, requestedEventKey }: { orgId: s
   const [settled, setSettled] = useState(false);
   // After a save with nothing next (the last qual), no robot is picked until the scout taps one.
   const [holdAutoPick, setHoldAutoPick] = useState(false);
+  // Highlighting the next robot is not evidence that somebody is watching it.
+  const [suggested, setSuggested] = useState(false);
   const { tab, setTab, onTabChange } = useScoutTask(() => {
     setTeamKey("");
     setMatchKey("");
@@ -136,6 +138,7 @@ function ScopedScoutingClient({ orgId, embedded, requestedEventKey }: { orgId: s
   const [entryClientId, setEntryClientId] = useState(() => stableClientId());
   // Corrections reuse the saved report's id; switching robots clears it.
   const editingRef = useRef<{ clientId: string; key: string | null } | null>(null);
+  const [requestedEditId, setRequestedEditId] = useState<string | null>(null);
   const online = useOnline();
   const [fromCache, setFromCache] = useState(false);
   const [counts, setCounts] = useState({ entries: 0, media: 0, quarantined: 0 });
@@ -171,6 +174,15 @@ function ScopedScoutingClient({ orgId, embedded, requestedEventKey }: { orgId: s
   const { cheatOpen, setCheatOpen, shortcuts } = useVenueShortcuts(orgId);
 
   const type = tab === "pit" ? "pit" : "match";
+  const stations = useStationCoverage(orgId, data, savedHere, online, tab === "match" && searchParams.get("mode") !== "free");
+  const localReports = useMemo(() => [...deviceReports, ...stations.localReports], [deviceReports, stations.localReports]);
+  const mine = useMemo(() => myReports(data, localReports), [data, localReports]);
+  useEffect(() => {
+    if (suggested && tab === "match" && stations.coverage.state(matchKey, teamKey) !== "available") {
+      setSuggested(false); setTeamKey(""); setMatchKey("");
+      setSaveReceipt(receipt => receipt ? { ...receipt, next: null } : null);
+    }
+  }, [suggested, tab, matchKey, teamKey, stations.coverage]);
   // Saved confirmations, local coverage and score checks belong to one event/account.
   useLayoutEffect(() => {
     setLastSaved(null); setSavedHere([]); setDeviceReports([]); setSaveReceipt(null); setOfficialFlags([]);
@@ -223,7 +235,7 @@ function ScopedScoutingClient({ orgId, embedded, requestedEventKey }: { orgId: s
       if (!bootstrapForEvent(fresh, requestedEventKey)) throw new Error("The scouting result did not match the requested event.");
       setData(fresh); setFromCache(false); setFetchFailed(false); setBootstrapStatus(null);
       setMessage(previous => /^(Could not (refresh|load) scouting|Using the last copy for this event|Connect to refresh scouting)/.test(previous) ? "" : previous);
-      void cacheLiveScouting(orgId, fresh).then(cacheNotice => { if (current() && cacheNotice) setMessage(previous => previous || cacheNotice); });
+      void cacheLiveScouting(orgId, fresh, requestedEventKey).then(cacheNotice => { if (current() && cacheNotice) setMessage(previous => previous || cacheNotice); });
       void loadTrust(fresh.eventKey);
     } catch {
       if (current()) { setFetchFailed(true); setMessage("Could not refresh scouting. Your unsent answers stay on this device."); }
@@ -305,7 +317,7 @@ function ScopedScoutingClient({ orgId, embedded, requestedEventKey }: { orgId: s
     void (async () => {
       setLoading(true); setFetchFailed(false); setBootstrapStatus(null);
       const [cachedEvent, cachedSnap] = await Promise.all([
-        getCachedEvent<Bootstrap>(orgId).catch(() => null),
+        getCachedEvent<Bootstrap>(orgId, requestedEventKey).catch(() => null),
         getFeatureSnapshot<Bootstrap>("scouting", orgId).catch(() => null),
       ]);
       if (!current()) return;
@@ -329,7 +341,7 @@ function ScopedScoutingClient({ orgId, embedded, requestedEventKey }: { orgId: s
           if (!current()) return;
           if (!bootstrapForEvent(fresh, requestedEventKey)) throw new Error("The scouting result did not match the requested event.");
           setData(fresh); setFromCache(false); setFetchFailed(false);
-          void cacheLiveScouting(orgId, fresh).then(cacheNotice => { if (current() && cacheNotice) setMessage(previous => previous || cacheNotice); });
+          void cacheLiveScouting(orgId, fresh, requestedEventKey).then(cacheNotice => { if (current() && cacheNotice) setMessage(previous => previous || cacheNotice); });
           void loadTrust(fresh.eventKey);
         } else if (cached) {
           setMessage("Using the last copy for this event on this device — could not refresh.");
@@ -345,7 +357,7 @@ function ScopedScoutingClient({ orgId, embedded, requestedEventKey }: { orgId: s
       await refreshCounts();
       if (current()) await sync();
     })();
-    const handleOnline = () => { void sync(); };
+    const handleOnline = () => { void refreshLive(); void sync(); };
     window.addEventListener("online", handleOnline);
     return () => {
       bootstrapMounted.current = false; ++bootstrapGeneration.current;
@@ -353,65 +365,40 @@ function ScopedScoutingClient({ orgId, embedded, requestedEventKey }: { orgId: s
       bootstrapAbort.current?.abort();
       window.removeEventListener("online", handleOnline);
     };
-  }, [orgId, bootstrapUrl, requestedEventKey, refreshCounts, sync, loadTrust]);
+  }, [orgId, bootstrapUrl, requestedEventKey, refreshCounts, refreshLive, sync, loadTrust]);
 
   useEffect(() => {
-    const deepMatch = searchParams.get("matchKey");
-    const deepTeam = searchParams.get("teamKey");
-    // Hub owns `tab=` (e.g. competition?tab=scouting). Prefer scoutTab; accept legacy
-    // tab=trust|conflicts|… including duplicate tab keys after redirects.
-    const scoutTabCandidates = [
-      searchParams.get("scoutTab"),
-      ...searchParams.getAll("tab"),
-    ];
-    const deepTab = scoutTabCandidates.find(
-      (value): value is ScoutTab | "impact" =>
-        value === "match" ||
-        value === "pit" ||
-        value === "conflicts" ||
-        value === "handoff" ||
-        value === "trust" ||
-        value === "impact",
-    );
-    if (deepTab === "trust" || deepTab === "impact") {
-      const query: QualityQuery = {};
-      for (const key of searchParams.keys()) query[key] = searchParams.getAll(key);
-      query.orgId = orgId;
-      if (deepTab === "impact") query.section = "impact";
-      window.location.replace(scoutingQualityHref(query));
-      return;
-    }
-    if (deepMatch) setMatchKey(deepMatch);
-    if (deepTeam) setTeamKey(deepTeam);
-    if (searchParams.get("handoff") || searchParams.get("code")) setTab("handoff");
-    else if (deepTab) {
-      setTab(deepTab);
-    } else if (deepMatch) {
-      // A link to one robot in one match (a push, Home's "your next robot") is match scouting.
-      setTab("match");
-    }
+    const link = scoutEntryLink(searchParams, orgId);
+    if (link.qualityHref) { window.location.replace(link.qualityHref); return; }
+    if (link.matchKey) { setMatchKey(link.matchKey); setSuggested(false); }
+    if (link.teamKey) setTeamKey(link.teamKey);
+    if (link.task) setTab(link.task);
   }, [orgId, searchParams]);
 
   // The robot picked for you: only once the live team data has arrived (or could not), so it is
   // never chosen from an old copy on the phone that forgot what you already scouted.
   useEffect(() => {
-    if (!settled || holdAutoPick || !data || matchKey || searchParams.get("matchKey")) return;
+    if (!settled || holdAutoPick || !data || matchKey || searchParams.get("matchKey") || (tab !== "match" && tab !== "pit")) return;
     if (data.scoutIdentity?.userId && data.eventKey && !searchParams.get("teamKey") && !searchParams.get("scoutTab")) {
       const active = readActiveScoutDraft({ userId: data.scoutIdentity.userId, orgId, eventKey: data.eventKey });
-      if (active && (active.type === "pit" || data.matches.some(match => match.matchKey === active.matchKey))) {
+      if (active && (active.type === "pit" || active.matchKey.startsWith(`${data.eventKey}_`))) {
+        setSuggested(false);
         setTab(active.type);
         setMatchKey(active.matchKey);
         setTeamKey(active.teamKey);
         return;
       }
     }
-    if (type !== "match") return;
-    const assignment = openAssignment(data, Date.now());
-    if (assignment) {
-      setMatchKey(assignment.matchKey);
-      setTeamKey(assignment.teamKey);
+    if (type !== "match" || !stations.localReady || !stations.coverage.presenceKnown) return;
+    const watched = new Set(mine.flatMap(row => row.type === "match" && row.matchKey ? [row.matchKey] : []));
+    const next = firstOpenStation(orderedSchedule(data.matches ?? []), data.assignments ?? [], stations.coverage, watched,
+      data.teamNumber ? `frc${data.teamNumber}` : null, Date.now());
+    if (next) {
+      setSuggested(true);
+      setMatchKey(next.matchKey);
+      setTeamKey(next.teamKey);
     }
-  }, [settled, holdAutoPick, data, matchKey, searchParams, orgId, type]);
+  }, [settled, holdAutoPick, data, matchKey, searchParams, orgId, type, tab, mine, stations.coverage, stations.localReady]);
 
   // A robot picked by hand (or by the app) lets the picker choose again after the next save.
   useEffect(() => {
@@ -488,6 +475,7 @@ function ScopedScoutingClient({ orgId, embedded, requestedEventKey }: { orgId: s
       current.startsWith("You already scouted") || current.startsWith("Editing your report") ? "" : current,
     );
     if (!draftKey) {
+      setRequestedEditId(null);
       setPinnedForm(null);
       setDraftSavedAt(null);
       setDraftDirty(false);
@@ -508,6 +496,7 @@ function ScopedScoutingClient({ orgId, embedded, requestedEventKey }: { orgId: s
       return;
     }
     const existing = readScoutDraft(draftKey);
+    setRequestedEditId(existing?.clientId ?? null);
     const original = existing?.schema?.orgId === orgId && existing.schema.type === type ? existing.schema : undefined;
     setPinnedForm(existing?.schemaId ? { key: draftKey, id: existing.schemaId, schema: original } : latestSchema ? { key: draftKey, id: latestSchema.id, schema: latestSchema } : null);
     if (existing) {
@@ -544,7 +533,6 @@ function ScopedScoutingClient({ orgId, embedded, requestedEventKey }: { orgId: s
   // tapping a "Done" robot used to start over, and saving made a second report. Your reports are
   // all of them (not the team's latest 30), and the check runs again when fresh data arrives for
   // the robot on screen, as long as nothing has been typed yet.
-  const mine = useMemo(() => myReports(data, deviceReports), [data, deviceReports]);
   useEffect(() => {
     if (editingRef.current && editingRef.current.key !== draftKey) {
       editingRef.current = null;
@@ -554,7 +542,7 @@ function ScopedScoutingClient({ orgId, embedded, requestedEventKey }: { orgId: s
     if (!settled || loadedDraftKey !== draftKey || editingRef.current || userEdited || type !== "match" || !draftKey) return;
     const storedTeam = normalizeTeamKey(teamKey);
     const report = mine.find(
-      (entry) => entry.type === "match" && entry.matchKey === matchKey && entry.teamKey === storedTeam && entry.clientId,
+      (entry) => entry.type === "match" && entry.matchKey === matchKey && entry.teamKey.toLowerCase() === storedTeam?.toLowerCase() && entry.clientId,
     );
     // Saved on this phone but not synced yet (offline), or not in the list yet.
     const local = report
@@ -672,9 +660,7 @@ function ScopedScoutingClient({ orgId, embedded, requestedEventKey }: { orgId: s
     setUserEdited(false);
     const savedContext =
       type === "match" ? scoutContext({ matches: data.matches ?? [], matchKey, teamKey: storedTeam }) : null;
-    // Your next assignment (match AND robot) you have not scouted; else the same
-    // station in the next scheduled match. A match typed by hand is not on the
-    // schedule, so it keeps the old step: the number goes up, the team stays.
+    // Suggest the next scheduled robot, but do not claim it until the scout starts.
     const next =
       type === "match"
         ? nextScoutTarget({
@@ -682,30 +668,25 @@ function ScopedScoutingClient({ orgId, embedded, requestedEventKey }: { orgId: s
             assignments: data.assignments ?? [],
             savedMatchKey: matchKey,
             savedTeamKey: storedTeam,
+            ownTeamKey: data.teamNumber ? `frc${data.teamNumber}` : null,
             done: (nextMatch, nextTeam) =>
               (nextMatch === matchKey && nextTeam === storedTeam) ||
-              savedHere.some((entry) => entry.matchKey === nextMatch && entry.teamKey === nextTeam) ||
-              mine.some((entry) => entry.type === "match" && entry.matchKey === nextMatch && entry.teamKey === nextTeam),
+              stations.coverage.state(nextMatch, nextTeam) !== "available" ||
+              mine.some((entry) => entry.type === "match" && entry.matchKey === nextMatch),
           })
         : null;
     let note: string | null = null;
     if (next) {
+      setSuggested(Boolean(next.teamKey));
       setMatchKey(next.matchKey);
       setTeamKey(next.teamKey);
     } else if (type === "match") {
       // Only onto a match the schedule has: after the last qual this stepped to "Qual 37", which
       // does not exist, with the same robot ready to be scouted again.
-      const stepped = nextMatchKey(matchKey);
-      const scheduled = (data.matches ?? []).length === 0 || (data.matches ?? []).some((match) => match.matchKey === stepped);
-      if (stepped && scheduled) setMatchKey(stepped);
-      else {
-        // Nothing comes next: say so, and leave the robot for the scout to pick. It used to jump
-        // back to a robot in an earlier match, "Save this match" ready.
-        setHoldAutoPick(true);
-        setMatchKey("");
-        setTeamKey("");
-        note = lastMatchNote(data.matches ?? [], matchKey);
-      }
+      setHoldAutoPick(true);
+      setMatchKey("");
+      setTeamKey("");
+      note = lastMatchNote(data.matches ?? [], matchKey);
     } else if (type === "pit") {
       // A pit report is one team: the next one starts blank (a chip above fills the next team in),
       // so the next pit's answers cannot land under the team just saved.
@@ -764,6 +745,7 @@ function ScopedScoutingClient({ orgId, embedded, requestedEventKey }: { orgId: s
       teamKey: report.teamKey,
     });
     if (!key) return;
+    setSuggested(false);
     if (key === draftKey && editingRef.current?.clientId === report.clientId && userEdited) {
       setMessage("Your current corrections are already open. Save them when ready; the saved report has not replaced your draft.");
       return;
@@ -775,6 +757,7 @@ function ScopedScoutingClient({ orgId, embedded, requestedEventKey }: { orgId: s
         message: "Your unfinished draft was restored. Review and save when ready." };
     }
     editingRef.current = { clientId: report.clientId, key };
+    setRequestedEditId(report.clientId);
     pendingLoadRef.current = { key, schemaId: report.schemaId, schema: report.schema, payload: report.payload, confidence: report.confidence, message: report.message };
     if (report.type !== type) {
       keepTeamOnSwitchRef.current = true;
@@ -856,7 +839,7 @@ function ScopedScoutingClient({ orgId, embedded, requestedEventKey }: { orgId: s
       if (!current()) return;
       setData(body); setFromCache(false);
       setMessage("Starter match and pit forms are ready.");
-      void cacheLiveScouting(orgId, body).then(cacheNotice => { if (current() && cacheNotice) setMessage(previous => previous === "Starter match and pit forms are ready." ? `Starter forms are ready. ${cacheNotice}` : previous); });
+      void cacheLiveScouting(orgId, body, requestedEventKey).then(cacheNotice => { if (current() && cacheNotice) setMessage(previous => previous === "Starter match and pit forms are ready." ? `Starter forms are ready. ${cacheNotice}` : previous); });
     } catch (error) {
       if (current()) setMessage(error instanceof Error ? error.message : "Creation may have reached the server. Refresh to check before retrying.");
     } finally {
@@ -921,6 +904,7 @@ function ScopedScoutingClient({ orgId, embedded, requestedEventKey }: { orgId: s
       embedded={embedded}
       online={online}
       fromCache={fromCache}
+      refreshingReports={online && fromCache && loading}
       syncState={syncState}
       counts={counts}
       offlineDetail={offlineDetail}
@@ -937,10 +921,19 @@ function ScopedScoutingClient({ orgId, embedded, requestedEventKey }: { orgId: s
       matchKey={matchKey}
       teamKey={teamKey}
       payload={payload}
-      savedHere={savedHere}
-      deviceReports={deviceReports}
+      deviceReports={localReports}
+      stations={stations}
+      suggested={suggested}
+      setSuggested={setSuggested}
+      returnToStations={() => {
+        setSuggested(false); setHoldAutoPick(true); setMatchKey(""); setTeamKey("");
+        const url = new URL(window.location.href);
+        url.searchParams.delete("matchKey"); url.searchParams.delete("teamKey");
+        window.history.replaceState(window.history.state, "", url);
+      }}
       confidence={confidence}
       entryClientId={entryClientId}
+      askToEdit={requestedEditId !== entryClientId}
       draftSavedAt={draftSavedAt}
       draftDirty={draftDirty}
       flagsByField={flagsByField}
@@ -970,7 +963,6 @@ function ScopedScoutingClient({ orgId, embedded, requestedEventKey }: { orgId: s
       setSaveReceipt={setSaveReceipt}
       fixLastSave={lastSaved ? fixLastSave : undefined}
       editMyReport={editMyReport}
-      autoPickEnabled={settled && !holdAutoPick}
       userEdited={userEdited}
       onTabChange={onTabChange}
       sync={sync}

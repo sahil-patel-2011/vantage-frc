@@ -89,7 +89,7 @@ function ManufacturingShell({
       />
       <OfflineBanner feature="Manufacturing" fromCache={fromCache} cachedAt={cachedAt} />
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading Part Manufacturing">
+        <div role="status" aria-busy="true" aria-label="Loading Part Manufacturing">
           <SoftBlockSkeleton lines={4} />
         </div>
       ) : shell === "error" ? (

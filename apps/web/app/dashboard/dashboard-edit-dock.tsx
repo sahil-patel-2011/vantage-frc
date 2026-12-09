@@ -10,8 +10,8 @@ import { useEffect, useRef, useState } from "react";
   your layout, sat right next to "Cancel".
 
   Now the three things you do every time are buttons — Cancel on the left,
-  "+ Add widget" in the middle, Done on the right — with Undo beside Cancel,
-  and everything occasional lives behind "•••".
+  "+ Add widget" in the middle, Done on the right. History and occasional
+  actions live behind "•••".
 */
 export function DashboardEditDock({
   saving,
@@ -50,26 +50,6 @@ export function DashboardEditDock({
         <button className="dash-editbar-btn" type="button" data-testid="dash-edit-cancel" disabled={saving} onClick={onCancel}>
           Cancel
         </button>
-        <button
-          className="dash-editbar-btn dash-editbar-icon"
-          type="button"
-          data-testid="dash-undo"
-          aria-label="Undo"
-          title="Undo (Ctrl+Z)"
-          disabled={saving || !canUndo}
-          onClick={onUndo}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
       </div>
       <button
         className="dash-editbar-add"
@@ -86,6 +66,8 @@ export function DashboardEditDock({
         <DashboardEditMenu
           saving={saving}
           canShareOrg={canShareOrg}
+          canUndo={canUndo}
+          onUndo={onUndo}
           canRedo={canRedo}
           onRedo={onRedo}
           onTidy={onTidy}
@@ -104,6 +86,8 @@ export function DashboardEditDock({
 function DashboardEditMenu({
   saving,
   canShareOrg,
+  canUndo,
+  onUndo,
   canRedo,
   onRedo,
   onTidy,
@@ -113,6 +97,8 @@ function DashboardEditMenu({
 }: {
   saving: boolean;
   canShareOrg: boolean;
+  canUndo: boolean;
+  onUndo: () => void;
   canRedo: boolean;
   onRedo: () => void;
   onTidy: () => void;
@@ -167,6 +153,7 @@ function DashboardEditMenu({
         className="dash-editbar-btn dash-editbar-icon"
         type="button"
         data-testid="dash-edit-more"
+        disabled={saving}
         aria-label="More edit options"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -176,6 +163,10 @@ function DashboardEditMenu({
       </button>
       {open ? (
         <div className="dash-editbar-popover" role="menu" aria-label="More edit options">
+          <button type="button" role="menuitem" data-testid="dash-undo" disabled={saving || !canUndo} onClick={pick(onUndo)}>
+            <strong>Undo</strong>
+            <span>Take back the last change</span>
+          </button>
           <button type="button" role="menuitem" data-testid="dash-redo" disabled={saving || !canRedo} onClick={pick(onRedo)}>
             <strong>Redo</strong>
             <span>Put back what Undo took away (Ctrl+Shift+Z)</span>
@@ -184,7 +175,7 @@ function DashboardEditMenu({
             <strong>Snap &amp; tidy</strong>
             <span>Pack every card up and left, the way Home shows them</span>
           </button>
-          <button type="button" role="menuitem" data-testid="dash-preview" onClick={pick(onPreview)}>
+          <button type="button" role="menuitem" data-testid="dash-preview" disabled={saving} onClick={pick(onPreview)}>
             <strong>Preview</strong>
             <span>See Home without the edit controls</span>
           </button>
@@ -222,7 +213,7 @@ export function DashboardPreviewDock({
 }) {
   return (
     <div className="dash-editbar dash-previewbar" role="toolbar" aria-label="Previewing unsaved changes">
-      <button className="dash-editbar-btn" type="button" data-testid="dash-preview-back" onClick={onBack}>
+      <button className="dash-editbar-btn" type="button" data-testid="dash-preview-back" disabled={saving} onClick={onBack}>
         Back to edit
       </button>
       <span className="dash-previewbar-note">Previewing unsaved changes</span>

@@ -232,7 +232,8 @@
   line-height: 1.65;
 }
 
-.ds-install li {
+.ds-page .ds-install li {
+  color: var(--ink);
   margin-bottom: 5px;
 }
 
@@ -354,15 +355,18 @@
 
 /* The actual download reads as the action within its step: accent-outlined, not filled.
    Every step has one, and sixteen solid blue buttons down one page was a wall. */
-.ds-link-primary {
+.ds-page .ds-link-primary {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
   background: color-mix(in srgb, var(--accent) 7%, var(--surface));
-  color: var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+  transition: border-color .15s ease;
 }
 
-.ds-link-primary:hover {
+.ds-page .ds-link-primary:hover {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--ink);
+  text-decoration: underline;
 }
 
 @media (max-width: 900px) {

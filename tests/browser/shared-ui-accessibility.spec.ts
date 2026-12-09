@@ -38,6 +38,7 @@ for (const width of [1280, 390]) {
     await expect(searchPalette(page)).toBeVisible();
     await checkAccessibility(page, testInfo, "search-palette");
     if (width < 1100) {
+      await searchPalette(page).getByText("Pinned tools", { exact: true }).click();
       await searchPalette(page).getByRole("button", { name: "Edit", exact: true }).click();
     } else {
       await page.keyboard.press("Escape");

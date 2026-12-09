@@ -2,11 +2,13 @@ import { z } from "zod";
 import { OFFICIAL_COMPARISON_MODES } from "@vantage/scouting/official-fields";
 import { isVisibleWhen, type VisibleWhen } from "@vantage/scouting/visibility";
 import { ANSWER_KIND_OPTIONS, STRATEGY_ROLE_OPTIONS, type DraftQuestion } from "./form-builder";
+import { MAX_FORM_FIELDS, scoutSchemaDefinitionShape } from "./schema-publication";
 
 export type FormEditorScope = { userId: string; orgId: string; year: number; type: "match" | "pit" };
 const text = z.string().max(20_000);
 const question = z.object({
   id: z.string().min(1).max(200), key: z.string().max(200).optional(), label: text,
+  sourceField: scoutSchemaDefinitionShape.shape.fields.element.optional(),
   kind: z.custom<DraftQuestion["kind"]>(value => ANSWER_KIND_OPTIONS.some(option => option.kind === value) || value === "robot_image"),
   required: z.boolean(), optionsText: text,
   role: z.custom<DraftQuestion["role"]>(value => STRATEGY_ROLE_OPTIONS.some(option => option.role === value)),
@@ -25,11 +27,12 @@ const question = z.object({
 const record = z.object({
   format: z.literal(1), userId: z.string().min(1), orgId: z.string().min(1), year: z.number().int().min(1992).max(2100),
   type: z.enum(["match", "pit"]), editorId: z.string().uuid(), savedAt: z.string().datetime(),
-  baseSchemaId: z.string().nullable(), title: z.string().max(200), questions: z.array(question).max(200), acknowledgeBudget: z.boolean(),
+  baseSchemaId: z.string().nullable(), title: z.string().max(200), questions: z.array(question).max(MAX_FORM_FIELDS), acknowledgeBudget: z.boolean(),
 });
 export type FormEditorDraft = z.infer<typeof record>;
 export type DraftStorage = Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">;
-const MAX_CHARS = 262_144;
+// A draft may now hold its old editable data plus the original version's fields.
+const MAX_CHARS = 2 * 262_144;
 export function formEditorPrefix(scope: FormEditorScope): string {
   return `vantage:form-editor:v1:${[scope.userId, scope.orgId, scope.year, scope.type].map(value => encodeURIComponent(String(value))).join(":")}:`;
 }

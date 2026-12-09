@@ -39,9 +39,11 @@
   min-height: 44px;
 }
 
-.page-toolbar-actions .page-options > summary:hover,
 .page-toolbar-actions .page-options[open] > summary {
   background: var(--surface-2);
+}
+@media (hover: hover) and (pointer: fine) {
+  .page-toolbar-actions .page-options > summary:hover { background: var(--surface-2); }
 }
 
 .page-toolbar kbd {

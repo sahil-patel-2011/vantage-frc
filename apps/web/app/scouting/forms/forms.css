@@ -8,7 +8,7 @@
   border-color: color-mix(in srgb, #16a34a 40%, var(--line));
   background: color-mix(in srgb, #16a34a 7%, var(--surface));
 }
-.sfb-document-actions:is([data-tone="ready"], [data-tone="published"]) .sfb-action-status strong { color: #15803d; }
+.sfb-document-actions:is([data-tone="ready"], [data-tone="published"]) .sfb-action-status strong { color: var(--positive); }
 @media (max-width: 720px) {
   .sfb-document-actions { position: fixed; top: auto; bottom: max(12px, env(safe-area-inset-bottom)); left: 12px; right: 12px; margin: 0; flex-wrap: wrap; padding: 12px; }
   /*
@@ -125,6 +125,7 @@
 .sfb-edit-tools > label { display: grid; gap: 6px; flex: 1 1 220px; min-width: 0; color: var(--muted); font-size: 13px; }
 .sfb-edit-tools select { min-height: 44px; width: 100%; min-width: 0; max-width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--surface); color: var(--ink); font: inherit; }
 .sfb-edit-tools select:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.sfb-template-summary { flex: 1 1 100%; margin: 0; font-size: 13px; line-height: 1.5; }
 
 .sfb-question {
   display: grid;

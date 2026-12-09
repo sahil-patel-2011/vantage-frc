@@ -82,7 +82,7 @@ describe("Lineup Soft-UI metrics", () => {
 
   it("builds scout-now links via hubHref", () => {
     expect(lineupScoutNowHref("org-1", "2026casj_qm1", "frc254")).toBe(
-      "/competition?tab=scouting&orgId=org-1&matchKey=2026casj_qm1&teamKey=frc254",
+      "/competition?tab=scouting&orgId=org-1&matchKey=2026casj_qm1&teamKey=frc254&eventKey=2026casj",
     );
   });
 });

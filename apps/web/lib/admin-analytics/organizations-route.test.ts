@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
   converted: [] as string[],
   deleteError: null as unknown,
   rotated: true,
+  fresh:true, stepped:true, operator:true,
 }));
 vi.mock("../marketing/waitlist", () => ({
   waitlistBackend: () => "memory",
@@ -41,9 +42,10 @@ vi.mock("../provisioning/owner-defaults", () => ({
   }),
 }));
 vi.mock("@vantage/core", () => ({
-  auth: { api: { getSession: async () => ({ user: { id: ADMIN }, session: { id: "session-1" } }) } },
-  assertPlatformAdmin: async () => undefined,
-  assertPlatformPrivilegeMfa: async () => ({ bootstrap: true }),
+  auth: { api: { getSession: async () => ({ user: { id: ADMIN }, session: { id: "session-1",createdAt:new Date(Date.now()-(state.fresh?0:172800000)) } }) } },
+  PlatformAdminRequiredError:class extends Error {},
+  assertPlatformAdmin: async () => {if(!state.operator)throw new Error("Platform administrator access required");},
+  assertPlatformPrivilegeMfa: async () => {if(!state.stepped)throw new Error("Authenticator step-up is required for this privileged action");return { bootstrap:true };},
   createOrganizationAsPlatformAdmin: async () => ORG,
   createInviteToken: () => ({ token: "t".repeat(43), tokenHash: "hash" }),
   deliverInviteEmail: async () => ({ emailSent: false, delivery: "unconfigured" }),
@@ -192,6 +194,7 @@ describe("PATCH /api/admin/organizations owner link", () => {
 
 describe("DELETE /api/admin/organizations", () => {
   beforeEach(() => {
+    state.fresh=true;state.stepped=true;state.operator=true;
     state.queries = [];
     state.deleteError = null;
   });
@@ -209,6 +212,18 @@ describe("DELETE /api/admin/organizations", () => {
     const response = await remove("1 ");
     expect(response.status).toBe(200);
     expect(state.queries.find((query) => query.sql.includes("delete_team"))?.params).toEqual([ORG, "1"]);
+  });
+  it("requires both a recent sign-in and the operator's authenticator gate before deletion",async()=>{
+    state.fresh=false;
+    const stale=await remove("1");expect(stale.status).toBe(403);expect((await stale.json()).code).toBe("reauth_required");
+    state.fresh=true;state.stepped=false;
+    const unverified=await remove("1");expect(unverified.status).toBe(403);expect((await unverified.json()).code).toBe("mfa_required");
+    expect(state.queries.some(q=>q.sql.includes("delete_team"))).toBe(false);
+  });
+  it("does not expose the operator deletion route to an ordinary account",async()=>{
+    state.operator=false;
+    expect((await remove("1")).status).toBe(404);
+    expect(state.queries.some(q=>q.sql.includes("delete_team"))).toBe(false);
   });
 
   it("explains a refusal instead of passing database text through", async () => {

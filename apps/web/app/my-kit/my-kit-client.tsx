@@ -218,7 +218,7 @@ export default function MyKitClient() {
       <Shell
         state={shell}
         loading={
-          <div aria-busy="true" aria-label="Loading My Kit">
+          <div role="status" aria-busy="true" aria-label="Loading My Kit">
             <SoftBlockSkeleton lines={6} />
           </div>
         }

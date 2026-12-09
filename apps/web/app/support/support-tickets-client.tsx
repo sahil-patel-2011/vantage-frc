@@ -8,10 +8,8 @@ import { FEATURE_API_TIMEOUT_MS } from "../../lib/nav/resolve-org";
 import { getFeatureSnapshot, putFeatureSnapshot } from "../../lib/offline/feature-cache";
 import { classifyLoadFailure, loadFailureCopy } from "../../lib/ui/load-failure";
 import {
-  SUPPORT_RELATED_INCLUDE,
   statusLabel,
   summarizeSupportTickets,
-  supportNextActions,
   supportRelatedLinks,
   supportStatusTone,
   ticketAwaitsReply,
@@ -46,44 +44,17 @@ async function persistSupportSnapshot(orgHint: string, data: SupportTicketMember
   }
 }
 
-function SupportRelated({ orgId }: { orgId?: string | null }) {
-  const links = supportRelatedLinks(orgId, { include: [...SUPPORT_RELATED_INCLUDE] });
+function SupportResources({ orgId }: { orgId: string | null }) {
+  const links = supportRelatedLinks(orgId, { active: orgId ? undefined : "workspace" });
   return (
-    <nav className="product-hub-related support-tickets-related" aria-label="Related account tools">
-      {links.map((link) => (
-        <a key={link.href} href={link.href}>{link.label}</a>
-      ))}
-    </nav>
-  );
-}
-
-function NextActions({
-  orgId,
-  ticketCount,
-  awaitingReply,
-}: {
-  orgId?: string | null;
-  ticketCount: number;
-  awaitingReply: number;
-}) {
-  const actions = supportNextActions({ orgId, ticketCount, awaitingReply });
-  return (
-    <section className="support-tickets-next-actions app-card soft-panel" aria-label="Next actions">
-      <header>
-        <h2>Next actions</h2>
-        <p>Each one opens the page where you finish the work.</p>
-      </header>
-      <ol>
-        {actions.map((action) => (
-          <li key={action.id} className={action.primary ? "primary" : undefined}>
-            <a className="edc-next-action" href={action.href}>
-              <strong>{action.label}</strong>
-              <span>{action.detail}</span>
-            </a>
-          </li>
+    <details className="support-resources">
+      <summary data-disclosure>Manual and account links</summary>
+      <nav aria-label="Manual and account links">
+        {links.map((link) => (
+          <a key={link.id} href={link.href}>{link.label}</a>
         ))}
-      </ol>
-    </section>
+      </nav>
+    </details>
   );
 }
 
@@ -232,11 +203,7 @@ export default function SupportTicketsClient() {
       : null;
     return (
       <main className="module-page support-tickets-page">
-        <PageHeader
-          navPath="/support"
-          title="Support"
-          description="Tell the Vantage platform owner when something breaks."
-        />
+        <PageHeader title="Support" />
         <OfflineBanner feature="Support" fromCache={fromCache} cachedAt={cachedAt} />
         <EmptyState
           soft
@@ -262,25 +229,20 @@ export default function SupportTicketsClient() {
   if (view.status === "setup_required") {
     return (
       <main className="module-page support-tickets-page">
-        <PageHeader
-          navPath="/support"
-          title="Support"
-          description="Platform tickets need an active team. Legacy /help redirects here."
-        >
-          <SupportRelated orgId={view.orgId} />
-        </PageHeader>
+        <PageHeader title="Support" />
         <OfflineBanner feature="Support" fromCache={fromCache} cachedAt={cachedAt} />
         <EmptyState
           soft
           badge="Needs setup"
           badgeTone="setup"
-          title={view.message ?? "Choose your team."}
-          description="Choose your team, then return here to submit a real ticket."
+          title="Choose your team"
+          description={view.message ?? "You need an active team to send a support ticket."}
         >
           <Button as="a" variant="primary" href="/workspace">
             Choose your team
           </Button>
         </EmptyState>
+        <SupportResources orgId={null} />
       </main>
     );
   }
@@ -296,22 +258,16 @@ export default function SupportTicketsClient() {
   return (
     <main className="module-page support-tickets-page">
       <PageHeader
-        navPath="/support"
         title="Support"
-        description="Tell the Vantage platform owner when something breaks. You’ll see your tickets and any reply here. Legacy /help redirects here."
+        description="Send a question to Vantage support and follow the reply here."
       >
-        <div className="support-tickets-header-actions">
-          <Button as="a" variant="secondary" href="/account">
-            Account
+        {summary.total > 0 ? (
+          <Button as="a" variant="ghost" href="#support-ticket-list">
+            View your tickets ({summary.total})
           </Button>
-          <Button as="a" variant="secondary" href="/account?tab=notifications">
-            Notification prefs
-          </Button>
-        </div>
+        ) : null}
       </PageHeader>
       <OfflineBanner feature="Support" fromCache={fromCache} cachedAt={cachedAt} />
-
-      <SupportRelated orgId={view.orgId} />
 
       {error ? (
         <p {...staleCopyProps(error, "support-tickets-error")}>
@@ -323,12 +279,6 @@ export default function SupportTicketsClient() {
           {message}
         </p>
       ) : null}
-
-      <NextActions
-        orgId={view.orgId}
-        ticketCount={summary.total}
-        awaitingReply={summary.awaitingReply}
-      />
 
       <section className="soft-panel support-tickets-form-panel" id="support-new-ticket">
         <h2>New ticket</h2>
@@ -364,24 +314,22 @@ export default function SupportTicketsClient() {
         </form>
       </section>
 
-      <section className="soft-panel" id="support-ticket-list" aria-labelledby="support-ticket-list-title">
+      <section className="soft-panel" id="support-ticket-list" tabIndex={-1} aria-labelledby="support-ticket-list-title">
         <header className="support-tickets-list-header">
           <div>
             <h2 id="support-ticket-list-title">Your tickets</h2>
-            <p className="app-muted">
-              {summary.total === 0
-                ? "No tickets yet — nothing is pre-filled."
-                : [
+            {summary.total > 0 ? (
+              <p className="app-muted">
+                {[
                     `${summary.total} total`,
                     summary.awaitingReply > 0 ? `${summary.awaitingReply} awaiting reply` : null,
                     summary.open + summary.inProgress > 0
                       ? `${summary.open + summary.inProgress} open`
                       : null,
                     summary.resolved > 0 ? `${summary.resolved} resolved` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-            </p>
+                ].filter(Boolean).join(" · ")}
+              </p>
+            ) : null}
           </div>
         </header>
         {view.tickets.length === 0 ? (
@@ -398,6 +346,7 @@ export default function SupportTicketsClient() {
           </ul>
         )}
       </section>
+      <SupportResources orgId={view.orgId} />
     </main>
   );
 }

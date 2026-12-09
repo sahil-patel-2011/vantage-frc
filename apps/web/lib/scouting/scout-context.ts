@@ -10,9 +10,10 @@
  * and the next match are left out rather than guessed. Pure, so it is tested.
  */
 
-import { matchLabel, orderedSchedule, type ScheduleMatch } from "./next-match";
+import { matchCard, matchLabel, orderedSchedule, type ScheduleMatch } from "./next-match";
 import { nextAssignedTarget, type SteppableAssignment } from "./next-assignment";
 import { describeMatchKey } from "./scout-target";
+import { scheduledStationKeys } from "./scheduled-stations";
 
 export type RobotStation = { alliance: "red" | "blue"; station: 1 | 2 | 3 };
 
@@ -47,11 +48,10 @@ export function stationLabel(slot: RobotStation | null): string | null {
 /** Where a robot stands in a match, from the published alliances. */
 export function robotStation(match: ScheduleMatch | undefined, teamKey: string): RobotStation | null {
   if (!match || !teamKey) return null;
-  const red = match.redAlliance?.teamKeys ?? [];
-  const blue = match.blueAlliance?.teamKeys ?? [];
-  const inRed = red.slice(0, 3).indexOf(teamKey);
+  const index = (alliance: unknown) => scheduledStationKeys(alliance).findIndex(team => team.toLowerCase() === teamKey.toLowerCase());
+  const inRed = index(match.redAlliance);
   if (inRed >= 0) return { alliance: "red", station: (inRed + 1) as 1 | 2 | 3 };
-  const inBlue = blue.slice(0, 3).indexOf(teamKey);
+  const inBlue = index(match.blueAlliance);
   if (inBlue >= 0) return { alliance: "blue", station: (inBlue + 1) as 1 | 2 | 3 };
   return null;
 }
@@ -127,27 +127,17 @@ export function nextScoutTarget(input: {
   const done = (matchKey: string, teamKey: string) => teamKey === input.ownTeamKey || alreadyDone(matchKey, teamKey);
   // The same station in the next match, unless this scout already has that robot; then another
   // robot in that match they have not done (same alliance first), then the match after.
-  for (const next of schedule.slice(index + 1)) {
-    const own = slot ? next[slot.alliance === "red" ? "redAlliance" : "blueAlliance"]?.teamKeys ?? [] : [];
-    const sameStation = slot ? own[slot.station - 1] : undefined;
-    if (slot && sameStation && !done(next.matchKey, sameStation)) {
-      return {
-        matchKey: next.matchKey,
-        teamKey: sameStation,
-        matchLabel: matchLabel(next),
-        stationLabel: stationLabel(slot),
-        reason: "station",
-      };
-    }
-    if (!slot) break;
-    const other = slot.alliance === "red" ? next.blueAlliance?.teamKeys ?? [] : next.redAlliance?.teamKeys ?? [];
-    const open = [...own, ...other].find((teamKey) => teamKey && !done(next.matchKey, teamKey));
+  for (let at = index + 1; slot && at < schedule.length; at++) {
+    const next = schedule[at]!;
+    const robots = matchCard(schedule, at, [], [])!.robots.filter(robot => !done(next.matchKey, robot.teamKey));
+    const open = robots.find(robot => robot.alliance === slot.alliance && robot.station === slot.station) ??
+      robots.find(robot => robot.alliance === slot.alliance) ?? robots[0];
     if (open) {
       return {
         matchKey: next.matchKey,
-        teamKey: open,
+        teamKey: open.teamKey,
         matchLabel: matchLabel(next),
-        stationLabel: stationLabel(robotStation(next, open)),
+        stationLabel: stationLabel(open),
         reason: "station",
       };
     }

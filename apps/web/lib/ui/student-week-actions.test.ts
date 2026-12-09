@@ -63,7 +63,7 @@ describe("student-week action path", () => {
     expect(ready).not.toMatch(/The Blue Alliance|Connect TBA/);
     const client = readFileSync(join(WEB, "app/scouting/scouting-client.tsx"), "utf8");
     // Every live load goes through cacheLiveScouting, which writes the offline event and the snapshot.
-    expect(client).toMatch(/cacheLiveScouting\(orgId, (?:fresh|data|body)\)/);
+    expect(client).toMatch(/cacheLiveScouting\(orgId, (?:fresh|data|body), requestedEventKey\)/);
     const liveCache = readFileSync(join(WEB, "lib/scouting/live-cache.ts"), "utf8");
     expect(liveCache).toMatch(/persistScoutingSnapshot\(orgId, data\)/);
     const persistence = readFileSync(join(WEB, "lib/scouting/snapshot.ts"), "utf8");

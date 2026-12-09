@@ -19,13 +19,13 @@ import type { MatchChecklistView } from "../../lib/match-checklist/compute-match
 import {
   MATCH_CHECKLIST_RELATED_INCLUDE,
   formatItemProgress,
-  matchChecklistNextActions,
   shouldShowSummaryTiles,
   summaryHasTimingEvidence,
 } from "../../lib/match-checklist/match-checklist-related";
 import type { ChecklistItem, MatchChecklistRun } from "../../lib/match-checklist/types";
 import { FEATURE_API_TIMEOUT_MS } from "../../lib/nav/resolve-org";
 import { scoutEventLabel } from "../../lib/scouting/scouting-related";
+import { openChecklistFor } from "./open-checklist";
 import "./match-checklist.css";
 
 type LiveView = Extract<MatchChecklistView, { status: "live" }>;
@@ -100,24 +100,19 @@ export default function MatchChecklistClient({ embedded = false }: { embedded?: 
 
   const mutate = useCallback(
     async (payload: Record<string, unknown>) => {
-      if (!orgId || busy) return;
-      if (isBrowserOffline()) {
-        const action = typeof payload.action === "string" ? payload.action : "";
-        if (action === "toggle-item" || action === "start-run") {
-          await queueProductWrite({
-            feature: "pit_checklist",
-            orgId,
-            payload: { orgId, ...payload },
-          });
-          setError(QUEUED_ON_DEVICE);
-          return;
-        }
-        setError("You're offline — that change needs a connection.");
-        return;
-      }
+      if (!orgId || busy) return false;
       setBusy(true);
       setError("");
       try {
+        if (isBrowserOffline()) {
+          if (payload.action !== "toggle-item" && payload.action !== "start-run") {
+            setError("You're offline — that change needs a connection.");
+            return false;
+          }
+          await queueProductWrite({ feature: "pit_checklist", orgId, payload: { orgId, ...payload } });
+          setError(QUEUED_ON_DEVICE);
+          return true;
+        }
         const response = await fetch("/api/match-checklist", {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -127,12 +122,14 @@ export default function MatchChecklistClient({ embedded = false }: { embedded?: 
         const data = (await response.json()) as MatchChecklistView | { error?: string };
         if (!response.ok || !("status" in data)) {
           setError("error" in data && data.error ? data.error : "That didn't go through. Check your connection and try again.");
-          return;
+          return false;
         }
         setView(data);
-        if (orgId) await putFeatureSnapshot("match-checklist", orgId, data);
+        void putFeatureSnapshot("match-checklist", orgId, data).catch(() => undefined);
+        return true;
       } catch {
-        setError("Network error — please try again.");
+        setError("Couldn't save this checklist change. Please try again.");
+        return false;
       } finally {
         setBusy(false);
       }
@@ -155,12 +152,6 @@ export default function MatchChecklistClient({ embedded = false }: { embedded?: 
       include={[...MATCH_CHECKLIST_RELATED_INCLUDE]}
     />
   );
-  const nextActions = matchChecklistNextActions({
-    orgId,
-    runs: view?.status === "live" ? view.runs : [],
-    upcomingMatches: view?.status === "live" ? view.upcomingMatches : [],
-  });
-
   if (!view) {
     const copy = fetchFailed
       ? loadFailureCopy(
@@ -244,46 +235,20 @@ export default function MatchChecklistClient({ embedded = false }: { embedded?: 
         </EmptyState>
       ) : (
         <div className="mcl-stack">
-          {shouldShowSummaryTiles(view.summary) ? <SummaryTiles view={view} /> : null}
-          {view.runs.length > 0 ? <NextActionsPanel actions={nextActions} /> : null}
           <StartRunForm
             busy={busy}
             mutate={mutate}
             teamNumber={view.teamNumber}
             upcomingMatches={view.upcomingMatches}
+            runs={view.runs}
             activeEventKey={view.activeEventKey}
             activeEventName={view.activeEventName}
           />
           <RunList view={view} busy={busy} mutate={mutate} />
+          {shouldShowSummaryTiles(view.summary) ? <SummaryTiles view={view} /> : null}
         </div>
       )}
     </Root>
-  );
-}
-
-function NextActionsPanel({
-  actions,
-}: {
-  actions: ReturnType<typeof matchChecklistNextActions>;
-}) {
-  if (actions.length === 0) return null;
-  return (
-    <Panel className="mcl-next-actions">
-      <header>
-        <h2>Next actions</h2>
-        <p>Real event paths only — checklist progress stays blank until you check items.</p>
-      </header>
-      <ol>
-        {actions.map((action) => (
-          <li key={action.id} className={action.primary ? "primary" : undefined}>
-            <a className="edc-next-action" href={action.href}>
-              <strong>{action.label}</strong>
-              <span>{action.detail}</span>
-            </a>
-          </li>
-        ))}
-      </ol>
-    </Panel>
   );
 }
 
@@ -322,13 +287,15 @@ function StartRunForm({
   mutate,
   teamNumber,
   upcomingMatches,
+  runs,
   activeEventKey,
   activeEventName,
 }: {
   busy: boolean;
-  mutate: (payload: Record<string, unknown>) => void;
+  mutate: (payload: Record<string, unknown>) => Promise<boolean>;
   teamNumber: number | null;
   upcomingMatches: LiveView["upcomingMatches"];
+  runs: MatchChecklistRun[];
   activeEventKey: string | null;
   activeEventName: string | null;
 }) {
@@ -342,6 +309,7 @@ function StartRunForm({
   const lockedLabel = lockedEvent
     ? scoutEventLabel({ eventName: activeEventName, eventKey: lockedEvent })
     : null;
+  const nextRun = next && openChecklistFor(runs, next, teamNumber);
   const startFor = (match: LiveView["upcomingMatches"][number]) =>
     mutate({ action: "start-run", matchLabel: match.label, eventKey: match.eventKey, teamNumber: teamNumber ?? undefined });
 
@@ -349,27 +317,28 @@ function StartRunForm({
   const manual = (
     <form
       className="mcl-start-manual"
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
         event.preventDefault();
         if (!form.matchLabel.trim()) return;
-        mutate({
+        const saved = await mutate({
           action: "start-run",
           matchLabel: form.matchLabel,
           eventKey: lockedEvent || undefined,
           teamNumber: form.teamNumber ? Number(form.teamNumber) : teamNumber ?? undefined,
         });
-        setForm(empty);
+        if (saved) setForm(empty);
       }}
     >
       <FormGrid min={160}>
         <FormRow label="Match">
-          <input value={form.matchLabel} onChange={set("matchLabel")} placeholder="Qual 12" required />
+          <input value={form.matchLabel} onChange={set("matchLabel")} disabled={busy} placeholder="Qual 12" required />
         </FormRow>
         <FormRow label="Robot (team #)">
           <input
             type="number"
             min={1}
             inputMode="numeric"
+            disabled={busy}
             value={form.teamNumber}
             onChange={set("teamNumber")}
             placeholder={teamNumber != null ? `${teamNumber} (ours)` : ""}
@@ -398,32 +367,40 @@ function StartRunForm({
           </p>
         )}
       </div>
-      {next ? (
+      {next && nextRun ? (
+        <div className="mcl-start-actions">
+          <Button as="a" variant="primary" href={`#mcl-run-${nextRun.id}`}>
+            Continue checklist for {next.label}
+          </Button>
+        </div>
+      ) : next ? (
         <div className="mcl-start-actions">
           <Button variant="primary" type="button" disabled={busy} onClick={() => startFor(next)}>
             {busy ? "Working…" : `Start checklist for ${next.label}`}
           </Button>
         </div>
       ) : null}
-      {later.length > 0 ? (
-        <div className="mcl-upcoming" role="group" aria-label="Later matches">
-          <span className="mcl-start-hint">Or a later match:</span>
-          {later.map((match) => (
-            <button
-              key={match.matchKey}
-              type="button"
-              className={`mcl-upcoming-chip ${match.bumperColor}`}
-              disabled={busy}
-              onClick={() => startFor(match)}
-            >
-              {match.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
       {next ? (
         <details className="mcl-start-other">
           <summary data-disclosure>Different match or robot</summary>
+          {later.length > 0 ? (
+            <div className="mcl-upcoming" role="group" aria-label="Later matches">
+              <span className="mcl-start-hint">Later matches:</span>
+              {later.map((match) => {
+                const run = openChecklistFor(runs, match, teamNumber);
+                return run ? (
+                  <a key={match.matchKey} className={`mcl-upcoming-chip ${match.bumperColor}`} href={`#mcl-run-${run.id}`}>
+                    Continue {match.label}
+                  </a>
+                ) : (
+                  <button key={match.matchKey} type="button" className={`mcl-upcoming-chip ${match.bumperColor}`}
+                    disabled={busy} onClick={() => startFor(match)}>
+                    {match.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
           {manual}
         </details>
       ) : (
@@ -516,7 +493,8 @@ function RunCard({
   const progress = formatItemProgress(run.items);
 
   return (
-    <article className={["mcl-run", run.allDone ? "is-ready" : "is-open"].join(" ")}>
+    <article id={`mcl-run-${run.id}`} tabIndex={-1} aria-labelledby={`mcl-title-${run.id}`}
+      className={["mcl-run", run.allDone ? "is-ready" : "is-open"].join(" ")}>
       <header className="mcl-run-top">
         <div className="mcl-run-who">
           <div className="mcl-badges">
@@ -533,7 +511,7 @@ function RunCard({
               {formatElapsed(elapsed)}
             </span>
           </div>
-          <h3>{run.matchLabel}</h3>
+          <h3 id={`mcl-title-${run.id}`}>{run.matchLabel}</h3>
           <span className="mcl-run-meta">
             {run.eventKey
               ? `${scoutEventLabel({

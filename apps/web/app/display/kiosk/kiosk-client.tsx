@@ -1,7 +1,7 @@
 "use client";
 
 import "../../product-styles";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   PRESET_WIDGETS,
   fieldAwareClock,
@@ -17,9 +17,13 @@ import {
   type DisplayWidget,
 } from "../../../lib/display";
 import { kioskBrandLine, kioskHeroSplit } from "../../../lib/display/kiosk-view";
-import { type DisplayMatchIntel, toDisplayMatchIntel } from "../../../lib/display/match-intel";
+import { useMatchBoardIntel } from "../use-match-board-intel";
+import { MatchWall } from "./match-wall";
+import { useBoardSnapshot } from "../use-board-snapshot";
 import { predictionWinDisplay } from "../../../lib/strategy/prediction-display";
 import { KioskPanel } from "./kiosk-panels";
+import { boardWallTheme } from "../../../lib/display/widget-layout";
+import { useVisibleClock } from "../use-visible-clock";
 
 export default function KioskClient({
   params,
@@ -28,86 +32,25 @@ export default function KioskClient({
   params: { orgId?: string; boardId?: string; token?: string };
   mode?: "kiosk" | "pit";
 }) {
-  const [data, setData] = useState<DisplaySnapshot | null>(null);
-  const [error, setError] = useState("");
+  const { data, error, refresh } = useBoardSnapshot<DisplaySnapshot>("/api/display/snapshot", params);
   const [online, setOnline] = useState(true);
-  const [now, setNow] = useState(() => Date.now());
+  const isWall = Boolean(data?.board.widgets?.some(widget => widget.type === "pit_stream"));
+  const now = useVisibleClock(Boolean(data?.nextMatch) && !isWall);
   const [chromeVisible, setChromeVisible] = useState(mode !== "pit");
-  const [intel, setIntel] = useState<DisplayMatchIntel | null>(null);
-
-  // What the team already knows about the next match (opponent tendencies from scouting),
-  // for the lineup and the Team intel panel. Fetched when the next match changes.
   const nextMatch = data?.nextMatch ?? null;
-  const nextMatchKey = nextMatch?.matchKey ?? null;
   const ownKey = data?.organization?.teamNumber ? `frc${data.organization.teamNumber}` : null;
-  useEffect(() => {
-    if (!nextMatchKey || !nextMatch) {
-      setIntel(null);
-      return;
-    }
-    const access = params.token
-      ? `token=${encodeURIComponent(params.token)}`
-      : params.orgId
-        ? `orgId=${encodeURIComponent(params.orgId)}`
-        : "";
-    if (!access) return;
-    let active = true;
-    void fetch(`/api/display/intel?matchKey=${encodeURIComponent(nextMatchKey)}&${access}`, { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((body: { intel?: unknown } | null) => {
-        if (!active) return;
-        setIntel(
-          toDisplayMatchIntel((body?.intel ?? null) as Parameters<typeof toDisplayMatchIntel>[0], ownKey, {
-            red: nextMatch.redAlliance?.teamKeys ?? [],
-            blue: nextMatch.blueAlliance?.teamKeys ?? [],
-          }),
-        );
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-    // nextMatch is read through nextMatchKey; refetching on every 30s snapshot would be noise.
-  }, [nextMatchKey, ownKey, params.token, params.orgId]);
-
-  const refresh = useCallback(async () => {
-    if (!params.token && !(params.orgId && params.boardId)) {
-      setError("This screen's link is incomplete. Open Pit TV on a signed-in computer and use the link it gives you for this board.");
-      return;
-    }
-    const query = params.token
-      ? `token=${encodeURIComponent(params.token)}`
-      : `orgId=${encodeURIComponent(params.orgId!)}&boardId=${encodeURIComponent(params.boardId!)}`;
-    try {
-      const response = await fetch(`/api/display/snapshot?${query}`, { cache: "no-store" });
-      const payload = (await response.json()) as DisplaySnapshot & { error?: string };
-      if (!response.ok) throw new Error(payload.error || "Display unavailable");
-      if (!payload.board) throw new Error("Display board not found");
-      setData(payload);
-      setError("");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Display offline");
-    }
-  }, [params]);
+  const { intel, forecast } = useMatchBoardIntel(params, nextMatch, ownKey, data?.updatedAt);
 
   useEffect(() => {
-    void refresh();
-    const clock = setInterval(() => setNow(Date.now()), 1000);
-    const live = setInterval(() => {
-      if (document.visibilityState === "hidden") return;
-      void refresh();
-    }, 30_000);
     const status = () => setOnline(navigator.onLine);
     status();
     addEventListener("online", status);
     addEventListener("offline", status);
     return () => {
-      clearInterval(clock);
-      clearInterval(live);
       removeEventListener("online", status);
       removeEventListener("offline", status);
     };
-  }, [refresh]);
+  }, []);
 
   useEffect(() => {
     if (mode !== "pit" || !chromeVisible) return;
@@ -165,7 +108,9 @@ export default function KioskClient({
 
   return (
     <main
+      data-wall-theme={isWall ? boardWallTheme(data.board.widgets) : undefined}
       className={`display-kiosk preset-${data.board.preset}${heroBoard ? " has-hero" : ""}${mode === "pit" ? " display-kiosk-pit" : ""}${mode === "pit" && chromeVisible ? " is-chrome" : ""}`}
+      onKeyDown={() => { if (mode === "pit") setChromeVisible(true); }}
       onPointerDown={() => {
         if (mode === "pit") setChromeVisible(true);
       }}
@@ -176,7 +121,7 @@ export default function KioskClient({
           <strong>{kioskBrandLine(data.organization, eventName)}</strong>
         </div>
         <div className={`kiosk-status ${online ? "online" : "offline"}`}>
-          {online ? "CONNECTED" : "OFFLINE · LAST DATA"}
+          {!online ? "Offline · last data" : error ? "Last saved data" : "Connected"}
         </div>
         <div className="kiosk-controls">
           <button type="button" onClick={() => void document.documentElement.requestFullscreen?.()}>
@@ -193,10 +138,12 @@ export default function KioskClient({
           <span>{eventName ?? "No event set yet"}</span>
           <h1>{data.board.name}</h1>
         </div>
-        <time dateTime={data.updatedAt}>Updated {new Date(data.updatedAt).toLocaleTimeString()}</time>
+        <time dateTime={data.updatedAt}>{error || !online ? "Last copy · queue may have changed · " : "Updated "}{new Date(data.updatedAt).toLocaleTimeString()}</time>
       </section>
 
-      {heroBoard ? (
+      {isWall ? (
+        <MatchWall widgets={boardWidgets} data={data} intel={intel} forecast={forecast} />
+      ) : heroBoard ? (
         <section className={`display-kiosk-hero${rest.length ? "" : " is-single"}`} aria-label="Board panels">
           {hero ? (
             <KioskPanel
@@ -204,6 +151,7 @@ export default function KioskClient({
               data={data}
               now={now}
               intel={intel}
+              forecast={forecast}
               hero
               showTags={!rest.some((widget) => String(widget.type) === "team_intel")}
             />
@@ -211,7 +159,7 @@ export default function KioskClient({
           {rest.length ? (
             <div className="display-kiosk-stack" data-count={rest.length}>
               {rest.map((widget, index) => (
-                <KioskPanel key={`${widget.type}-${index}`} type={String(widget.type)} data={data} now={now} intel={intel} hero={false} />
+                <KioskPanel key={`${widget.type}-${index}`} type={String(widget.type)} data={data} now={now} intel={intel} forecast={forecast} hero={false} />
               ))}
             </div>
           ) : null}
@@ -219,7 +167,10 @@ export default function KioskClient({
       ) : null}
 
       {data.board.preset === "win_prediction" &&
-        (prediction && formatDisplayPrediction(prediction) !== "No grounded prediction" ? (
+        (forecast && forecast.matchKey === match?.matchKey ? <>
+          <KioskPanel type="prediction" data={data} now={now} intel={intel} forecast={forecast} hero />
+          {data.strategyHeadline && <section className="display-kiosk-strategy"><span>Strategy</span><strong>{data.strategyHeadline}</strong></section>}
+        </> : prediction && formatDisplayPrediction(prediction) !== "No grounded prediction" ? (
           <>
             <section className="display-kiosk-panel">
               <article>

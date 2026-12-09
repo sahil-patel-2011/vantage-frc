@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react";
 import {
   dashboardGridForWidth,
+  type DashboardWidgetLayout,
   type DashboardWidgetType,
   type OrgRole,
   type WidgetCatalogEntry,
 } from "../../lib/dashboard/catalog";
+import { isSmallPhoneTile } from "../../lib/dashboard/board-order";
 import type { NudgeDirection } from "../../lib/dashboard/grid-drag";
 import type { IconName } from "../../components/icon";
 import { hubHref } from "../../lib/nav/hubs";
@@ -123,17 +125,21 @@ export function homeQuickStart(orgId: string | null) {
 }
 
 /** Phone/tablet/laptop grid, collapsed to one column on a narrow canvas. */
-export function resolveGrid(width: number) {
+export function resolveGrid(width: number, layout: readonly DashboardWidgetLayout[] = []) {
+  // Two ~150px tiles fit at normal phone widths. Leave very narrow/zoomed
+  // views in one column, and don't squeeze legacy full-width phone cards.
+  const phoneTiles = width >= 320 && width < 520 && layout.some(isSmallPhoneTile);
+  if (phoneTiles) return { ...dashboardGridForWidth(width), cols: 2, rowHeight: 78, margin: [10, 10] as [number, number], phoneTiles };
   if (width <= 0) {
-    return { ...dashboardGridForWidth(390), cols: 1, rowHeight: 78, margin: [12, 12] as [number, number] };
+    return { ...dashboardGridForWidth(390), cols: 1, rowHeight: 78, margin: [12, 12] as [number, number], phoneTiles };
   }
   if (width < SINGLE_COLUMN_MAX) {
-    return { ...dashboardGridForWidth(width), cols: 1, rowHeight: 78, margin: [12, 12] as [number, number] };
+    return { ...dashboardGridForWidth(width), cols: 1, rowHeight: 78, margin: [12, 12] as [number, number], phoneTiles };
   }
   if (width < TWO_COLUMN_MAX) {
-    return { ...dashboardGridForWidth(width), cols: 2, rowHeight: 86, margin: [10, 10] as [number, number] };
+    return { ...dashboardGridForWidth(width), cols: 2, rowHeight: 86, margin: [10, 10] as [number, number], phoneTiles };
   }
-  return dashboardGridForWidth(width);
+  return { ...dashboardGridForWidth(width), phoneTiles };
 }
 
 /** ResizeObserver on the grid canvas — the drag maths needs its exact box. */

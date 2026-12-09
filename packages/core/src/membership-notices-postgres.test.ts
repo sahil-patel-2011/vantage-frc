@@ -72,7 +72,10 @@ const url = process.env.TEST_DATABASE_ADMIN_URL;
       // The owner removes the student: the student gets a notice with no org, and the no-team
       // screen can name the team.
       await as(owner);
-      await removeMember(service, owner, { orgId: org, userId: student });
+      await removeMember(service, owner, { orgId: org, userId: student,graduate:true });
+      await removeMember(service, owner, { orgId: org, userId: student,graduate:true });
+      const alumni=await client.query("SELECT email FROM team_alumni WHERE org_id=$1 AND former_user_id=$2",[org,student]);
+      expect(alumni.rows).toEqual([{email:null}]);
       await as(student);
       const removal = await latestTeamRemoval(service, student);
       expect(removal).toMatchObject({ orgId: org, removedBy: "Fixture mentor" });

@@ -151,7 +151,7 @@ function RoiShell({
       </PageHeader>
       {children}
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading sponsor renewal ROI">
+        <div role="status" aria-busy="true" aria-label="Loading sponsor renewal ROI">
           <SoftBlockSkeleton lines={4} />
         </div>
       ) : shell === "error" ? (

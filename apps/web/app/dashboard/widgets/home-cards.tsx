@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { DEV_SETUP_DONE_KEY } from "../../../lib/dev-setup/track";
+import type { WidgetSizeKey } from "../../../lib/dashboard/catalog";
+import { widgetRows } from "../../../lib/dashboard/widget-density";
 
 function localTime(iso: string): string {
   const date = new Date(iso);
@@ -95,8 +97,8 @@ export function LearnProgressLive({ data }: { data: Record<string, unknown> }) {
   );
 }
 
-export function FilesRecentLive({ data }: { data: Record<string, unknown> }) {
-  const items = asItems(data);
+export function FilesRecentLive({ data, size }: { data: Record<string, unknown>; size: WidgetSizeKey }) {
+  const items = widgetRows(asItems(data), size);
   return (
     <ul className="dash-checklist">
       {items.map((file) => (

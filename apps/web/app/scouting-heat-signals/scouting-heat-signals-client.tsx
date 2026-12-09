@@ -145,7 +145,7 @@ function HeatShell({
       </PageHeader>
       {children}
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading scouting heat signals">
+        <div role="status" aria-busy="true" aria-label="Loading scouting heat signals">
           <SoftBlockSkeleton lines={4} />
         </div>
       ) : shell === "error" ? (

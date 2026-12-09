@@ -1,4 +1,5 @@
 import type { TeamOperationalSignal, WinLever } from "@vantage/prediction-strategy";
+import { placementBriefing, type PlacementEvidence } from "./placement-evidence";
 
 /**
  * The game plan for this match, in plain words, from this match's own numbers.
@@ -15,6 +16,7 @@ export function matchSpecificPlan(input: {
   partners: string[];
   opponents: string[];
   operations: TeamOperationalSignal[];
+  placements?: readonly PlacementEvidence[];
   /** Our alliance's ratings, to pick a defender when scouting cannot. */
   ourRatings?: Array<{ teamKey: string; rating: number }>;
 }): string[] {
@@ -50,9 +52,13 @@ export function matchSpecificPlan(input: {
     .sort((a, b) => a.reliability - b.reliability)[0];
   if (shaky) {
     lines.push(
-      `${num(shaky.teamKey)} broke down in ${100 - Math.round(shaky.reliability)}% of the matches we scouted: plan to win if they stop.`,
+      `Plan a backup for ${num(shaky.teamKey)}: scouts reported downtime or a no-show (estimated reliability ${Math.round(shaky.reliability)}% from answered failure questions).`,
     );
   }
+
+  // This is a question for the alliance briefing, not a way to turn practice pieces into points.
+  const placement = placementBriefing(input.placements ?? [], input.partners);
+  if (placement) lines.push(placement);
 
   // Our own fouls, unless a lever already says so.
   const ours = signal(input.ourTeamKey);
@@ -70,7 +76,7 @@ export function matchSpecificPlan(input: {
     .filter((row): row is { teamKey: string; endgame: number } => row.endgame != null && row.endgame >= 0.7)
     .sort((a, b) => b.endgame - a.endgame)[0];
   if (closer) {
-    lines.push(`${num(closer.teamKey)} finishes the endgame about ${Math.round(closer.endgame * 100)}% of the time: start ours early.`);
+    lines.push(`Scouting suggests ${num(closer.teamKey)} is strong in endgame. Confirm their finish and leave time for ours.`);
   }
 
   return lines.slice(0, 4);

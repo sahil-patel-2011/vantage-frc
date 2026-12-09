@@ -28,7 +28,7 @@ export default function ModelsClient() {
     const data = await response.json(); setMessage(response.ok ? "Configuration saved." : data.error);
     if (response.ok) await load();
   }
-  return <main className="intel-app"><PageHeader breadcrumbs="Platform / Model control" title="Provider vault and router" description="Encrypt platform keys, route models, then test the result in Ask AI."><Button as="a" variant="secondary" href="/ai?tab=chat">Test AI chat</Button></PageHeader>
+  return <main className="intel-app"><PageHeader breadcrumbs="Platform / Model control" title="Provider keys and model catalog" description="Manage platform keys and catalog entries. A team's own keys, personal bridges and gifted credit have separate routing rules."><Button as="a" variant="secondary" href="/ai?tab=chat">Test AI chat</Button></PageHeader>
     <section className="admin-grid">
       <form className="intel-panel" onSubmit={(e) => { e.preventDefault(); void post({ action: "providerKey", ...key }); setKey({ ...key, apiKey: "" }); }}>
         <span className="eyebrow">ENCRYPTED PLATFORM KEY</span><p>Keys are encrypted before storage and are never returned to this screen.</p>
@@ -46,7 +46,7 @@ export default function ModelsClient() {
         <label>Capabilities<input value={model.capabilities.join(",")} onChange={(e) => setModels(models.map((m, i) => i === index ? { ...m, capabilities: e.target.value.split(",").map((v) => v.trim()).filter(Boolean) } : m))} /></label>
         <label>Eligible plan codes<input value={model.eligiblePlans.join(",")} onChange={(e) => setModels(models.map((m, i) => i === index ? { ...m, eligiblePlans: e.target.value.split(",").map((v) => v.trim()).filter(Boolean) } : m))} /></label>
         <label className="check-field"><input type="checkbox" checked={model.enabled} onChange={(e) => setModels(models.map((m, i) => i === index ? { ...m, enabled: e.target.checked } : m))} /> Enabled</label>
-        <button className="primary-action">Save model routing</button>
+        <button className="primary-action">Save catalog entry</button>
       </form>)}</section>
     </section>
     <section className="compare-panel"><span className="eyebrow">PLAN ALLOWANCES / CONFIGURED</span><div className="plan-configs">{plans.map((plan, index) => <form key={plan.code} onSubmit={(e) => { e.preventDefault(); void post({ action:"plan",...plan }); }}><strong>{plan.name} · ${plan.monthlyPriceUsd}/mo</strong><label>Included allowance USD<input type="number" step="0.000001" value={plan.includedAllowanceUsd} onChange={(e) => setPlans(plans.map((p,i) => i === index ? { ...p,includedAllowanceUsd:e.target.value } : p))} /></label><label>Feature labels<input value={plan.features.join(",")} onChange={(e) => setPlans(plans.map((p,i) => i === index ? { ...p,features:e.target.value.split(",").map((v) => v.trim()).filter(Boolean) } : p))} /></label><button>Save allowance</button></form>)}</div></section>

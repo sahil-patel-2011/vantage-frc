@@ -8,21 +8,11 @@
 .fmea-page textarea{min-height:auto;resize:vertical;line-height:1.5}
 .fmea-page select{cursor:pointer}
 
-.fmea-header-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.fmea-related{display:grid;gap:0;margin:0 0 4px}
-.fmea-related .product-hub-related{margin-bottom:10px}
-
-.fmea-next-actions{display:grid;gap:10px;margin:0 0 16px;padding:16px 18px}
-.fmea-next-actions>header{display:grid;gap:4px}
-.fmea-next-actions h2{margin:0;font-size:var(--title-3);letter-spacing:var(--tracking-tight)}
-.fmea-next-actions>header p,.fmea-next-actions>p{margin:0;color:var(--muted);font-size:12px;line-height:1.4}
-.fmea-next-actions ol{margin:0;padding:0;list-style:none;display:grid;gap:8px}
-.fmea-next-actions li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--bg)}
-.fmea-next-actions li.primary{border-color:color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent) 8%,var(--bg))}
-.fmea-next-actions li div{display:grid;gap:2px;min-width:0}
-.fmea-next-actions li strong{font-size:14px}
-.fmea-next-actions li span{color:var(--muted);font-size:12px;line-height:1.35}
-.fmea-next-actions li .app-button{flex:none}
+.fmea-context{display:flex;align-items:baseline;justify-content:space-between;gap:8px 20px;flex-wrap:wrap}
+.fmea-context>p{margin:0}
+.fmea-season{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px}
+.fmea-season select{width:auto;min-height:44px}
+.fmea-context .fmea-related{margin:0;border:0;padding:0}
 
 .fmea-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:4px}
 .fmea-summary-tile{display:grid;gap:3px;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-sm,12px)}
@@ -44,6 +34,7 @@
 }
 .fmea-hotspots .who,.fmea-top-list .who{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .fmea-hotspots .who strong,.fmea-top-list .who strong{font-size:14px}
+.fmea-top-list .who a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-weight:600}
 .fmea-hotspots .meta,.fmea-top-list .meta{color:var(--muted);font-size:12px;line-height:1.35}
 
 .fmea-battery-signals{display:grid;gap:10px;margin:0;padding:0;list-style:none}
@@ -56,7 +47,7 @@
 
 .fmea-risk-list{display:grid;gap:12px}
 .fmea-risk-row{
-  display:grid;gap:10px;padding:14px 16px;border-radius:var(--radius-sm);
+  display:grid;gap:10px;padding:14px 16px;border-radius:var(--radius-sm);scroll-margin-top:5rem;
   border:1px solid var(--line);background:var(--surface);
 }
 .fmea-risk-row.critical{border-color:color-mix(in srgb,#c02626 40%,var(--line))}
@@ -119,7 +110,6 @@
 }
 @media(max-width:560px){
   .fmea-summary{grid-template-columns:1fr}
-  .fmea-next-actions li{flex-direction:column;align-items:stretch}
 }
 
 /* Capture first; deeper analysis stays in the same form. */

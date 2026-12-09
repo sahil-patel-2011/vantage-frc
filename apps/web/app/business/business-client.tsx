@@ -41,7 +41,7 @@ import {
 } from "./business-helpers";
 import { AwardHistory, Budget, Evidence, Grants, Overview } from "./business-panels";
 import "../product-hub.css";
-import { withWaitlistLink } from "../../components/waitlist-link";
+import { mentionsWaitlist, withWaitlistLink } from "../../components/waitlist-link";
 import { MoneyManagersLine } from "../team/admin/money-managers-line";
 import { actionFailureMessage } from "../../lib/ui/action-failure";
 
@@ -437,9 +437,11 @@ export default function BusinessClient({ initialTab = null }: { initialTab?: str
             <Button as="a" variant="primary" href="/workspace">
               Choose your team
             </Button>
-            <a className="biz-setup-waitlist" href="/#waitlist">
-              Join the waitlist
-            </a>
+            {!mentionsWaitlist(view.message) ? (
+              <a className="biz-setup-waitlist" href="/#waitlist">
+                Join the waitlist
+              </a>
+            ) : null}
           </div>
         </EmptyState>
       ) : null}

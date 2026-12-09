@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -15,13 +16,12 @@ import dynamic from "next/dynamic";
 import {
   catalogEntry,
   inferWidgetSize,
-  isAlwaysShown,
   type DashboardWidgetLayout,
   type WidgetCatalogEntry,
   type WidgetSizeKey,
 } from "../../lib/dashboard/catalog";
 import { cellBox } from "../../lib/dashboard/grid-drag";
-import { type HiddenOnHomeReason } from "../../lib/dashboard/edit-mode";
+import { HIDDEN_ON_HOME_COPY, type HiddenOnHomeReason } from "../../lib/dashboard/edit-mode";
 import { readingOrder } from "../../lib/dashboard/board-order";
 import type { WidgetPayload } from "../../lib/dashboard/snapshot";
 import {
@@ -58,18 +58,26 @@ import { VenueShortcutCheatsheet, type VenueShortcut } from "../../hooks/use-ven
 import { homeHeaderDetail, homeNowFromWidgets, homeSetupSurfaces, showStandaloneSetupBanner } from "./dashboard-home-model";
 import { FirstWeekCard, type SetupHero } from "./first-week-card";
 import { DashboardEditToast } from "./dashboard-edit-toast";
-import type { CustomizeRow } from "./dashboard-customize-sheet";
 import { DashboardHomeHeader } from "./dashboard-home-header";
 import { DashboardBoardSwitcher } from "./dashboard-board-bar";
 import { DashboardHomeSkeleton, DashboardNowCard } from "./dashboard-now-card";
 import { DashboardHomeDialogs, type HomeConfirm } from "./dashboard-home-dialogs";
 import { useHydrated } from "../../lib/ui/use-hydrated";
+import { useBoardReflow } from "./use-board-reflow";
 import "./dashboard-edit.css";
 import "./dashboard-home.css";
 
 // Edit Home's panel loads when someone opens it, not with Home's first paint.
 const DashboardCustomizeSheet = dynamic(
   () => import("./dashboard-customize-sheet").then((mod) => mod.DashboardCustomizeSheet),
+  { ssr: false },
+);
+const DashboardCardSheet = dynamic(
+  () => import("./dashboard-customize-sheet").then((mod) => mod.DashboardCardSheet),
+  { ssr: false },
+);
+const DashboardEditDock = dynamic(
+  () => import("./dashboard-edit-dock").then((mod) => mod.DashboardEditDock),
   { ssr: false },
 );
 const DashboardPreviewDock = dynamic(
@@ -84,6 +92,7 @@ type GridSpec = {
   label: string;
   cols: number;
   rowHeight: number;
+  phoneTiles?: boolean;
 };
 
 /** Height of the fixed top bar; the board is brought in just under it. */
@@ -94,6 +103,7 @@ export function DashboardHomeView(props: {
   meLoaded: boolean;
   /** Session and the real board have both arrived; until then Home is a skeleton. */
   homeReady: boolean;
+  canEditBoard: boolean;
   orgId: string;
   board: BoardState | null;
   switcherBoards: BoardMeta[];
@@ -333,6 +343,17 @@ export function DashboardHomeView(props: {
   const [sharedBoard, setSharedBoard] = useState<{ id: string; name: string; message: string } | null>(null);
   const [newBoardOpen, setNewBoardOpen] = useState(false);
   const gridWrapRef = useRef<HTMLElement | null>(null);
+  useBoardReflow(gridWrapRef, displayLayout, editing, width);
+  // Tab/VoiceOver follow DOM order, not CSS order. Only freeze it while a
+  // pointer is captured; the visual slot still follows the live plan.
+  const orderedCards = useMemo(() => {
+    const rank = new Map((drag?.renderOrder ?? readingOrder(displayLayout)).map((id, at) => [id, at]));
+    return [...displayLayout].sort((a, b) => (rank.get(a.i) ?? Infinity) - (rank.get(b.i) ?? Infinity));
+  }, [displayLayout, drag?.renderOrder]);
+  useLayoutEffect(() => {
+    if (grabbedId && document.activeElement === document.body)
+      gridWrapRef.current?.querySelector<HTMLElement>(`[data-widget-id="${CSS.escape(grabbedId)}"] .dash-arrange-handle`)?.focus();
+  }, [grabbedId, orderedCards]);
   const customizeRef = useRef<HTMLButtonElement | null>(null);
   const wasEditing = useRef(false);
   /** Where the board sat on screen just before edit mode, so it can stay there. */
@@ -371,6 +392,7 @@ export function DashboardHomeView(props: {
       return;
     }
     wasEditing.current = true;
+    gridWrapRef.current?.querySelector<HTMLElement>(".dash-arrange-handle, .dash-empty-board")?.focus({ preventScroll: true });
     const before = anchorTopRef.current;
     anchorTopRef.current = null;
     const after = boardTop();
@@ -390,42 +412,12 @@ export function DashboardHomeView(props: {
     if (!highlightId || width <= 0) return;
     const node = document.querySelector<HTMLElement>(`[data-widget-id="${CSS.escape(highlightId)}"]`);
     if (node) {
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const reduced = document.documentElement.dataset.motion === "reduced" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       node.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
     }
     const timer = window.setTimeout(() => setHighlightId(null), 1800);
     return () => window.clearTimeout(timer);
   }, [highlightId, width, setHighlightId]);
-
-  /*
-    A card's size bar opens under its size button. When that is low on the
-    screen the floating toolbar covered it (only "S" showed), so the page
-    scrolls just enough to bring the whole bar above the toolbar.
-  */
-  useEffect(() => {
-    if (!selectedId) return;
-    const frame = window.requestAnimationFrame(() => {
-      const bar = document.querySelector<HTMLElement>(`[data-widget-id="${CSS.escape(selectedId)}"] .dash-item-sizes`);
-      const dock = document.querySelector<HTMLElement>("[data-testid='dash-edit-toolbar']");
-      if (!bar) return;
-      const barBox = bar.getBoundingClientRect();
-      const limit = (dock?.getBoundingClientRect().top ?? window.innerHeight) - 12;
-      if (barBox.bottom > limit) window.scrollBy({ top: barBox.bottom - limit, behavior: "auto" });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [selectedId]);
-
-  // A tap anywhere that is not a card's size controls closes them.
-  useEffect(() => {
-    if (!selectedId) return;
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target?.closest(".dash-item-sizes, .dash-size-toggle")) return;
-      setSelectedId(null);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [selectedId]);
 
   const requestCancel = useCallback(() => {
     if (hasUnsavedChanges()) setConfirm({ kind: "discard" });
@@ -436,13 +428,14 @@ export function DashboardHomeView(props: {
   // word, while Cancel asked first. Links out now ask the same question; closing the tab gets
   // the browser's own warning.
   useEffect(() => {
-    if (!editing) return;
+    if (!editing && !previewing) return;
     const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
       const anchor = (event.target as HTMLElement | null)?.closest("a[href]") as HTMLAnchorElement | null;
       if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
       const url = new URL(anchor.href, window.location.href);
-      if (url.origin !== window.location.origin || url.pathname === window.location.pathname) return;
+      if (url.origin !== window.location.origin ||
+        (url.pathname === window.location.pathname && url.search === window.location.search)) return;
       if (!hasUnsavedChanges()) return;
       event.preventDefault();
       event.stopPropagation();
@@ -459,7 +452,7 @@ export function DashboardHomeView(props: {
       document.removeEventListener("click", onClick, true);
       window.removeEventListener("beforeunload", onBeforeUnload);
     };
-  }, [editing, hasUnsavedChanges]);
+  }, [editing, previewing, hasUnsavedChanges]);
 
   // Escape is Cancel (asking first if there is anything to lose); Ctrl/Cmd+Z steps
   // back one change and Ctrl/Cmd+Shift+Z or Ctrl+Y steps forward again. Anything that
@@ -467,8 +460,10 @@ export function DashboardHomeView(props: {
   useEffect(() => {
     if (!editing) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || confirm || boardsOpen) return;
+      if (event.defaultPrevented || confirm || boardsOpen || saving) return;
       const target = event.target as HTMLElement | null;
+      // The dock is its own draft. Its shortcuts must not undo the board behind it.
+      if (target?.closest('[role="dialog"][aria-modal="true"]')) return;
       const typing = Boolean(target?.closest("input, textarea, select, [contenteditable='true']"));
       const mod = (event.ctrlKey || event.metaKey) && !event.altKey;
       const key = event.key.toLowerCase();
@@ -498,7 +493,7 @@ export function DashboardHomeView(props: {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [editing, confirm, boardsOpen, dragging, grabbedId, libraryOpen, selectedId, setLibraryOpen, undo, redo, requestCancel]);
+  }, [editing, confirm, boardsOpen, saving, dragging, grabbedId, libraryOpen, selectedId, setLibraryOpen, undo, redo, requestCancel]);
 
 
   if (!homeReady) return <DashboardHomeSkeleton greetingText={greetingText} />;
@@ -511,31 +506,7 @@ export function DashboardHomeView(props: {
     </EmptyState></main>;
   }
 
-  // Cards Home is leaving out right now, listed under the board while editing.
-  const hiddenRows = editing
-    ? layout.filter((item) => hiddenOnHome.has(item.i) && !displayLayout.some((shown) => shown.i === item.i))
-    : [];
-  // Edit Home's rows: the cards Home shows, in the order it shows them, then the ones it is
-  // leaving out right now.
-  const toCustomizeRow = (item: DashboardWidgetLayout): CustomizeRow => {
-    const saved = layout.find((row) => row.i === item.i) ?? item;
-    return {
-      id: item.i,
-      type: item.type,
-      label: catalogEntry(item.type)?.label ?? item.type,
-      icon: WIDGET_PICKER_ICON[item.type] ?? "grid",
-      size: inferWidgetSize(saved),
-      hiddenReason: hiddenOnHome.get(item.i) ?? null,
-      alwaysShown: isAlwaysShown(saved),
-    };
-  };
-  const customizeRows = editing
-    ? readingOrder(displayLayout).flatMap((id) => {
-        const item = displayLayout.find((row) => row.i === id);
-        return item ? [toCustomizeRow(item)] : [];
-      })
-    : [];
-  const customizeHidden = editing ? hiddenRows.map(toCustomizeRow) : [];
+  const selectedCard = editing && selectedId ? layout.find(row => row.i === selectedId) : null;
   const teamSetupCard = Boolean(setupHero);
   const sharedSetupPrompt = Boolean(orgId && widgetsLoaded && (dashShell === "setup" || dashShell === "tba"));
   const showsOverview = false;
@@ -569,8 +540,6 @@ export function DashboardHomeView(props: {
   return (
     <main
       className={`dash-home scan-workbench scan-hub--dashboard${editing ? " is-editing" : ""}${
-        editing && libraryOpen ? " is-library-open" : ""
-      }${
         // A match is coming up: on a phone the Next match card comes before the first-week list
         // and "This week", which pushed it below the fold (dashboard-home.css).
         !editing &&
@@ -665,21 +634,21 @@ export function DashboardHomeView(props: {
       {orgId || editing ? (
         <section
           ref={gridWrapRef}
-          className={`dash-grid-wrap${dragging ? " dragging" : ""}${
+          className={`dash-grid-wrap${editing ? " editing" : ""}${dragging ? " dragging" : ""}${
             drag?.kind === "add" ? " receiving-widget" : ""
           }`}
           aria-label="Home widgets"
           data-testid="dash-widget-grid"
-          data-dash-drag="off"
+          data-dash-drag={editing ? "on" : "off"}
         >
           {!editing ? (
             <header className="dash-board-heading">
               <div className="dash-board-identity">
                 <h2>{board?.scope === "org" ? "Team overview" : "Your overview"}</h2>
-                {/* Only when there is a board to choose: "My Home ▾" on its own was one more
-                    control above the cards for nothing. New and Manage boards stay in its menu. */}
-                {orgId && meLoaded && switcherBoards.length > 1 ? <DashboardBoardSwitcher
-                  boards={switcherBoards} board={board} saving={saving} disabled={previewing}
+                {/* The same menu creates a second board and reveals quiet cards, even when
+                    there is only one board. No separate controls for those actions. */}
+                {orgId && meLoaded && board ? <DashboardBoardSwitcher
+                  boards={switcherBoards} board={board} saving={saving} disabled={previewing || !props.canEditBoard}
                   onSwitch={(id) => void switchBoard(id)} onNew={() => setNewBoardOpen(true)}
                   onManage={() => { setRenameId(null); setBoardsOpen(true); }}
                   showQuietWidgets={props.showQuietWidgets} quietWidgetCount={props.quietWidgetCount}
@@ -690,23 +659,20 @@ export function DashboardHomeView(props: {
                   itself; the Refresh button lives on the "Synced" line under the cards. */}
               <div className="dash-board-tools">
                 <PageToolbar label="Home">
-                {/* With one board there is no switcher, and the switcher was the only place to bring
-                    back the cards Home hides while they are empty. */}
-                {orgId && meLoaded && switcherBoards.length <= 1 && (props.quietWidgetCount ?? 0) > 0 ? (
-                  <button type="button" className="dash-board-customize dash-quiet-toggle" onClick={props.onToggleQuietWidgets}>
-                    {props.showQuietWidgets ? "Hide empty cards" : `Show ${props.quietWidgetCount} empty ${props.quietWidgetCount === 1 ? "card" : "cards"}`}
-                  </button>
-                ) : null}
                 {!previewing ? <button type="button" className="dash-board-customize"
                   ref={customizeRef}
                   data-testid="dash-customize" data-tour="customise"
-                  aria-label="Edit Home — rearrange, add, or remove widgets" onClick={startEditing}>
+                  aria-label="Edit Home — rearrange, add, or remove widgets" disabled={!props.canEditBoard} onClick={startEditing}>
                   Edit
                 </button> : null}
                 </PageToolbar>
               </div>
             </header>
           ) : null}
+          {editing ? <p id="dash-arrange-hint" className="dash-edit-hint">
+            Drag Arrange to move a card, or tap it for size and position.
+            <span className="sr-only"> Press Enter for options, or Space to pick up, arrows to move, and Space to drop.</span>
+          </p> : null}
           {snapFeedback ? (
             <output className="dash-snap-hud" aria-hidden="true">
               <strong>{snapFeedback.mode}</strong>
@@ -742,9 +708,9 @@ export function DashboardHomeView(props: {
             <div
               ref={setCanvasNode}
               className="dash-grid dash-pgrid"
-              // Edit Home's panel does the editing; the board keeps looking like Home.
-              data-editing="false"
-              data-flow={cols === 1 ? "true" : "false"}
+              data-editing={editing}
+              data-flow={cols === 1}
+              data-phone-tiles={grid.phoneTiles || undefined}
               data-cols={cols}
               data-testid="dash-place-canvas"
               data-measured={measured && width > 0 ? "true" : "false"}
@@ -773,41 +739,40 @@ export function DashboardHomeView(props: {
               ) : null}
 
               {width > 0
-                ? displayLayout.map((item) => {
+                ? orderedCards.map((item) => {
                     const box = cellBox(item, canvasWidth, cols, grid.rowHeight, gap);
                     const label = catalogEntry(item.type)?.label ?? item.type;
                     const saved = layout.find((row) => row.i === item.i) ?? item;
-                    const entry = catalogEntry(item.type);
+                    const hidden = hiddenOnHome.get(item.i);
                     return (
                       <DashboardGridItem
                         key={item.i}
                         item={item}
                         box={box}
                         label={label}
-                        editing={false}
+                        editing={editing}
+                        saving={saving}
                         isDragging={drag?.kind === "move" && drag.id === item.i}
                         isGrabbed={grabbedId === item.i}
-                        selected={false}
+                        selected={selectedId === item.i}
                         isNew={highlightId === item.i}
-                        hiddenNote={null}
+                        hiddenNote={editing && hidden ? HIDDEN_ON_HOME_COPY[hidden] : null}
                         currentSize={inferWidgetSize(saved)}
-                        stretched={item.w > saved.w}
-                        atDefault={!entry || (saved.w === entry.defaultW && saved.h === entry.defaultH)}
                         payload={widgets[item.type]}
                         orgId={orgId}
                         tbaConfigured={tbaConfigured}
                         canOpenTeamData={canOpenTeamData}
                         onSelect={setSelectedId}
-                        // Edit Home's panel moves and resizes cards; the board is a preview.
-                        onCardPointerDown={() => {}}
-                        onHandlePointerDown={() => {}}
+                        suppressClickRef={props.suppressClickRef}
+                        onCardPointerDown={(event, card) => {
+                          // Keep the body scrollable on touch. The visible handle works with every pointer.
+                          if (event.pointerType === "mouse") props.beginCardDrag(event, card, "intent");
+                        }}
+                        onHandlePointerDown={(event, card) => props.beginCardDrag(event, card, "intent")}
                         onDragPointerMove={onDragPointerMove}
                         onDragPointerUp={onDragPointerUp}
                         onDragPointerCancel={onDragPointerCancel}
                         onHandleKeyDown={onHandleKeyDown}
-                        onRemove={removeWidget}
-                        onResize={setWidgetSize}
-                        onResetSize={resetWidgetSize}
                       />
                     );
                   })
@@ -832,6 +797,7 @@ export function DashboardHomeView(props: {
           ref={proxyRef}
           className="dash-drag-proxy is-card"
           aria-hidden="true"
+          inert
           style={{ width: `${drag.size.width}px`, height: `${drag.size.height}px` }}
         >
           {/* Filled with a copy of the card by the drag hook; React leaves it empty. */}
@@ -854,23 +820,13 @@ export function DashboardHomeView(props: {
       ) : null}
 
       {editing ? (
-        <DashboardCustomizeSheet
-          rows={customizeRows}
-          hiddenRows={customizeHidden}
-          paletteRows={paletteEntries}
-          paletteIcon={(type) => WIDGET_PICKER_ICON[type] ?? "grid"}
-          waiting={!meLoaded || Boolean(onRetrySession)}
-          showSizes={cols > 1}
-          tab={libraryOpen ? "add" : "home"}
+        <DashboardEditDock
+          libraryOpen={libraryOpen}
           saving={saving}
           canUndo={canUndo}
+          canRedo={props.canRedo}
           canShareOrg={canShareOrg}
-          onTab={(next) => setLibraryOpen(next === "add")}
-          onAdd={(type) => addWidget(type)}
-          onRemove={removeWidget}
-          onResize={setWidgetSize}
-          onMove={moveWidget}
-          onAlwaysShow={setAlwaysShown}
+          onToggleLibrary={() => setLibraryOpen(open => !open)}
           onTidy={tidyLayout}
           onPreview={() => {
             setEditing(false);
@@ -880,10 +836,25 @@ export function DashboardHomeView(props: {
           onSaveOrg={() => setConfirm({ kind: "team" })}
           onReset={() => setConfirm({ kind: "reset" })}
           onUndo={undo}
+          onRedo={redo}
           onCancel={requestCancel}
           onDone={() => void save("personal")}
         />
       ) : null}
+      {editing && libraryOpen ? <DashboardCustomizeSheet paletteRows={paletteEntries}
+        waiting={!meLoaded || Boolean(onRetrySession)} onAdd={addWidget} onClose={() => setLibraryOpen(false)} /> : null}
+      {selectedCard ? <DashboardCardSheet item={selectedCard} index={readingOrder(displayLayout).indexOf(selectedCard.i)}
+        count={displayLayout.length} reason={hiddenOnHome.get(selectedCard.i)}
+        onMove={direction => moveWidget(selectedCard.i, direction)} onSize={size => setWidgetSize(selectedCard.i, size)}
+        onDefaultSize={() => resetWidgetSize(selectedCard.i)} onAlways={always => setAlwaysShown(selectedCard.i, always)}
+        onClose={() => setSelectedId(null)} onRemove={() => {
+          removeWidget(selectedCard.i);
+          setSelectedId(null);
+          requestAnimationFrame(() => {
+            const next = gridWrapRef.current?.querySelector<HTMLElement>(".dash-arrange-handle, .dash-empty-board");
+            next?.focus();
+          });
+        }} /> : null}
 
       {previewing ? (
         <DashboardPreviewDock

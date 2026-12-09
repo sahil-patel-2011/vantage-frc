@@ -1,4 +1,5 @@
 import CadSetupWizard, { CadSetupRelated } from "./setup-client";
+import { FrcDesignGuide } from "./frcdesign-guide";
 import { PageMain, Button, EmptyState, PageHeader } from "../../../components/ui";
 import "../cad-setup.css";
 
@@ -34,6 +35,7 @@ export default async function CadSetupPage({
             Choose your team
           </Button>
         </EmptyState>
+        <FrcDesignGuide />
       </PageMain>
     );
   }

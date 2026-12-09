@@ -1,6 +1,6 @@
 import { expect, type Page, type BrowserContext } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { signInFixture } from "../browser/session";
+import { baseOrigin, signInFixture } from "../browser/session";
 import { ANALYTICS_CONSENT_COOKIE, serializeConsent } from "../../apps/web/lib/product-analytics/consent";
 
 export const orgId = "6925a000-0000-4000-8000-000000000001";
@@ -17,16 +17,16 @@ export const responses = { definition, rows: [
   { id: "2", team: "frc254", label: "Pit", event: null, payload: { drive: "Tank" }, observedAt: "2026-10-06T11:00:00Z", mine: false },
 ], hasMore: false, scouts: null, idle: null };
 
-export async function isolateUi(page: Page, context: BrowserContext, theme = "light", options: { firstRun?: boolean } = {}) {
+export async function isolateUi(page: Page, context: BrowserContext, theme = "light", options: { firstRun?: boolean; allPages?: boolean } = {}) {
   await signInFixture(context, !options.firstRun);
-  await context.addCookies([{ name: ANALYTICS_CONSENT_COOKIE, value: serializeConsent("denied"), url: "http://127.0.0.1:3419" }]);
+  await context.addCookies([{ name: ANALYTICS_CONSENT_COOKIE, value: serializeConsent("denied"), url: baseOrigin() }]);
   await context.addInitScript(value => {
     localStorage.setItem("vantage-theme", value);
     localStorage.setItem("vantage-theme-pref", value);
   }, theme);
   // Every API request is intercepted. Unknown features deliberately receive a
   // service failure so their recovery UI is tested, with no server data access.
-  await page.route("**/api/**", async route => {
+  await (options.allPages ? context : page).route("**/api/**", async route => {
     const path = new URL(route.request().url()).pathname;
     const json: Record<string, unknown> = {
       "/api/me": { authenticated: true, userId, orgId, name: "Ada", role: "owner", teamNumber: 6925,
@@ -36,7 +36,7 @@ export async function isolateUi(page: Page, context: BrowserContext, theme = "li
       "/api/navigation/preferences": { tabs: ["/dashboard", "/competition", "/competition?tab=scouting", "/team"] },
       "/api/account": { name: "Ada", email: "ada@example.test", displayName: "Ada", integrations: {} },
       "/api/account/cockpit": { cockpit: {} },
-      "/api/scouting/schemas": { eventKey: null, year: 2026, schemas: [schema], canManageSchemas: true },
+      "/api/scouting/schemas": { userId, eventKey: null, year: 2026, schemas: [schema], canManageSchemas: true },
       "/api/scouting/form-responses": responses,
       "/api/notifications": { status: "ready", userId, unreadCount: 0, items: [] },
     };
@@ -46,6 +46,9 @@ export async function isolateUi(page: Page, context: BrowserContext, theme = "li
 }
 
 export async function accessible(page: Page, selector?: string) {
+  // Measure the rendered colors, not the transparent first frame of the launcher.
+  const palette = page.locator(".search-palette:not([data-closing]) .search-palette-card");
+  if (await palette.isVisible()) await expect(palette).toHaveCSS("opacity", "1");
   let audit = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]);
   if (selector) audit = audit.include(selector);
   const result = await audit.analyze();

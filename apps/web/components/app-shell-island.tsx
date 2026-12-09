@@ -4,24 +4,25 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Icon } from "./icon";
 import { withOrgHref } from "../lib/nav/product-nav";
-import type { Place, PlaceId } from "../lib/nav/places";
+import type { DockTile } from "../lib/nav/phone-dock";
 import { tourTargetForHref } from "../lib/tour/tour-steps";
 
 /**
- * The phone's bottom bar: the five places, the same five as the desktop sidebar, in the same
- * order. It is complete: there is no More and no drawer behind it. A tool is reached through its
- * place or through search; pins are shortcuts on top (the sidebar, and empty search on a phone).
+ * The phone's bottom bar. Defaults to the five places; members may trade slots for their
+ * regular tasks, without changing their team's Home or their desktop pins.
  */
 export function AppShellIsland({
   orgId,
   places,
   currentPlace,
   unreadMessages,
+  locationKey,
 }: {
   orgId: string;
   /** The places this person may open, in order. */
-  places: Place[];
-  currentPlace: PlaceId | null;
+  places: (DockTile | null)[];
+  currentPlace: string | null;
+  locationKey?: string;
   /** Team chat's unread count, shown on Team (chat lives there). */
   unreadMessages: number;
 }) {
@@ -33,7 +34,7 @@ export function AppShellIsland({
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   useEffect(() => {
     setPendingHref(null);
-  }, [pathname, currentPlace]);
+  }, [pathname, currentPlace, locationKey]);
   useEffect(() => {
     if (!pendingHref) return;
     // A navigation that never lands (offline, an error page) must not leave the tab pulsing.
@@ -41,12 +42,14 @@ export function AppShellIsland({
     return () => window.clearTimeout(timer);
   }, [pendingHref]);
 
+  const chatSlot = places.some(tile => tile?.id === "team_chat") ? "team_chat" : "team";
   return (
     <nav className="soft-island" data-testid="soft-island" data-tour="island" aria-label="Places" data-count={places.length}>
-      {places.map((place) => {
+      {places.map((place, at) => {
+        if (!place) return <span key={`empty-${at}`} className="phone-dock-empty-slot" aria-hidden="true" />;
         const current = currentPlace === place.id;
         const pending = pendingHref === place.href && !current;
-        const unread = place.id === "team" && unreadMessages >= 1 ? unreadMessages : 0;
+        const unread = place.id === chatSlot && unreadMessages >= 1 ? unreadMessages : 0;
         return (
           <a
             key={place.id}

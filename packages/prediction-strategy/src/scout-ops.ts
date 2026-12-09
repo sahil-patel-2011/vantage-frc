@@ -14,6 +14,8 @@ export type ScoutEntryRecord = {
   matchKey?: string | null;
   scoutUserId?: string | null;
   payload: Record<string, unknown>;
+  /** Field meanings from this report's version, never a later published form. */
+  fieldRoles?: ScoutFieldRoleMap;
   confidence: "high" | "normal" | "low";
   updatedAt?: string | null;
   source?: "manual" | "voice" | "import" | "video";
@@ -152,6 +154,7 @@ const AUTO_KEYS = [
   "autoScore",
   "autoPieces",
   "autoCoral",
+  "autoFuel",
   "autoNotes",
   "mobility",
   "autoMobility",
@@ -164,6 +167,7 @@ const TELEOP_KEYS = [
   "teleopCycles",
   "gamePieces",
   "teleopCoral",
+  "teleopFuel",
 ] as const;
 const ENDGAME_KEYS = ["climb", "endgame", "park", "trap", "climbLevel", "endgamePoints"] as const;
 const NOTE_KEYS = ["notes", "note", "comments", "pitNotes", "observations", "summary"] as const;
@@ -266,13 +270,17 @@ function resolveSignal(
   categorical = false,
 ): number | null {
   if (role && roles) {
+    const values: number[] = [];
     for (const [key, mapped] of Object.entries(roles)) {
       if (mapped !== role || !(key in payload)) continue;
       const value = coerceSignalValue(payload[key], categorical);
-      if (value != null) return value;
+      if (value != null) values.push(value);
     }
+    // Components explicitly bound to a scoring phase add together; categorical outcomes don't.
+    if (values.length) return role === "auto_score" || role === "teleop_score"
+      ? values.reduce((sum, value) => sum + value, 0) : values[0]!;
   }
-  const optedOut = (key: string) => roles?.[key] === "none";
+  const optedOut = (key: string) => roles?.[key] === "none" || (role != null && roles?.[key] != null && roles[key] !== role);
   for (const key of legacyKeys) {
     if (optedOut(key)) continue;
     const value = coerceSignalValue(payload[key], categorical);
@@ -291,36 +299,28 @@ function resolveSignal(
   return null;
 }
 
-function truthySignal(value: unknown): boolean {
-  if (value === true) return true;
-  if (typeof value === "number") return value > 0;
-  if (typeof value === "string") {
-    const norm = value.trim().toLowerCase();
-    return norm !== "" && !["no", "false", "none", "0", "n/a"].includes(norm);
-  }
-  return false;
-}
-
 /** Robot-failure flag across exact and normalized key spellings (noShow == no_show). */
-function anyFailureFlag(payload: Record<string, unknown>, roles?: ScoutFieldRoleMap): boolean {
+function failureObservation(payload: Record<string, unknown>, roles?: ScoutFieldRoleMap): number | null {
   const failureNorms = new Set(["disabled", "breakdown", "noshow", "brokedown"]);
+  let observed = false;
   for (const [key, value] of Object.entries(payload)) {
-    if (roles?.[key] === "none") continue;
-    if (failureNorms.has(normalizeSignalKey(key)) && truthySignal(value)) return true;
+    if (roles?.[key] === "none" || !failureNorms.has(normalizeSignalKey(key))) continue;
+    const word = typeof value === "string" ? normalizeSignalKey(value) : null;
+    if (value === true || (finite(value) && value > 0) || (word && ["yes", "true", "1", "disabled", "breakdown", "noshow", "brokedown"].includes(word))) return 1;
+    if (value === false || value === 0 || (word && ["no", "false", "none", "0"].includes(word))) observed = true;
   }
-  return false;
+  return observed ? 0 : null;
 }
 
-/** Defense signal: declared role first, then defense-named keys, then payload text. */
+/** A named, affirmative observation. The presence of a question about defense is not one. */
 function defenseSignal(payload: Record<string, unknown>, roles?: ScoutFieldRoleMap): boolean {
   for (const [key, value] of Object.entries(payload)) {
-    if (roles?.[key] === "none") continue;
-    if (!truthySignal(value)) continue;
-    if (roles?.[key] === "defense") return true;
-    if (/defen[cs]e/.test(normalizeSignalKey(key))) return true;
+    const role = roles?.[key];
+    if (role ? role !== "defense" : !/defen[cs]e/.test(normalizeSignalKey(key))) continue;
+    if (value === true || (finite(value) && value > 0)) return true;
+    if (typeof value === "string" && /^(yes|true|played|played_defen[cs]e|effective|mixed|ineffective|[1-9]\d*)$/i.test(value.trim())) return true;
   }
-  const text = JSON.stringify(payload).toLowerCase();
-  return /\bdefen[cs]e\b/.test(text) || payload.defense === true || payload.playedDefense === true;
+  return false;
 }
 
 function confidenceBaseWeight(confidence: ScoutEntryRecord["confidence"]) {
@@ -378,8 +378,32 @@ export function extractNotes(
   return notes;
 }
 
+type Observation = { payload: Record<string, unknown>; weight?: number; matchKey?: string | null; fieldRoles?: ScoutFieldRoleMap };
+
+// Average observers *within* the match first. A robot watched by four people on Friday
+// must not have four times the influence of a robot-match watched by one person on Saturday.
+function meanByMatch(observations: Observation[], read: (obs: Observation) => number | null, minimum = 1) {
+  const groups = new Map<string | number, { total: number; weight: number; count: number }>();
+  observations.forEach((obs, index) => {
+    const value = read(obs);
+    if (value === null) return;
+    const key = obs.matchKey ?? index;
+    const group = groups.get(key) ?? { total: 0, weight: 0, count: 0 };
+    const w = obs.weight ?? 1;
+    group.total += value * w; group.weight += w; group.count++;
+    groups.set(key, group);
+  });
+  if (groups.size < minimum) return null;
+  let total = 0, weight = 0;
+  for (const group of groups.values()) {
+    total += group.total / group.count;
+    weight += group.weight / group.count;
+  }
+  return weight ? total / weight : null;
+}
+
 export function deriveScoutCapabilities(
-  observations: Array<{ payload: Record<string, unknown>; weight?: number }>,
+  observations: Observation[],
   options?: ScoutSignalOptions,
 ): ScoutCapabilityProfile {
   if (!observations.length) {
@@ -399,17 +423,8 @@ export function deriveScoutCapabilities(
     role: StrategyFieldRole | null,
     categorical = false,
   ) => {
-    let sum = 0;
-    let weightSum = 0;
-    for (const obs of observations) {
-      const value = resolveSignal(obs.payload, keys, role, roles, categorical);
-      if (value == null) continue;
-      const w = obs.weight ?? 1;
-      sum += value * w;
-      weightSum += w;
-    }
-    if (!weightSum) return null;
-    const mean = sum / weightSum;
+    const mean = meanByMatch(observations, obs => resolveSignal(obs.payload, keys, role, obs.fieldRoles ?? roles, categorical));
+    if (mean == null) return null;
     // Normalize loosely: treat values > 1 as counts/points (cap at 12 → 1.0)
     return clamp(mean > 1 ? mean / 12 : mean, 0, 1);
   };
@@ -417,7 +432,7 @@ export function deriveScoutCapabilities(
   const autoRate = weightedMean(AUTO_KEYS, "auto_score");
   const teleopRate = weightedMean(TELEOP_KEYS, "teleop_score");
   const endgameRate = weightedMean(ENDGAME_KEYS, "endgame", true);
-  const defenseLikely = observations.some(({ payload }) => defenseSignal(payload, roles));
+  const defenseLikely = observations.some(obs => defenseSignal(obs.payload, obs.fieldRoles ?? roles));
 
   const evidence: string[] = [];
   if (autoRate != null) evidence.push(`scout auto capability ~${Math.round(autoRate * 100)}%`);
@@ -447,7 +462,7 @@ export function computeScoutQuality(
   const scored = matchEntries
     .map((entry) => ({
       entry,
-      score: resolveSignal(entry.payload, SCORE_KEYS, null, options?.roles),
+      score: resolveSignal(entry.payload, SCORE_KEYS, null, entry.fieldRoles ?? options?.roles),
     }))
     .filter((row): row is { entry: ScoutEntryRecord; score: number } => row.score != null);
 
@@ -573,46 +588,6 @@ export function computeScoutQuality(
   };
 }
 
-function weightedRate(
-  observations: ScoutEntryRecord[],
-  weights: Record<string, number>,
-  keys: readonly string[],
-  minSamples = 3,
-  role: StrategyFieldRole | null = null,
-  roles?: ScoutFieldRoleMap,
-) {
-  let sum = 0;
-  let wSum = 0;
-  let count = 0;
-  for (const obs of observations) {
-    const value = resolveSignal(obs.payload, keys, role, roles);
-    if (value == null) continue;
-    const w = weights[obs.id] ?? 1;
-    sum += value * w;
-    wSum += w;
-    count += 1;
-  }
-  if (count < minSamples || !wSum) return null;
-  return sum / wSum;
-}
-
-function weightedReliability(
-  observations: ScoutEntryRecord[],
-  weights: Record<string, number>,
-  roles?: ScoutFieldRoleMap,
-) {
-  if (!observations.length) return null;
-  let failureWeight = 0;
-  let totalWeight = 0;
-  for (const obs of observations) {
-    const w = weights[obs.id] ?? 1;
-    totalWeight += w;
-    if (anyFailureFlag(obs.payload, roles)) failureWeight += w;
-  }
-  if (!totalWeight) return null;
-  return clamp((1 - failureWeight / totalWeight) * 100, 0, 100);
-}
-
 /**
  * Build one team's operational signal from match + pit scout entries,
  * including capabilities, pit notes, quality weighting, and provenance refs.
@@ -631,12 +606,12 @@ function weightedReliability(
  * that match's number.
  */
 export function teamScoreDistribution(
-  entries: ReadonlyArray<{ matchKey?: string | null; payload: Record<string, unknown> }>,
+  entries: ReadonlyArray<{ matchKey?: string | null; payload: Record<string, unknown>; fieldRoles?: ScoutFieldRoleMap }>,
   roles?: ScoutFieldRoleMap,
 ): Distribution | null {
   const byMatch = new Map<string, number[]>();
   entries.forEach((entry, index) => {
-    const score = resolveSignal(entry.payload, SCORE_KEYS, null, roles);
+    const score = resolveSignal(entry.payload, SCORE_KEYS, null, entry.fieldRoles ?? roles);
     if (score == null) return;
     // An entry with no match key cannot be grouped with anything, so it stands
     // alone rather than being merged with every other unkeyed entry.
@@ -657,7 +632,6 @@ export function buildTeamOperationalSignal(
   const teamEntries = entries.filter((entry) => entry.teamKey === teamKey);
   if (!teamEntries.length) return null;
 
-  const roles = options?.roles;
   const quality = computeScoutQuality(teamEntries, options);
   const matchEntries = teamEntries.filter((entry) => entry.entryType === "match");
   const pitEntries = teamEntries.filter((entry) => entry.entryType === "pit");
@@ -665,21 +639,17 @@ export function buildTeamOperationalSignal(
   const usableMatch = matchEntries.filter((entry) => entry.confidence !== "low");
   const excludedLow = matchEntries.filter((entry) => entry.confidence === "low");
 
-  const reliability = weightedReliability(usableMatch, quality.byEntryId, roles);
-  const foulRate = weightedRate(usableMatch, quality.byEntryId, FOUL_KEYS, 3, "fouls", roles);
-  const capabilities = deriveScoutCapabilities(
-    [...usableMatch, ...pitEntries.filter((entry) => entry.confidence !== "low")].map((entry) => ({
-      payload: entry.payload,
-      weight: quality.byEntryId[entry.id] ?? 1,
-    })),
-    options,
-  );
+  const measured = usableMatch.filter(entry => entry.matchKey).map(entry => ({ ...entry, weight: quality.byEntryId[entry.id] ?? 1 }));
+  const failureRate = meanByMatch(measured, obs => failureObservation(obs.payload, obs.fieldRoles ?? options?.roles));
+  const reliability = failureRate == null ? null : clamp((1 - failureRate) * 100, 0, 100);
+  const foulRate = meanByMatch(measured, obs => resolveSignal(obs.payload, FOUL_KEYS, "fouls", obs.fieldRoles ?? options?.roles), 3);
+  const capabilities = deriveScoutCapabilities(measured, options);
 
-  const pitNotes = pitEntries.flatMap((entry) => extractNotes(entry.payload, roles)).slice(0, 6);
+  const pitNotes = pitEntries.flatMap((entry) => extractNotes(entry.payload, entry.fieldRoles ?? options?.roles)).slice(0, 6);
   // Fall back to match notes when pit is empty
   const matchNotes =
     pitNotes.length === 0
-      ? usableMatch.flatMap((entry) => extractNotes(entry.payload, roles)).slice(0, 4)
+      ? measured.flatMap((entry) => extractNotes(entry.payload, entry.fieldRoles ?? options?.roles)).slice(0, 4)
       : [];
   const notes = [...pitNotes, ...matchNotes];
 
@@ -708,8 +678,9 @@ export function buildTeamOperationalSignal(
     pushProv(entry, "video_rescore");
   }
 
-  for (const entry of usableMatch) {
-    if (reliability != null) pushProv(entry, "reliability");
+  for (const entry of measured) {
+    const roles = entry.fieldRoles ?? options?.roles;
+    if (reliability != null && failureObservation(entry.payload, roles) != null) pushProv(entry, "reliability");
     if (foulRate != null && resolveSignal(entry.payload, FOUL_KEYS, "fouls", roles) != null) {
       pushProv(entry, "foul_rate");
     }
@@ -727,10 +698,7 @@ export function buildTeamOperationalSignal(
     }
   }
   for (const entry of pitEntries) {
-    if (extractNotes(entry.payload, roles).length) pushProv(entry, "pit_note");
-    if (defenseSignal(entry.payload, roles)) {
-      pushProv(entry, "defense");
-    }
+    if (extractNotes(entry.payload, entry.fieldRoles ?? options?.roles).length) pushProv(entry, "pit_note");
   }
   for (const entry of excludedLow) {
     pushProv(entry, "excluded_low_confidence", quality.byEntryId[entry.id] ?? 0.35);
@@ -742,23 +710,32 @@ export function buildTeamOperationalSignal(
     if (sample) pushProv(sample, "quality_downweight", report.weight);
   }
 
-  const effectiveSample = usableMatch.reduce(
-    (sum, entry) => sum + (quality.byEntryId[entry.id] ?? 1),
-    0,
-  );
+  const sampleByMatch = new Map<string, number>();
+  for (const entry of measured) {
+    const roles = entry.fieldRoles ?? options?.roles;
+    // Descriptive placement counts, notes and pit capabilities alone are not rating evidence.
+    if (failureObservation(entry.payload, roles) == null &&
+        (foulRate == null || resolveSignal(entry.payload, FOUL_KEYS, "fouls", roles) == null) &&
+        resolveSignal(entry.payload, AUTO_KEYS, "auto_score", roles) == null &&
+        resolveSignal(entry.payload, TELEOP_KEYS, "teleop_score", roles) == null &&
+        resolveSignal(entry.payload, ENDGAME_KEYS, "endgame", roles, true) == null &&
+        resolveSignal(entry.payload, SCORE_KEYS, null, roles) == null) continue;
+    sampleByMatch.set(entry.matchKey!, Math.max(entry.weight, sampleByMatch.get(entry.matchKey!) ?? 0));
+  }
+  const effectiveSample = [...sampleByMatch.values()].reduce((sum, weight) => sum + weight, 0);
   const videoReviewIds = [
     ...new Set(videoEntries.map((entry) => entry.videoReviewId).filter((id): id is string => Boolean(id))),
   ];
 
-  const scoreDistribution = teamScoreDistribution(usableMatch, options?.roles);
+  const scoreDistribution = teamScoreDistribution(measured, options?.roles);
 
   return {
     teamKey,
-    scoutSample: Math.max(1, Math.round(effectiveSample * 10) / 10),
+    scoutSample: Math.round(effectiveSample * 10) / 10,
     scoreDistribution,
     reliability: reliability ?? undefined,
     foulRate: foulRate ?? undefined,
-    qualityWeight: quality.meanWeight,
+    qualityWeight: sampleByMatch.size ? round2(effectiveSample / sampleByMatch.size) : undefined,
     autoCapability: capabilities.autoRate ?? undefined,
     teleopCapability: capabilities.teleopRate ?? undefined,
     endgameCapability: capabilities.endgameRate ?? undefined,

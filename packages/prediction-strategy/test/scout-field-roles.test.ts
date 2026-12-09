@@ -156,6 +156,7 @@ describe("field role resolution ladder", () => {
       matchEntry({
         id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
         teamKey: "frc1",
+        matchKey: "2026miket_qm2",
         payload: {
           first_15_output: 6,
           driver_output: 8,
@@ -166,6 +167,7 @@ describe("field role resolution ladder", () => {
       matchEntry({
         id: "cccccccc-cccc-cccc-cccc-cccccccccccc",
         teamKey: "frc1",
+        matchKey: "2026miket_qm3",
         payload: {
           first_15_output: 8,
           driver_output: 10,
@@ -191,7 +193,7 @@ describe("field role resolution ladder", () => {
     expect(built!.endgameCapability).toBeGreaterThan(0);
     expect(built!.foulRate).toBeGreaterThan(0);
     expect(built!.reliability).toBeLessThan(100); // disabled: true counted
-    expect(built!.defenseLikely).toBe(true);
+    expect(built!.defenseLikely).toBeUndefined(); // a pit prediction about eliminations is not observed defense
     expect(built!.pitNotes[0]).toMatch(/Strong auto/);
     expect(built!.provenance.some((ref) => ref.influence === "auto_capability")).toBe(true);
     expect(built!.provenance.some((ref) => ref.influence === "endgame_capability")).toBe(true);

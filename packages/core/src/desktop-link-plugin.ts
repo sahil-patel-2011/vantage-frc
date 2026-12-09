@@ -37,7 +37,7 @@ export const desktopLinkSessions = () =>
         "/desktop-link/session",
         {
           method: "POST",
-          body: z.object({ userId: z.string().min(1) }),
+          body: z.object({ userId: z.string().min(1),authMethod:z.enum(["google","email_otp","password"]).optional() }),
           metadata: { SERVER_ONLY: true },
         },
         async (ctx) => {
@@ -51,12 +51,16 @@ export const desktopLinkSessions = () =>
           if (!user) {
             throw new APIError("BAD_REQUEST", { message: "Unknown user." });
           }
-          const session = await ctx.context.internalAdapter.createSession(user.id);
-          if (!session) {
+          const created = await ctx.context.internalAdapter.createSession(user.id);
+          if (!created) {
             throw new APIError("INTERNAL_SERVER_ERROR", {
               message: "Desktop session could not be created.",
             });
           }
+          // Carry the actual browser method; a password does not become an email code just
+          // because it authorized a desktop. The exchange only supplies server-stored evidence.
+          const session=ctx.body.authMethod ? await ctx.context.internalAdapter.updateSession(created.token,{authMethod:ctx.body.authMethod}) : created;
+          if(!session)throw new APIError("INTERNAL_SERVER_ERROR",{message:"Could not bind desktop sign-in."});
           await setSessionCookie(ctx, { session, user });
           // The session token travels only inside the signed Set-Cookie header;
           // the JSON body never carries it.

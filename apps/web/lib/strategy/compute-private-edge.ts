@@ -1,6 +1,8 @@
 import type { PoolClient } from "@neondatabase/serverless";
 import { withSavepoint } from "@vantage/db";
 import { loadScoutCalibrations } from "./scout-calibration-load";
+import { observableMatchSql } from "../scouting/scouted-counts";
+import { CACHED_MATCH_LINEUP_SQL } from "../scouting/cached-match-lineup-sql";
 import {
   blendPrivateEpa,
   buildPrivateEdgeView,
@@ -15,13 +17,6 @@ import {
   type ScoutMatchObservation,
   type TeamOperationalSignal,
 } from "@vantage/prediction-strategy";
-
-function allianceOf(match: { red?: string[]; blue?: string[] } | undefined, teamKey: string) {
-  if (!match) return null;
-  if (match.red?.includes(teamKey)) return "red" as const;
-  if (match.blue?.includes(teamKey)) return "blue" as const;
-  return null;
-}
 
 function ratesFromOps(
   op: TeamOperationalSignal | undefined,
@@ -94,35 +89,22 @@ export async function computePrivateEdgeView(
       updatedAt: string | null;
       scoutUserId: string | null;
       source: string | null;
+      alliance: "red" | "blue";
     }>(
-      `SELECT id, team_key AS "teamKey", match_key AS "matchKey", payload,
-              updated_at::text AS "updatedAt", scout_user_id::text AS "scoutUserId", source
-       FROM match_scout_entries
-       WHERE org_id = $1 AND event_key = $2 AND team_key = ANY($3::text[])
-       ORDER BY updated_at DESC
+      `SELECT e.id, target.team_key AS "teamKey", e.match_key AS "matchKey", e.payload,
+              e.updated_at::text AS "updatedAt", e.scout_user_id::text AS "scoutUserId", e.source,
+              CASE WHEN lower(e.team_key)=ANY(lineup.red) THEN 'red' ELSE 'blue' END AS alliance
+       FROM match_scout_entries e JOIN matches_ref m ON m.match_key=e.match_key AND m.event_key=e.event_key
+       JOIN unnest($3::text[]) AS target(team_key) ON lower(target.team_key)=lower(e.team_key)
+       ${CACHED_MATCH_LINEUP_SQL}
+       WHERE e.org_id=$1::uuid AND e.event_key=$2::text AND e.match_key<>$4::text
+         AND e.confidence IS DISTINCT FROM 'low'
+         AND lower(e.team_key)=ANY(lineup.red || lineup.blue)
+         AND ${observableMatchSql("m")}
+       ORDER BY e.updated_at DESC, e.id
        LIMIT 800`,
-      [input.orgId, input.eventKey, teamKeys],
+      [input.orgId, input.eventKey, teamKeys, input.matchKey],
     );
-
-    const matchKeys = [...new Set(scoutRows.rows.map((row) => row.matchKey).filter(Boolean))] as string[];
-    const alliances = new Map<string, { red: string[]; blue: string[] }>();
-    if (matchKeys.length) {
-      const matches = await client.query<{
-        matchKey: string;
-        red: { teamKeys?: string[] } | null;
-        blue: { teamKeys?: string[] } | null;
-      }>(
-        `SELECT match_key AS "matchKey", red_alliance AS red, blue_alliance AS blue
-         FROM matches_ref WHERE match_key = ANY($1::text[])`,
-        [matchKeys],
-      );
-      for (const row of matches.rows) {
-        alliances.set(row.matchKey, {
-          red: Array.isArray(row.red?.teamKeys) ? row.red!.teamKeys! : [],
-          blue: Array.isArray(row.blue?.teamKeys) ? row.blue!.teamKeys! : [],
-        });
-      }
-    }
 
     const mediaCounts = new Map<string, number>();
     try {
@@ -139,7 +121,6 @@ export async function computePrivateEdgeView(
     }
 
     for (const row of scoutRows.rows) {
-      const match = row.matchKey ? alliances.get(row.matchKey) : undefined;
       const notes = ["notes", "note", "comments", "pitNotes"]
         .map((key) => row.payload?.[key])
         .filter((value): value is string => typeof value === "string" && value.trim().length >= 3)
@@ -148,7 +129,7 @@ export async function computePrivateEdgeView(
         id: row.id,
         teamKey: row.teamKey,
         matchKey: row.matchKey,
-        alliance: allianceOf(match, row.teamKey),
+        alliance: row.alliance,
         payload: row.payload ?? {},
         updatedAt: row.updatedAt,
         scoutUserId: row.scoutUserId,
@@ -219,12 +200,10 @@ export async function computePrivateEdgeView(
     const remaining = await client.query<{ n: number }>(
       `SELECT count(*)::int AS n
        FROM matches_ref m
+       ${CACHED_MATCH_LINEUP_SQL}
        WHERE m.event_key = $1
          AND m.winning_alliance IS NULL
-         AND (
-           COALESCE(m.red_alliance->'teamKeys', '[]'::jsonb) ? $2
-           OR COALESCE(m.blue_alliance->'teamKeys', '[]'::jsonb) ? $2
-         )`,
+         AND lower($2::text)=ANY(lineup.red || lineup.blue)`,
       [input.eventKey, input.ourTeamKey],
     );
     remainingMatches = remaining.rows[0]?.n ?? 0;

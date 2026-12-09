@@ -38,24 +38,32 @@ export function boundRecentThreadMessages(
 export class AgentRepository {
   constructor(private readonly client: PoolClient) {}
 
-  async createThread(userId: string, input: { orgId: string; scope: "private" | "team"; title: string }) {
+  async createThread(userId: string, input: { orgId: string; scope: "private" | "team"; title: string; id?: string }) {
     const result = await this.client.query<{ id: string }>(
-      `INSERT INTO agent_threads(org_id,created_by,scope,title) VALUES($1,$2,$3,$4) RETURNING id`,
-      [input.orgId, userId, input.scope, input.title.trim()],
+      `INSERT INTO agent_threads(org_id,created_by,scope,title,id) VALUES($1,$2,$3,$4,coalesce($5::uuid,gen_random_uuid()))
+       ON CONFLICT(id) DO NOTHING RETURNING id`,
+      [input.orgId, userId, input.scope, input.title.trim(), input.id ?? null],
     );
-    return result.rows[0]!.id;
+    if (result.rows[0]) return result.rows[0].id;
+    const retry = await this.client.query<{ id: string }>(
+      "SELECT id FROM agent_threads WHERE id=$1::uuid AND org_id=$2::uuid AND created_by=$3::uuid AND scope=$4::text",
+      [input.id, input.orgId, userId, input.scope]);
+    if (!retry.rows[0]) throw new Error("Could not resume this conversation.");
+    return retry.rows[0].id;
   }
 
-  async listThreads() {
+  async listThreads(orgId: string, before?: string | null) {
     return (
       await this.client.query(
-        `SELECT id,org_id AS "orgId",scope,title,updated_at AS "updatedAt"
-         FROM agent_threads ORDER BY updated_at DESC LIMIT 50`,
+        `SELECT id,org_id AS "orgId",scope,title,updated_at AS "updatedAt",created_by=current_app_user_id() AS "owned"
+         FROM agent_threads WHERE org_id=$1::uuid AND is_org_member(org_id)
+           AND ($2::uuid IS NULL OR (updated_at,id)<(SELECT updated_at,id FROM agent_threads WHERE org_id=$1::uuid AND id=$2::uuid))
+         ORDER BY updated_at DESC,id DESC LIMIT 51`, [orgId,before ?? null],
       )
     ).rows;
   }
 
-  async getMessages(threadId: string) {
+  async getMessages(threadId: string, orgId: string) {
     return (
       await this.client.query(
         `SELECT m.id,m.role,m.content,m.explicitly_shared AS "explicitlyShared",m.provider,m.model,
@@ -69,9 +77,9 @@ export class AgentRepository {
            ORDER BY created_at DESC
            LIMIT 1
          ) u ON true
-         WHERE m.thread_id=$1
-         ORDER BY m.created_at`,
-        [threadId],
+         WHERE m.thread_id=$1::uuid AND m.org_id=$2::uuid
+         ORDER BY m.created_at, CASE WHEN m.role='user' THEN 0 ELSE 1 END, m.id`,
+        [threadId,orgId],
       )
     ).rows as Array<{
       id: string;
@@ -283,6 +291,7 @@ export class AgentRepository {
   }
 
   async sendMessage(input: {
+    clientTurnId?: string;
     userId: string;
     orgId: string;
     threadId: string;
@@ -329,9 +338,9 @@ export class AgentRepository {
             scope: input.scope,
           });
     const message = await this.client.query<{ id: string }>(
-      `INSERT INTO agent_messages(thread_id,org_id,author_user_id,role,content,explicitly_shared)
-       VALUES($1,$2,$3,'user',$4,$5) RETURNING id`,
-      [input.threadId, input.orgId, input.userId, input.message, input.scope === "team"],
+      `INSERT INTO agent_messages(thread_id,org_id,author_user_id,role,content,explicitly_shared,id,created_at)
+       VALUES($1,$2,$3,'user',$4,$5,COALESCE($6::uuid,gen_random_uuid()),clock_timestamp()) RETURNING id`,
+      [input.threadId, input.orgId, input.userId, input.message, input.scope === "team", input.clientTurnId ?? null],
     );
     const context = await this.retrieveContext(input.userId, input.scope === "team" ? input.orgId : undefined);
     const bridgeItems = (input.bridgeContext ?? []).filter((item) => item.content?.trim());
@@ -382,8 +391,8 @@ export class AgentRepository {
     });
     const text = orchestrated.text;
     const assistant = await this.client.query<{ id: string }>(
-      `INSERT INTO agent_messages(thread_id,org_id,role,content,explicitly_shared,provider,model)
-       VALUES($1,$2,'assistant',$3,$4,$5,$6) RETURNING id`,
+      `INSERT INTO agent_messages(thread_id,org_id,role,content,explicitly_shared,provider,model,created_at)
+       VALUES($1,$2,'assistant',$3,$4,$5,$6,clock_timestamp()) RETURNING id`,
       [input.threadId, input.orgId, text, input.scope === "team", input.adapter.provider, input.adapter.model],
     );
     const sourceRefs: SourceRef[] = [

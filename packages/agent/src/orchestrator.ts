@@ -99,6 +99,8 @@ export function buildUnifiedContext(sources:ContextSource[],tokenBudget:number){
 export type OrchestratorRequest={
   orgId:string;userId:string;threadId?:string;requestId:string;capability:"strategy"|"team_intel"|"research"|"prediction"|"cad"|"coding"|"maintenance"|"chat"|"writer";
   privacyScope:"private"|"team";message:string;adapter:ChatAdapter;contextSources:ContextSource[];tokenBudget?:number;
+  /** Scoped reports can omit the workspace dossier, CAD links and unrelated active event. */
+  includeWorkspaceFacts?:boolean;
   conversationHistory?:ChatMessage[];
   selected?:{teamKey?:string;matchKey?:string};toolCalls?:Array<{name:string;input:unknown}>;
   billingOwner?:{type:"user"|"org";id:string};usesOrgData?:boolean;autoTools?:boolean;promptCachingEnabled?:boolean;
@@ -167,9 +169,8 @@ export class AIOrchestrator{
     const run=await this.client.query<{id:string}>(`INSERT INTO ai_runs(org_id,user_id,thread_id,capability,privacy_scope,request_id,input,billing_owner_type,billing_owner_id) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9) RETURNING id`,[request.orgId,request.userId,request.threadId??null,request.capability,request.privacyScope,request.requestId,JSON.stringify({message:request.message,activeEventKey:active,seasonYear,selected:request.selected??{},toolCalls:fallbackToolCalls,toolPlanning:nativeToolPlanning?"provider_native":"deterministic"}),billingOwner.type,billingOwner.id]);
     const runId=run.rows[0]!.id;let sequence=0;
     try{
-      const sessionFacts=await loadOrgSessionFacts(this.client,request.orgId);
-      const sessionItem=buildOrgSessionContextItem({
-        ...sessionFacts,
+      const sessionItem=request.includeWorkspaceFacts===false?null:buildOrgSessionContextItem({
+        ...await loadOrgSessionFacts(this.client,request.orgId),
         privacyScope:request.privacyScope,
         capability:request.capability,
       });

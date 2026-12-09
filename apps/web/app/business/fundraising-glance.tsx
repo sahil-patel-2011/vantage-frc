@@ -21,7 +21,7 @@ export function FundraisingGlance({
   sponsorsAllowed = true,
 }: {
   view: BusinessView;
-  onOpenSponsors: () => void;
+  onOpenSponsors?: () => void;
   onOpenBudget: () => void;
   sponsorsAllowed?: boolean;
 }) {
@@ -47,13 +47,15 @@ export function FundraisingGlance({
         <div>
           <strong>No fundraising goal yet</strong>
           <span className="app-muted">
-            {sponsorsAllowed
-              ? "Set how much you plan to raise, then add sponsors, grants or fundraisers."
-              : "Set how much you plan to raise, then add grants or fundraisers."}
+            {!view.canManageFinances
+              ? "A finance manager can set the goal in the spending plan."
+              : sponsorsAllowed
+                ? "Set how much you plan to raise, then add sponsors, grants or fundraisers."
+                : "Set how much you plan to raise, then add grants or fundraisers."}
           </span>
         </div>
         <Button variant="secondary" type="button" onClick={onOpenBudget}>
-          Set a fundraising goal
+          {view.canManageFinances ? "Set a fundraising goal" : "View spending plan"}
         </Button>
       </section>
     );
@@ -117,9 +119,11 @@ export function FundraisingGlance({
         <div className="biz-stage-pipeline" aria-label="Sponsor stage pipeline">
           <header>
             <span className="biz-overline">Stage pipeline</span>
-            <Button variant="secondary" type="button" onClick={onOpenSponsors}>
-              Open sponsors
-            </Button>
+            {onOpenSponsors ? (
+              <Button variant="secondary" type="button" onClick={onOpenSponsors}>
+                Open sponsors
+              </Button>
+            ) : null}
           </header>
           {partnerCount === 0 ? (
             <EmptyState

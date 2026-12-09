@@ -39,6 +39,7 @@ export type ScoutStats = {
 
 export type LeadSummary = {
   pit: {
+    reports: number;
     /** Teams at the event other than your own. */
     total: number;
     visited: number;
@@ -74,7 +75,8 @@ export function summarizeScouting(input: {
   members: readonly SummaryMember[];
   userId: string;
 }): LeadSummary {
-  const pitDone = new Set(input.entries.filter((entry) => entry.type === "pit").map((entry) => entry.teamKey));
+  const pitEntries = input.entries.filter((entry) => entry.type === "pit");
+  const pitDone = new Set(pitEntries.map((entry) => entry.teamKey));
   const others = input.roster
     .filter((team) => team.teamNumber !== input.ownTeamNumber)
     .sort((a, b) => a.teamNumber - b.teamNumber);
@@ -164,6 +166,7 @@ export function summarizeScouting(input: {
 
   return {
     pit: {
+      reports: pitEntries.length,
       total: others.length,
       visited: others.length - notVisited.length,
       notVisited,

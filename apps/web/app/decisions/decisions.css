@@ -4,7 +4,6 @@
 .decision-log-page.is-embedded .decision-log-header-actions{justify-content:flex-start;margin-bottom:4px}
 .decision-log-header-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-end}
 .decision-log-related{display:flex;flex-wrap:wrap;gap:8px}
-.decision-log-next-actions{margin:0}
 .decision-log-stats{display:flex;flex-wrap:wrap;gap:16px;align-items:baseline}
 .decision-log-stats strong{font-size:1.5rem}
 .decision-log-category-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
@@ -22,5 +21,4 @@
 .decision-log-card-foot{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
 @media(max-width:900px){
   .decision-log-header-actions{justify-content:flex-start}
-  .decision-log-next-actions li{flex-direction:column;align-items:stretch}
 }

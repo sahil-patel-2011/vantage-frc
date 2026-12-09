@@ -311,11 +311,21 @@ describe("resolveCreditGiftAdapter", () => {
     const client = giftClient(giftRow(), [poolRow({ keyEnv: "VANTAGE_GIFT_ANTHROPIC_UNSET" })]);
     expect(await resolveCreditGiftAdapter(client as never, { ...base, usableOnly: true })).toBeNull();
   });
+  it("tries another authorized gift when a pinned key is unavailable, without spending the missing key's gift",async()=>{
+    const client={query:vi.fn(async(sql:string,args:string[])=>({rows:sql.includes("ai_credit_gift_for_org")
+      ? [giftRow({giftId:"pinned"}),giftRow({giftId:"other"})] : [poolRow(args[0]==="pinned" ? {keyEnv:"VANTAGE_GIFT_ANTHROPIC_UNSET"} : {})]}))};
+    const routed=await resolveCreditGiftAdapter(client as never,{...base,usableOnly:true});
+    expect(routed?.gift.giftId).toBe("other");
+  });
 
   it("skips a used-up gift when other free AI may answer, but keeps it for the refusal", async () => {
-    const client = giftClient(giftRow({ spentUsd: "9.99" }));
+    const client = giftClient(giftRow({ spentUsd: "10.00" }));
     expect(await resolveCreditGiftAdapter(client as never, { ...base, usableOnly: true })).toBeNull();
     expect(await resolveCreditGiftAdapter(client as never, { ...base, usableOnly: false })).not.toBeNull();
+  });
+  it("tries a gift with a cent left; the per-call reservation decides whether it fits",async()=>{
+    const client=giftClient(giftRow({spentUsd:"9.99"}));
+    expect(await resolveCreditGiftAdapter(client as never,{...base,usableOnly:true})).not.toBeNull();
   });
 
   it("does nothing without a signed-in member or a usable key", async () => {

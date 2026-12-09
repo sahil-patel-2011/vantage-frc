@@ -315,7 +315,7 @@ export default function PresenceClient() {
             ) : null}
           </EmptyState>
         ) : (
-          <div aria-busy="true" aria-label="Loading presence">
+          <div role="status" aria-busy="true" aria-label="Loading presence">
             <SoftBlockSkeleton lines={4} />
           </div>
         )}

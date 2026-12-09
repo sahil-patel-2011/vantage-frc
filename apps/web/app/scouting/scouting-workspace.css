@@ -5,7 +5,8 @@
 .scout-page .scout-sync-pill.offline { color: var(--warning); }
 .scout-page .scout-free-link { margin-left: auto; text-decoration: none; }
 .scout-task-row { margin: 12px 0 20px; min-width: 0; }
-.scout-task-row .scout-task-tabs { max-width: 100%; width: fit-content; margin: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.scout-task-row .scout-task-tabs { flex: 0 1 auto; min-width: 0; max-width: 100%; width: fit-content; margin: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.scout-task-row > .vam-root, .scout-context-line > .vam-root { margin-inline-start: auto; }
 .scout-page .scout-workbench { max-width: none; }
 .scout-page .scout-form-panel { padding: 24px; border-radius: 22px; }
 .scout-page .scout-form-heading { padding-bottom: 18px; margin-bottom: 20px; border-bottom: 1px solid var(--line-soft,var(--line)); }

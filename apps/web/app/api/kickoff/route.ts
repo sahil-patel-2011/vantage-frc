@@ -161,7 +161,7 @@ export async function GET(request: Request) {
           async () =>
             (
               await client.query<NextSeasonSignal>(
-                `SELECT id, kind, observed_on::text AS "observedOn", source, note,
+                `SELECT id, season_year AS "seasonYear", kind, observed_on::text AS "observedOn", source, note,
                         points_at AS "pointsAt"
                  FROM next_season_signals
                  WHERE org_id = $1

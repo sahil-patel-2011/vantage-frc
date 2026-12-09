@@ -157,6 +157,9 @@ body.has-app-shell .search-palette-results [role="option"] {
 body.has-app-shell .search-palette-results [role="option"].is-active {
   background: var(--accent-soft);
 }
+body.has-app-shell .search-palette-results [role="option"]:is(.is-active, :hover, :focus-visible) :is(small, kbd) {
+  color: var(--ink);
+}
 body.has-app-shell .search-palette-results .command-empty {
   margin: 10px;
   font-weight: 500;

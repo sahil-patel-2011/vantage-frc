@@ -1,6 +1,7 @@
 "use client";
 
 import type { WidgetPayload } from "../../../lib/dashboard/snapshot";
+import type { WidgetSizeKey } from "../../../lib/dashboard/catalog";
 import { withOrgHref } from "../../../lib/nav/product-nav";
 import { renderOpsWidget } from "./ops-cards";
 import { emptyHintFor, WidgetShell as Shell } from "./widget-shell";
@@ -27,12 +28,14 @@ import {
 /** Mentor / competition / optional widgets — loaded only when a board uses them. */
 export function ExtraWidgetView({
   type,
+  size,
   payload,
   orgId,
   tbaConfigured,
   canOpenTeamData = false,
 }: {
   type: string;
+  size: WidgetSizeKey;
   payload?: WidgetPayload;
   orgId: string;
   tbaConfigured?: boolean;
@@ -90,7 +93,7 @@ export function ExtraWidgetView({
     case "calendar_today":
       return (
         <Shell type={type} title="Coming up" payload={payload} href={withOrg("/team/calendar")} emptyHint={hint} orgId={orgId}>
-          {payload?.status === "live" ? <CalendarTodayLive data={data} /> : null}
+          {payload?.status === "live" ? <CalendarTodayLive data={data} size={size} /> : null}
         </Shell>
       );
     case "cad_resources":
@@ -120,7 +123,7 @@ export function ExtraWidgetView({
     case "match_schedule":
       return (
         <Shell type={type} title="Match schedule" payload={payload} href={withOrg("/schedule")} emptyHint={hint} orgId={orgId}>
-          {payload?.status === "live" ? <MatchScheduleLive data={data} /> : null}
+          {payload?.status === "live" ? <MatchScheduleLive data={data} size={size} /> : null}
         </Shell>
       );
     case "batteries":

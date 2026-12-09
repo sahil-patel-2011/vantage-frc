@@ -53,7 +53,8 @@ export type View =
 
 export type ReadyView = Extract<View, { status: "ready" }>;
 export type ActionBody = Record<string, unknown> & { action: string; orgId: string };
-export type RunFn = (body: ActionBody, key: string) => Promise<void>;
+/** True once the change was saved or durably queued on this device. */
+export type RunFn = (body: ActionBody, key: string) => Promise<boolean>;
 export type HubEmbed = "team" | "build";
 
 export type PackForm = {

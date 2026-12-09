@@ -67,6 +67,7 @@ export function createProductionReferenceJobs(config: { preferOrgIds?: string[] 
   const jobs = createGlobalReferenceJobs(workerOptions);
 
   return {
+    recordUpcomingScores: globalReferenceAdminStore.recordUpcomingScores.bind(globalReferenceAdminStore),
     eventDirectory: {
       async run(year: number): Promise<number | null> {
         const cursor = await globalReferenceAdminStore.getCursor("tba", `events/${year}`);

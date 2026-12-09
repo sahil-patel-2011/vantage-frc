@@ -22,6 +22,19 @@ import {
   type DisplayWidget,
   type DisplayWidgetType,
 } from "./index";
+import { parseYouTubeEmbed } from "../youtube";
+
+export const MATCH_WALL: DisplayWidgetType[] = ["next_match", "prediction", "pit_stream"];
+export type WallTheme = "dark" | "light" | "system";
+export function wallTheme(value: unknown): WallTheme { return value === "light" || value === "system" ? value : "dark"; }
+export function boardWallTheme(widgets: readonly DisplayWidget[]): WallTheme {
+  return wallTheme(widgets.find(widget => widget.type === "pit_stream")?.config?.theme);
+}
+
+export function streamOnBoard(widgets: readonly DisplayWidget[]): string {
+  const raw = widgets.find(widget => widget.type === "pit_stream")?.config?.url;
+  return typeof raw === "string" && parseYouTubeEmbed(raw) ? raw : "";
+}
 
 /** Columns in the board grid. Two panels across is what reads at pit distance. */
 export const BOARD_COLUMNS = 12;
@@ -38,6 +51,7 @@ export const MIN_WIDGETS = 1;
 export const MAX_WIDGETS = 6;
 
 export const WIDGET_LABEL: Record<DisplayWidgetType, string> = {
+  pit_stream: "Field stream",
   next_match: "Next match",
   prediction: "Win prediction",
   strategy: "Strategy headline",
@@ -143,9 +157,10 @@ export function availableWidgets(
  * inline at save time where the only way to check it was to look at a
  * television.
  */
-export function toGridLayout(widgets: readonly DisplayWidgetType[]): DisplayWidget[] {
+export function toGridLayout(widgets: readonly DisplayWidgetType[], streamUrl = "", theme: WallTheme = "dark"): DisplayWidget[] {
   return widgets.map((type, index) => ({
     type,
+    ...(type === "pit_stream" && parseYouTubeEmbed(streamUrl) ? { config: { url: streamUrl.trim(), theme } } : {}),
     x: (index % 2) * WIDGET_WIDTH,
     y: Math.floor(index / 2) * WIDGET_HEIGHT,
     w: WIDGET_WIDTH,

@@ -71,26 +71,26 @@ export function ShellSearchResults({
       <div id={`${idPrefix}-results`} role={search.rows.length ? "listbox" : undefined} aria-label="Search results">
         {queryActive && commandHits.length > 0 ? (
           <div className="command-group" role="group" aria-label="Go to">
-            <p className="command-group-head">Go to</p>
+            <p className="command-group-head" aria-hidden="true">Go to</p>
             {commandHits.map(commandRow)}
           </div>
         ) : null}
         {recents.length > 0 ? (
           <div className="command-group" role="group" aria-label="Recent">
-            <p className="command-group-head">Recent</p>
+            <p className="command-group-head" aria-hidden="true">Recent</p>
             {recents.map(commandRow)}
           </div>
         ) : null}
         {suggestions.length > 0 ? (
           <div className="command-group" role="group" aria-label="Suggestions">
-            <p className="command-group-head">Suggestions</p>
+            <p className="command-group-head" aria-hidden="true">Suggestions</p>
             {suggestions.map((hit, offset) => commandRow(hit, recents.length + offset))}
           </div>
         ) : null}
 
         {searchHits.length > 0 ? (
           <section className="command-search-hits" role="group" aria-label="Your data">
-            <header>
+            <header aria-hidden="true">
               <strong>In your team&apos;s data</strong>
               {searchLoading ? <small>Searching…</small> : null}
             </header>

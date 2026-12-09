@@ -11,7 +11,7 @@
 // The original kiosk (/display/kiosk, /display/pit) is untouched — this is a
 // second board in the same route family, on the same read-only display token.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { NEXUS_QUEUE_STAGES } from "@vantage/reference";
 import { hasNexusQueueSignal, nexusQueueCountdown } from "../../../lib/command/nexus-queue";
 import {
@@ -33,7 +33,9 @@ import {
   type DisplayStageScreen,
 } from "../../../lib/display";
 import { kioskBrandLine } from "../../../lib/display/kiosk-view";
-import { type DisplayMatchIntel, intelWords, toDisplayMatchIntel } from "../../../lib/display/match-intel";
+import { type DisplayMatchIntel, intelWords } from "../../../lib/display/match-intel";
+import { useMatchBoardIntel, type WallForecast } from "../use-match-board-intel";
+import { useBoardSnapshot } from "../use-board-snapshot";
 
 const SCALE_STORAGE_KEY = "vantage.display.stage.scale";
 
@@ -68,80 +70,24 @@ export default function StageClient({
 }: {
   params: { orgId?: string; boardId?: string; token?: string };
 }) {
-  const [data, setData] = useState<DisplayStagePayload | null>(null);
-  const [error, setError] = useState("");
+  const { data, error, refresh } = useBoardSnapshot<DisplayStagePayload>("/api/display/stage", params);
   const [online, setOnline] = useState(true);
   const [now, setNow] = useState(() => Date.now());
   const [tick, setTick] = useState(0);
   const [peekUntil, setPeekUntil] = useState(0);
   const [scale, setScale] = useState(1);
   const [chromeVisible, setChromeVisible] = useState(true);
-  const [intel, setIntel] = useState<DisplayMatchIntel | null>(null);
 
   useEffect(() => setScale(readStoredScale()), []);
 
   // What the team already knows about the next match: stored prediction and the opponent
   // tendencies saved with its plan. Fetched when the next match changes, not every refresh.
   const nextMatch = data?.schedule?.[0] ?? null;
-  const nextMatchKey = nextMatch?.matchKey ?? null;
   const ownKey = data?.organization?.teamNumber ? `frc${data.organization.teamNumber}` : null;
-  useEffect(() => {
-    if (!nextMatchKey || !nextMatch) {
-      setIntel(null);
-      return;
-    }
-    let active = true;
-    const access = params.token
-      ? `token=${encodeURIComponent(params.token)}`
-      : params.orgId
-        ? `orgId=${encodeURIComponent(params.orgId)}`
-        : "";
-    if (!access) return;
-    void fetch(`/api/display/intel?matchKey=${encodeURIComponent(nextMatchKey)}&${access}`, { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((body: { intel?: unknown } | null) => {
-        if (!active) return;
-        setIntel(
-          toDisplayMatchIntel((body?.intel ?? null) as Parameters<typeof toDisplayMatchIntel>[0], ownKey, {
-            red: nextMatch.redAlliance?.teamKeys ?? [],
-            blue: nextMatch.blueAlliance?.teamKeys ?? [],
-          }),
-        );
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-    // nextMatch is read through nextMatchKey; refetching on every 30s snapshot would be noise.
-  }, [nextMatchKey, ownKey, params.token, params.orgId]);
-
-  const refresh = useCallback(async () => {
-    if (!params.token && !(params.orgId && params.boardId)) {
-      setError("This screen's link is incomplete. Open Pit TV on a signed-in computer and use the link it gives you for this board.");
-      return;
-    }
-    const query = params.token
-      ? `token=${encodeURIComponent(params.token)}`
-      : `orgId=${encodeURIComponent(params.orgId!)}&boardId=${encodeURIComponent(params.boardId!)}`;
-    try {
-      const response = await fetch(`/api/display/stage?${query}`, { cache: "no-store" });
-      const payload = (await response.json()) as DisplayStagePayload & { error?: string };
-      if (!response.ok) throw new Error(payload.error || "Display unavailable");
-      if (!payload.board) throw new Error("Display board not found");
-      setData(payload);
-      setError("");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Display offline");
-    }
-  }, [params]);
+  const { intel, forecast } = useMatchBoardIntel(params, nextMatch, ownKey, data?.updatedAt);
 
   useEffect(() => {
-    void refresh();
     const clock = setInterval(() => setNow(Date.now()), 1_000);
-    const live = setInterval(() => {
-      if (document.visibilityState === "hidden") return;
-      void refresh();
-    }, 30_000);
     const advance = setInterval(() => setTick((value) => value + 1), DISPLAY_SCREEN_HOLD_MS);
     const status = () => setOnline(navigator.onLine);
     status();
@@ -149,12 +95,11 @@ export default function StageClient({
     addEventListener("offline", status);
     return () => {
       clearInterval(clock);
-      clearInterval(live);
       clearInterval(advance);
       removeEventListener("online", status);
       removeEventListener("offline", status);
     };
-  }, [refresh]);
+  }, []);
 
   // The board is a TV: controls fade out and come back on any touch.
   useEffect(() => {
@@ -265,7 +210,7 @@ export default function StageClient({
       {screen ? (
         <section className="stage-screen" aria-live="polite">
           <h1 className="stage-screen-title">{SCREEN_TITLES[screen]}</h1>
-          {renderScreen(screen, data, now, intel)}
+          {renderScreen(screen, data, now, intel, forecast)}
         </section>
       ) : (
         <section className="stage-screen stage-empty">
@@ -299,12 +244,12 @@ export default function StageClient({
   );
 }
 
-function renderScreen(screen: DisplayStageScreen, data: DisplayStagePayload, now: number, intel: DisplayMatchIntel | null) {
+function renderScreen(screen: DisplayStageScreen, data: DisplayStagePayload, now: number, intel: DisplayMatchIntel | null, forecast: WallForecast | null) {
   switch (screen) {
     case "queue":
       return <QueueScreen data={data} now={now} />;
     case "next_match":
-      return <NextMatchScreen data={data} now={now} intel={intel} />;
+      return <NextMatchScreen data={data} now={now} intel={intel} forecast={forecast} />;
     case "schedule":
       return <ScheduleScreen data={data} />;
     case "rankings":
@@ -397,7 +342,7 @@ function countdownLabel(scheduled: string | null, now: number): string | null {
   return `in ${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
-function NextMatchScreen({ data, now, intel }: { data: DisplayStagePayload; now: number; intel: DisplayMatchIntel | null }) {
+function NextMatchScreen({ data, now, intel, forecast }: { data: DisplayStagePayload; now: number; intel: DisplayMatchIntel | null; forecast: WallForecast | null }) {
   const match = data.schedule?.[0];
   if (!match) return <p className="stage-note">No upcoming match for your team on the synced schedule.</p>;
   const ownKey = `frc${data.organization.teamNumber}`;
@@ -514,7 +459,7 @@ function NextMatchScreen({ data, now, intel }: { data: DisplayStagePayload; now:
         </>
       )}
 
-      {intel?.ourWinPct != null ? (
+      {forecast ? <p className="stage-win">Red {forecast.red} · Blue {forecast.blue} <small>Estimated score · {Math.round(100 * forecast.pRed)}% red win chance</small></p> : intel?.ourWinPct != null ? (
         <p className="stage-win">
           {intel.ourWinPct}% chance to win <small>Vantage prediction</small>
         </p>

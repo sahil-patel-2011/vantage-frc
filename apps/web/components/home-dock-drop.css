@@ -1,0 +1,17 @@
+/* Only while moving a compatible Home card: the destination occupies the edit toolbar's spot. */
+.home-dock-drop {
+  position: fixed; z-index: 98; left: 50%; bottom: calc(12px + var(--safe-bottom, 0px));
+  translate: -50% 0; width: min(390px, calc(100vw - 20px)); padding: 6px;
+  border: 1px solid var(--line); border-radius: 24px; background: var(--surface);
+  color: var(--ink); box-shadow: var(--shadow-pop); pointer-events: none;
+}
+.home-dock-drop small { display: block; margin: 0 0 4px; color: var(--muted); text-align: center; }
+.home-dock-drop div { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); pointer-events: auto; }
+.home-dock-drop span { display: grid; place-content: center; justify-items: center; gap: 3px; min-height: 48px; border-radius: 16px; font-size: 12px; }
+.home-dock-drop span:first-child { color: var(--muted); }
+.home-dock-drop svg { width: 18px; height: 18px; }
+.home-dock-drop span[data-over] { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--accent-soft); }
+.soft-island > .phone-dock-empty-slot { flex: 1 1 0; min-width: 0; padding-inline: 3px; }
+@media (min-width: 1100px) { .home-dock-drop { display: none; } }
+@media (max-width: 1099px) { body:has(.home-dock-drop) .dash-editbar { visibility: hidden; } }
+body:has(.home-dock-drop [data-over]) .dash-drag-proxy { visibility: hidden; }

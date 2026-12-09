@@ -17,6 +17,7 @@
 
 import { matchLabelFromKey } from "../matches/match-label";
 import { matchLabel } from "./next-match";
+import { scheduledStationKeys } from "./scheduled-stations";
 
 export type ScoutAssignment = {
   matchKey: string;
@@ -96,8 +97,8 @@ export function buildScoutTargets(input: {
 
   for (const match of input.matches ?? []) {
     const teamKeys = [
-      ...(match.redAlliance?.teamKeys ?? []),
-      ...(match.blueAlliance?.teamKeys ?? []),
+      ...scheduledStationKeys(match.redAlliance),
+      ...scheduledStationKeys(match.blueAlliance),
     ];
     for (const teamKey of teamKeys) {
       if (!teamKey) continue;

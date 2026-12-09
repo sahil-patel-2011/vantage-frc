@@ -720,16 +720,7 @@ export default function TeamCalendarClient({ embedded = false }: { embedded?: bo
                 listDays.length === 0 ? (
                   <div className="tc-empty tc-list-empty">
                     <strong>Nothing scheduled</strong>
-                    {viewOnly ? null : (
-                      <>
-                        <p className="tc-muted">Add your first event, or choose a time in Week view.</p>
-                        <div className="tc-guide-actions">
-                          <Button variant="secondary" type="button" onClick={() => setCreateOpen(true)}>
-                            Add event
-                          </Button>
-                        </div>
-                      </>
-                    )}
+                    {!viewOnly ? <p className="tc-muted">Use Add event above, or choose a time in Week view.</p> : null}
                   </div>
                 ) : (
                   <>

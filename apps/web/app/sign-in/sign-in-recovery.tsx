@@ -12,11 +12,13 @@ import { CodeInput, MailIcon } from "./sign-in-chrome";
 export function SignInRecovery({
   nextPath,
   open,
+  manualBusy,
   onOpenChange,
 }: {
   nextPath: string;
   /** Open, it is the whole step: the main email form steps aside instead of sitting above it. */
   open: boolean;
+  manualBusy: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const setOpen = onOpenChange;
@@ -26,6 +28,7 @@ export function SignInRecovery({
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const codeRef = useRef<HTMLInputElement | null>(null);
+  const methodRef = useRef<HTMLButtonElement | null>(null);
 
   async function call(body: Record<string, string>) {
     const response = await fetch("/api/recovery", {
@@ -77,7 +80,7 @@ export function SignInRecovery({
   if (!open) {
     return (
       <div className="signin-footer-modes">
-        <button type="button" className="signin-link" onClick={() => setOpen(true)}>
+        <button ref={methodRef} type="button" className="signin-link" disabled={manualBusy} onClick={() => setOpen(true)}>
           Can&apos;t get into your email? Use your recovery email
         </button>
       </div>
@@ -86,10 +89,6 @@ export function SignInRecovery({
 
   return (
     <div className="signin-recovery">
-      <h2 className="signin-recovery-title">Use your recovery email</h2>
-      <p className="signin-recovery-sub">
-        We&rsquo;ll send a code to the recovery email you added to your account.
-      </p>
       {!sent ? (
         <form className="signin-form" onSubmit={(event) => void send(event)}>
           <label>
@@ -135,13 +134,16 @@ export function SignInRecovery({
       <button
         type="button"
         className="signin-link"
+        disabled={working}
         onClick={() => {
           setOpen(false);
           setSent(false);
+          setCode("");
           setMessage(null);
+          requestAnimationFrame(() => methodRef.current?.focus());
         }}
       >
-        Back to sign in
+        Back to manual recovery
       </button>
     </div>
   );

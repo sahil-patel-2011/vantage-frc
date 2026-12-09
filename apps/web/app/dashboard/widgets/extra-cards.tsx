@@ -8,6 +8,8 @@ import {
 import { LiveCountdown } from "./live-countdown";
 import { matchShortLabel } from "../../../lib/matches/no-next-match";
 import { formatUsd } from "../../../lib/finance/format-usd";
+import type { WidgetSizeKey } from "../../../lib/dashboard/catalog";
+import { widgetRows } from "../../../lib/dashboard/widget-density";
 
 function asItems(data: Record<string, unknown>, key = "items"): Array<Record<string, unknown>> {
   const raw = data[key];
@@ -119,16 +121,26 @@ export function EventCountdownLive({ data }: { data: Record<string, unknown> }) 
   );
 }
 
-export function CalendarTodayLive({ data }: { data: Record<string, unknown> }) {
-  const items = asItems(data);
+export function CalendarTodayLive({ data, size }: { data: Record<string, unknown>; size: WidgetSizeKey }) {
+  const items = widgetRows(asItems(data), size);
   return (
-    <ul className="dash-checklist">
-      {items.map((item) => (
-        <li key={String(item.id)}>
-          <span>{String(item.title)}</span>
-          <small className="dash-notif-preview">{new Date(String(item.startsAt)).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}</small>
+    <ul className="dash-calendar-agenda" data-size={size}>
+      {items.map((item, index) => {
+        const start = typeof item.startsAt === "string" ? new Date(item.startsAt) : null;
+        const end = typeof item.endsAt === "string" ? new Date(item.endsAt) : null;
+        const dated = start && Number.isFinite(start.getTime()) ? start : null;
+        const time: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
+        const range = dated && end && end > dated && (size === "l" || size === "xl") && end.toDateString() === dated.toDateString();
+        return <li key={typeof item.id === "string" ? item.id : index}>
+          {dated && <time className="dash-agenda-date" dateTime={dated.toISOString()} aria-label={dated.toLocaleDateString(undefined, { dateStyle: "full" })}>
+            <small>{dated.toLocaleDateString(undefined, { month: "short" })}</small>
+            <strong>{dated.getDate()}</strong>
+          </time>}
+          <div><strong>{String(item.title ?? "Calendar event")}</strong>
+            <small>{dated ? `${dated.toLocaleTimeString(undefined, time)}${range && end ? ` – ${end.toLocaleTimeString(undefined, time)}` : ""}` : "Time not posted"}</small>
+          </div>
         </li>
-      ))}
+      })}
     </ul>
   );
 }
@@ -191,8 +203,8 @@ export function AllianceDeskLive({ data }: { data: Record<string, unknown> }) {
   );
 }
 
-export function MatchScheduleLive({ data }: { data: Record<string, unknown> }) {
-  const items = asItems(data);
+export function MatchScheduleLive({ data, size }: { data: Record<string, unknown>; size: WidgetSizeKey }) {
+  const items = widgetRows(asItems(data), size);
   return (
     <ul className="dash-checklist">
       {items.map((item) => (

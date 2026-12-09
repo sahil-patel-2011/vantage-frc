@@ -131,7 +131,7 @@ function LocatorShell({
       </PageHeader>
       {children}
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading bin/shelf locator">
+        <div role="status" aria-busy="true" aria-label="Loading bin/shelf locator">
           <SoftBlockSkeleton lines={4} />
         </div>
       ) : shell === "error" ? (

@@ -53,6 +53,25 @@ export function verifyTotp(secret:string,code:string,timeMs=Date.now()){if(!/^\d
 export function isTotpReplay(previousStep:string|null|undefined,verifiedStep:string|null){return Boolean(verifiedStep&&previousStep===verifiedStep);}
 function recoveryHash(userId:string,code:string){return createHmac("sha256",process.env.MFA_RECOVERY_PEPPER??process.env.BETTER_AUTH_SECRET??"local-recovery-pepper").update(`${userId}:${code.trim().toUpperCase()}`).digest("hex");}
 function newRecoveryCodes(){return Array.from({length:10},()=>`${randomBytes(3).toString("hex")}-${randomBytes(3).toString("hex")}`.toUpperCase());}
+/** Called inside the same transaction that approves the one-time desktop request. */
+export async function desktopSecondFactor(client:PoolClient,userId:string,code:unknown):Promise<"ok"|"required"|"invalid"> {
+  const {rows}=await client.query<{encrypted_secret:string;desktop_approval_step:string|null}>(
+    "SELECT encrypted_secret,desktop_approval_step FROM user_mfa_enrollments WHERE user_id=$1::uuid AND confirmed_at IS NOT NULL FOR UPDATE",[userId]);
+  const enrollment=rows[0];
+  if(!enrollment)return "ok";
+  if(typeof code!=="string" || !code.trim())return "required";
+  const value=code.trim();
+  const step=verifyTotp(decryptMfaSecret(enrollment.encrypted_secret),value);
+  if(step!==null){
+    if(enrollment.desktop_approval_step!==null && Number(enrollment.desktop_approval_step)>=Number(step))return "invalid";
+    await client.query("UPDATE user_mfa_enrollments SET desktop_approval_step=$2::bigint WHERE user_id=$1::uuid",[userId,step]);
+    return "ok";
+  }
+  if(!/^[a-f0-9]{6}-[a-f0-9]{6}$/i.test(value))return "invalid";
+  const used=await client.query("UPDATE mfa_recovery_codes SET consumed_at=now() WHERE user_id=$1::uuid AND code_hash=$2::text AND consumed_at IS NULL RETURNING id",
+    [userId,recoveryHash(userId,value)]);
+  return used.rowCount ? "ok" : "invalid";
+}
 export async function beginMfaEnrollment(client:PoolClient,user:{id:string;email:string}){const secret=base32(randomBytes(20));await client.query(`INSERT INTO user_mfa_enrollments(user_id,encrypted_secret,confirmed_at) VALUES($1,$2,NULL) ON CONFLICT(user_id) DO UPDATE SET encrypted_secret=excluded.encrypted_secret,confirmed_at=NULL,updated_at=now()`,[user.id,encryptMfaSecret(secret)]);const label=encodeURIComponent(`Vantage:${user.email}`);return{secret,uri:`otpauth://totp/${label}?secret=${secret}&issuer=Vantage&digits=6&period=30`};}
 export async function confirmMfaEnrollment(client:PoolClient,userId:string,code:string){const result=await client.query<{encrypted_secret:string;recovery_generation:number}>(`SELECT encrypted_secret,recovery_generation FROM user_mfa_enrollments WHERE user_id=$1 FOR UPDATE`,[userId]);const row=result.rows[0];if(!row)throw new Error("MFA setup was not started");if(!verifyTotp(decryptMfaSecret(row.encrypted_secret),code))throw new Error("Invalid authenticator code");const generation=row.recovery_generation+1,codes=newRecoveryCodes();await client.query(`UPDATE user_mfa_enrollments SET confirmed_at=now(),recovery_generation=$2,updated_at=now() WHERE user_id=$1`,[userId,generation]);await client.query(`DELETE FROM mfa_recovery_codes WHERE user_id=$1`,[userId]);for(const item of codes)await client.query(`INSERT INTO mfa_recovery_codes(user_id,code_hash,generation) VALUES($1,$2,$3)`,[userId,recoveryHash(userId,item),generation]);return codes;}
 export async function regenerateRecoveryCodes(client:PoolClient,userId:string,totpCode:string){const result=await client.query<{encrypted_secret:string;recovery_generation:number}>(`SELECT encrypted_secret,recovery_generation FROM user_mfa_enrollments WHERE user_id=$1 AND confirmed_at IS NOT NULL FOR UPDATE`,[userId]);const row=result.rows[0];if(!row||!verifyTotp(decryptMfaSecret(row.encrypted_secret),totpCode))throw new Error("Valid authenticator code required");const generation=row.recovery_generation+1,codes=newRecoveryCodes();await client.query(`UPDATE user_mfa_enrollments SET recovery_generation=$2,updated_at=now() WHERE user_id=$1`,[userId,generation]);await client.query(`DELETE FROM mfa_recovery_codes WHERE user_id=$1`,[userId]);for(const item of codes)await client.query(`INSERT INTO mfa_recovery_codes(user_id,code_hash,generation) VALUES($1,$2,$3)`,[userId,recoveryHash(userId,item),generation]);return codes;}
