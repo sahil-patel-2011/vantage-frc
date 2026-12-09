@@ -40,6 +40,7 @@ const PUBLIC_PAGES = new Set([
   "/privacy",
   "/terms",
   "/signin",
+  "/signup",
   "/sign-in",
   // Locked out: a request a person on the Vantage team reviews by hand (no session to have).
   "/account-recovery",
@@ -140,9 +141,8 @@ const PUBLIC_PREFIXES = [
 const MARKETING_ALIASES: Record<string, string> = {
   "/waitlist": "/#waitlist",
   "/join": "/#waitlist",
-  "/signup": "/#waitlist",
-  "/sign-up": "/#waitlist",
-  "/register": "/#waitlist",
+  "/sign-up": "/signup",
+  "/register": "/signup",
   "/request-access": "/#waitlist",
   // The URLs people guess for signing in. /login was the 404 page.
   "/login": "/signin",
@@ -263,7 +263,9 @@ function signInRedirect(request: NextRequest) {
 
 function onboardingRedirect(request: NextRequest) {
   const onboarding = new URL("/onboarding", request.url);
-  const path = `${request.nextUrl.pathname}${request.nextUrl.search}`;
+  const { pathname, search, searchParams } = request.nextUrl;
+  const path = pathname === "/signin" || pathname === "/sign-in"
+    ? onboardingReturnPath(searchParams.get("next"), "/dashboard") : `${pathname}${search}`;
   if (path !== "/dashboard" && path !== "/") {
     onboarding.searchParams.set("next", path);
   }
@@ -385,6 +387,11 @@ export async function proxy(request: NextRequest) {
   }
 
   if (fixtureSession) {
+    // The existing dev-only browser fixture normally represents a completed
+    // profile. Render the real setup UI for its incomplete-profile scenario.
+    if (pathname === "/onboarding" && request.cookies.get("vantage-e2e-profile")?.value === "incomplete") {
+      return NextResponse.next();
+    }
     if (pathname === "/signin" || pathname === "/sign-in" || pathname === "/onboarding") {
       return NextResponse.redirect(new URL("/dashboard", request.url));
     }

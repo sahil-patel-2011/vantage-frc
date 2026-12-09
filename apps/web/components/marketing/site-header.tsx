@@ -203,13 +203,12 @@ export function MarketingDesktopWebLink({ primary }: { primary: boolean }) {
   );
 }
 
-/** Home hero: one filled button and one quiet link (sign in, for people who were invited). */
+/** Home hero: one way to get started, with a quiet way to explore first. */
 export function MarketingHeroActions() {
   const signedIn = useSignedIn();
-  const signupOpen = usePublicSignupOpen();
   return (
     <div className="mx-actions">
-      {marketingHeroLinks(signedIn, signupOpen).map((link) =>
+      {marketingHeroLinks(signedIn).map((link) =>
         link.primary ? (
           <a className="mx-btn" href={link.href} key={link.label}>
             {link.label}
@@ -236,6 +235,8 @@ function isCurrent(pathname: string, href: string): boolean {
  */
 function useMenu() {
   const [open, setOpen] = useState(false);
+  const [ready, setReady] = useState(false);
+  useEffect(() => { setReady(true); }, []);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
 
@@ -291,7 +292,7 @@ function useMenu() {
     };
   }, [open, close]);
 
-  return { open, setOpen, close, buttonRef, panelRef };
+  return { open, ready, setOpen, close, buttonRef, panelRef };
 }
 
 export function SiteHeader() {
@@ -323,7 +324,7 @@ export function SiteHeader() {
                 {secondary.label}
               </a>
             ) : null}
-            {primary ? (
+            {primary && pathname !== "/" ? (
               <a className="mx-btn is-small" href={primary.href}>
                 {primary.label}
               </a>
@@ -333,6 +334,7 @@ export function SiteHeader() {
               type="button"
               className="mx-menu-button"
               aria-label="Menu"
+              disabled={!menu.ready}
               aria-expanded={menu.open}
               aria-controls={menuId}
               onClick={() => menu.setOpen((value) => !value)}
@@ -383,7 +385,7 @@ export function SiteHeader() {
             ) : null}
             {secondary ? (
               <p>
-                Already invited?{" "}
+                Already have an account?{" "}
                 <a href={secondary.href} onClick={() => menu.close(false)}>
                   {secondary.label}
                 </a>

@@ -21,7 +21,7 @@ describe("one launch timeline (QA A1-05)", () => {
   });
 
   it("tells a waitlisted mentor the same date, not 'a few days'", () => {
-    const copy = waitlistJoinedCopy({ email: "mentor@school.org", team: "9101" });
+    const copy = waitlistJoinedCopy({ email: "mentor@school.org", team: "9101" }, new Date("2026-11-15"));
     expect(copy.body).toContain("mentor@school.org");
     expect(copy.body).toContain("team 9101");
     expect(copy.body).toContain(PUBLIC_SIGNUP_DATE_LABEL);
@@ -29,6 +29,7 @@ describe("one launch timeline (QA A1-05)", () => {
     // Said to everyone, so it reveals nothing about who was already listed.
     expect(copy.kept).toMatch(/Already on the list\? We kept the details/);
     expect(waitlistJoinedCopy(null).body).toMatch(/^We'll email you when your team can be set up/);
+    expect(waitlistJoinedCopy(null, new Date("2026-12-09")).body).not.toContain(PUBLIC_SIGNUP_DATE_LABEL);
   });
 
   it("is what the public pages say", async () => {

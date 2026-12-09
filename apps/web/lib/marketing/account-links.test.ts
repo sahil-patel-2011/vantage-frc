@@ -10,10 +10,8 @@ import {
 
 describe("marketing account links", () => {
   it("offers account creation only when the live signup gate is open, retaining member links", () => {
-    for (const links of [marketingHeaderLinks, marketingHeroLinks]) {
-      expect(links(false, true)).toEqual([{ href: "/signin", label: "Create your account", primary: true }]);
-      expect(links(true, true)).toEqual([{ href: "/dashboard", label: "Open your team", primary: true }]);
-    }
+    expect(marketingHeaderLinks(false, true)).toEqual([{ href: "/signin", label: "Sign in" }, { href: "/signup", label: "Get started", primary: true }]);
+    expect(marketingHeaderLinks(true, true)).toEqual([{ href: "/dashboard", label: "Open your team", primary: true }]);
   });
   it("sends a guest to sign in and the waitlist", () => {
     expect(marketingHeaderLinks(false).map((link) => link.label)).toEqual([
@@ -21,9 +19,9 @@ describe("marketing account links", () => {
       "Join the waitlist",
     ]);
     expect(marketingHeaderLinks(false).find((link) => link.primary)?.href).toBe("/#waitlist");
-    expect(marketingHeroLinks(false).map((link) => link.label)).toEqual([
-      "Join the waitlist",
-      "Already invited? Sign in",
+    expect(marketingHeroLinks(false)).toEqual([
+      { href: "/signup", label: "Get started", primary: true },
+      { href: "#season", label: "Explore the season" },
     ]);
     expect(marketingHeroLinks(false).filter((link) => link.primary)).toHaveLength(1);
     expect(marketingFooterAccountLink(false)).toEqual({ href: "/signin", label: "Sign in" });

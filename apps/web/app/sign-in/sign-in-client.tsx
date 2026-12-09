@@ -78,12 +78,14 @@ export default function SignInClient({
   nextPath = "/dashboard",
   initialStatus,
   scouting = false,
+  signupIntent = false,
 }: {
   googleEnabled: boolean;
   nextPath?: string;
   initialStatus: AuthStatus;
   /** Signing in on the Scouting host. */
   scouting?: boolean;
+  signupIntent?: boolean;
 }) {
   const [status, setStatus] = useState(initialStatus);
   const [flow, dispatch] = useReducer(signInFlowReducer, undefined, () => initialSignInState());
@@ -119,7 +121,8 @@ export default function SignInClient({
 
   const googleAvailable = isGoogleReady(status, googleEnabled);
   const emailAvailable = !emailOtpSetupRequired(status);
-  const unavailable = signInUnavailableCopy({ google: googleAvailable, email: emailAvailable });
+  const unavailable = status.passwordSignInAvailable && !emailAvailable
+    ? null : signInUnavailableCopy({ google: googleAvailable, email: emailAvailable });
   const inviteHeadline = inviteToken ? inviteJoiningHeadline(invitePreview) : null;
   const stepCopy = signInStepCopy(flow, inviteHeadline, status.publicSignup);
 
@@ -690,9 +693,6 @@ export default function SignInClient({
     if (failureKind === "wrong_code") codeRef.current?.focus();
   }, [failureKind, flow.failedAttempts]);
 
-  useEffect(() => {
-  }, [flow.step]);
-
   const working = busy !== "idle";
   const notInvited = flow.step !== "identity" && flow.failure?.kind === "not_authorized";
   const waitlistHref = useWaitlistHref();
@@ -702,6 +702,7 @@ export default function SignInClient({
   // Until the invitation is read, a placeholder, so the heading does not change from "a team"
   // to the team's name under the person's eyes.
   const inviteLoading = invited && !invitePreviewSettled && flow.step === "identity";
+  const creating = signupIntent && status.publicSignup && !invited && flow.step === "identity" && passwordPanel === "closed";
 
   if (probe.state === "active") {
     return (
@@ -723,10 +724,12 @@ export default function SignInClient({
     <SignInCard
       scouting={scouting}
       titleId="signin-title"
-      title={inviteLoading ? "Opening your invitation…" : notInvited ? "You’re not on a team yet" : stepCopy.title}
+      title={inviteLoading ? "Opening your invitation…" : notInvited ? "You’re not on a team yet" : creating ? "Verify your email" : stepCopy.title}
       subtitle={
         inviteLoading
           ? undefined
+          : flow.step === "identity" && passwordPanel === "closed" && !emailAvailable
+          ? (googleAvailable ? "Continue with the Google account you use for your team." : undefined)
           : passwordPanel === "password"
           ? "Use the email and password for your team account."
           : passwordPanel === "reset"
@@ -735,7 +738,9 @@ export default function SignInClient({
               ? undefined
               : flow.channel === "email-2fa" && !flow.codeExpiresAt
                 ? "Request an email code to finish signing in with this account."
-              : stepCopy.sub
+              : creating ? "Use the email you want for Vantage. You must be 13 or older; team setup comes after verification."
+              : !invited && flow.step === "identity" && new URL(resolvedNext, "https://vantage.invalid").pathname !== "/join-team"
+                ? "Use the email you use with your FRC team." : stepCopy.sub
       }
     >
       {inviteLoading ? null : <InviteBanner token={inviteToken} preview={invitePreview} />}
@@ -839,6 +844,9 @@ export default function SignInClient({
       )}
 
       <div className="signin-footer">
+        {!invited && !creating && flow.step === "identity" && passwordPanel === "closed" ? (
+          <p className="signin-new-account">New to Vantage? <a href="/signup">Get started</a></p>
+        ) : null}
         {/* A password stays as the way in only when email codes are switched off. */}
         {emailAvailable ? null : (
         <SignInPasswordFooter

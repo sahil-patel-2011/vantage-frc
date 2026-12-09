@@ -223,6 +223,7 @@ export const APP_ROUTE_ROOTS: ReadonlySet<string> = new Set([
   "showcase",
   "sign-in",
   "signin",
+  "signup",
   "sketch-to-brief",
   "skills-graph",
   "software-versions",

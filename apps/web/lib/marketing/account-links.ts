@@ -9,7 +9,7 @@ export function marketingHeaderLinks(signedIn: boolean, signupOpen = false): Mar
   if (signedIn) {
     return [{ href: "/dashboard", label: "Open your team", primary: true }];
   }
-  if (signupOpen) return [{ href: "/signin", label: "Create your account", primary: true }];
+  if (signupOpen) return [{ href: "/signin", label: "Sign in" }, { href: "/signup", label: "Get started", primary: true }];
   return [
     { href: "/signin", label: "Sign in" },
     { href: "/#waitlist", label: "Join the waitlist", primary: true },
@@ -17,14 +17,13 @@ export function marketingHeaderLinks(signedIn: boolean, signupOpen = false): Mar
 }
 
 /** Hero actions on the public homepage. */
-export function marketingHeroLinks(signedIn: boolean, signupOpen = false): MarketingAccountLink[] {
+export function marketingHeroLinks(signedIn: boolean): MarketingAccountLink[] {
   if (signedIn) {
     return [{ href: "/dashboard", label: "Open your team", primary: true }];
   }
-  if (signupOpen) return [{ href: "/signin", label: "Create your account", primary: true }];
   return [
-    { href: "#waitlist", label: "Join the waitlist", primary: true },
-    { href: "/signin", label: "Already invited? Sign in" },
+    { href: "/signup", label: "Get started", primary: true },
+    { href: "#season", label: "Explore the season" },
   ];
 }
 

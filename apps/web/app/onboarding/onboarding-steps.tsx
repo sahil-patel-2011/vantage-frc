@@ -147,13 +147,13 @@ export function ProfileForm({
             reader announced as "checkbox" and people read as "pick several". */}
         <fieldset className="onboarding-cards onboarding-cards-crew">
           <legend className="sr-only">Choose your team specialty</legend>
-          {[...CREW_ROLES, { value: "" as const, label: "Not sure yet", detail: "Pick one later in Account" }].map((option) => (
-            <label key={option.value || "none"} className={draft.crewRole === option.value ? "selected" : undefined}>
+          {CREW_ROLES.map((option) => (
+            <label key={option.value} className={(draft.crewRole || "other") === option.value ? "selected" : undefined}>
               <input
                 type="radio"
                 name="crewRole"
                 value={option.value}
-                checked={draft.crewRole === option.value}
+                checked={(draft.crewRole || "other") === option.value}
                 onChange={() => pickCrew(option.value)}
               />
               <strong>{option.label}</strong>

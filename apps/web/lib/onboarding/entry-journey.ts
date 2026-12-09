@@ -6,7 +6,7 @@ export function onboardingReturnPath(next: string | null, fallback: string): str
   let pathname: string;
   try { pathname = decodeURIComponent(new URL(path, "https://vantage.invalid").pathname).replace(/\/+$/, "") || "/"; }
   catch { return fallback; }
-  return ["/onboarding", "/signin", "/sign-in", "/access-unavailable"].some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`)) ? fallback : path;
+  return ["/onboarding", "/signin", "/sign-in", "/signup", "/access-unavailable"].some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`)) ? fallback : path;
 }
 
 /** The join-code endpoint hands off to one same-site invitation, never an arbitrary URL. */

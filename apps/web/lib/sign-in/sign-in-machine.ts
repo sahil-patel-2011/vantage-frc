@@ -567,7 +567,10 @@ export function postAuthDestination(input: {
   if (inviteToken) return inviteReturnPath(inviteToken);
 
   const next = onboardingReturnPath(input.nextPath, "/dashboard");
-  if (new URL(next, "https://vantage.invalid").pathname === "/join-team") return next;
+  const destination = new URL(next, "https://vantage.invalid").pathname;
+  // Owners requesting a new team don't have an existing team's join code.
+  // /claim still enforces profile completion and the server's claim policy.
+  if (destination === "/join-team" || destination === "/claim") return next;
   if (!input.gate) return next;
   if (input.gate.complete && input.gate.accessStatus === "approved") return next;
   if (input.gate.accessStatus === "none") return "/join-team";

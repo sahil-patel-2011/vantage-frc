@@ -82,13 +82,13 @@ export function SignInIdentityStep({
             <GoogleMark />
             {googleButtonLabel(busy)}
           </button>
-          <div className="signin-or" role="separator">
+          {emailAvailable || passwordPanel !== "closed" ? <div className="signin-or" role="separator">
             <span>or</span>
-          </div>
+          </div> : null}
         </>
       ) : null}
 
-      {passwordPanel === "closed" ? (
+      {passwordPanel === "closed" ? emailAvailable ? (
         // noValidate: the button and the line under the field do the checking, in words. The
         // browser's own check refused some addresses with no message at all on iPhone.
         <form className="signin-form" onSubmit={onSubmitIdentity} noValidate>
@@ -99,9 +99,14 @@ export function SignInIdentityStep({
               <input
                 ref={emailRef}
                 type="email"
+                id="signin-email"
                 required
                 autoComplete="email"
                 autoCapitalize="none"
+                enterKeyHint="go"
+                aria-invalid={Boolean(entryHint) || undefined}
+                aria-describedby={entryHint ? "signin-email-hint" : undefined}
+                aria-label="Email"
                 spellCheck={false}
                 placeholder="you@example.com"
                 value={email}
@@ -120,7 +125,7 @@ export function SignInIdentityStep({
             ) : null}
             {/* The button just stayed grey for "mentor@example": say what is missing. */}
             {entryHint ? (
-              <small className="signin-email-hint" aria-live="polite">
+              <small className="signin-email-hint" id="signin-email-hint" aria-live="polite">
                 {entryHint}
               </small>
             ) : null}
@@ -137,7 +142,7 @@ export function SignInIdentityStep({
             </p>
           ) : null}
         </form>
-      ) : (
+      ) : null : (
         <form className="signin-form" onSubmit={onPasswordSubmit}>
           <label>
             Email

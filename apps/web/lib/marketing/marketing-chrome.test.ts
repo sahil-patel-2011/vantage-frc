@@ -9,12 +9,12 @@ function src(rel: string) {
 }
 
 describe("marketing chrome", () => {
-  it("landing hero has one primary CTA and a sign-in text link", () => {
+  it("landing hero offers one primary CTA while sign-in stays in the navigation", () => {
     const page = src("app/page.tsx");
     expect(page).toMatch(/export const revalidate = 86_400/);
     // Slice the hero section, not the imports at the top of the file.
     const heroStart = page.indexOf('className="mx-hero"');
-    const heroEnd = page.indexOf("<SeasonOverview");
+    const heroEnd = page.indexOf("<SeasonGuide");
     expect(heroStart).toBeGreaterThan(-1);
     expect(heroEnd).toBeGreaterThan(heroStart);
     const hero = page.slice(heroStart, heroEnd);
@@ -25,36 +25,31 @@ describe("marketing chrome", () => {
     const links = src("lib/marketing/account-links.ts");
     expect(actions).toMatch(/MarketingHeroActions/);
     expect(links).toMatch(/Join the waitlist/);
-    expect(links).toMatch(/Already invited\? Sign in/);
+    expect(links).toMatch(/Explore the season/);
     expect(links).toMatch(/Open your team/);
     expect(links).toMatch(/href: "\/dashboard"/);
   });
 
   it("tells the season once, in order, without fake metrics", () => {
     const page = src("app/page.tsx");
-    const order = ["<SeasonOverview", "<DepthSections", "<TrustSection", "<FAQ", "<WaitlistSection"].map((tag) =>
+    const order = ["<RobotStudy", "<SeasonGuide", 'id="trust"', "<FAQ", "<WaitlistSection"].map((tag) =>
       page.indexOf(tag),
     );
     expect(order.every((at) => at > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    const sections = src("components/marketing/home-sections.tsx");
-    for (const part of ["Plan", "Scout", "Build", "Learn"]) expect(sections).toContain(`title: "${part}"`);
-    for (const file of ["components/marketing/home-sections.tsx", "components/marketing/illustrations.tsx"]) {
+    const sections = src("components/marketing/season-guide.tsx");
+    for (const part of ["Plan", "Scout", "Build", "Learn"]) expect(sections).toContain(`label: "${part}"`);
+    for (const file of ["components/marketing/season-guide.tsx", "components/marketing/robot-study.tsx"]) {
       const text = src(file);
       expect(text).not.toMatch(/\b\d{2,}%|\b\d{3,}\s+teams\b|trusted by|rated \d|\d\.\d stars/i);
     }
   });
 
-  it("labels every product illustration as an example and hides it from assistive technology", () => {
-    const art = src("components/marketing/illustrations.tsx");
-    const figures = art.match(/<figure\b/g) ?? [];
-    const captions = art.match(/<Caption>[^<]*example/gi) ?? [];
-    expect(figures.length).toBeGreaterThanOrEqual(5);
-    expect(captions).toHaveLength(figures.length);
-    expect(art.match(/aria-hidden="true"/g)?.length).toBe(figures.length);
-    // No real FRC team numbers in a drawing: teams are lettered.
-    expect(art).not.toMatch(/\b(?:frc)?\d{3,4}\b(?!\))/i);
-    // Nothing inside a drawing can take focus.
+  it("labels the robot artwork as a concept and keeps decorative shapes out of keyboard navigation", () => {
+    const art = src("components/marketing/robot-study.tsx");
+    expect(art).toContain("<figcaption>");
+    expect(art).toContain("Concept drawing");
+    expect(art).toMatch(/<svg[^>]*aria-hidden="true"[^>]*focusable="false"/);
     expect(art).not.toMatch(/<(?:a|button|input)\b/);
   });
 

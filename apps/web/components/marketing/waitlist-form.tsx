@@ -61,6 +61,7 @@ export function WaitlistForm({
   const reactId = useId();
   const prefix = idPrefix || reactId.replace(/:/g, "");
   const [state, setState] = useState<FormState>("idle");
+  const [interactive, setInteractive] = useState(false);
   const [message, setMessage] = useState("");
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
@@ -70,7 +71,8 @@ export function WaitlistForm({
   // Two different people land here: a mentor who wants their team set up, and someone whose
   // team already uses Vantage (who needs an invite from their team, not a months-long list).
   const [intent, setIntent] = useState<"setup" | "member">("setup");
-  const [prefillEmail, setPrefillEmail] = useState("");
+  const [email, setEmail] = useState("");
+  const [teamNumber, setTeamNumber] = useState("");
   const successRef = useRef<HTMLHeadingElement | null>(null);
 
   useEffect(() => {
@@ -90,10 +92,11 @@ export function WaitlistForm({
 
   // Sign-in hands over the address it already has, in session storage rather than the URL.
   useEffect(() => {
+    setInteractive(true);
     try {
-      const email = sessionStorage.getItem("vantage.waitlist.email") ?? "";
+      const saved = sessionStorage.getItem("vantage.waitlist.email") ?? "";
       sessionStorage.removeItem("vantage.waitlist.email");
-      if (/^[^@\s]+@[^@\s]+$/.test(email)) setPrefillEmail(email.slice(0, 200));
+      if (/^[^@\s]+@[^@\s]+$/.test(saved)) setEmail(current => current || saved.slice(0, 200));
     } catch {
       // Storage blocked: the field starts empty.
     }
@@ -267,6 +270,8 @@ export function WaitlistForm({
   return (
     <form
       className={`waitlist-form soft-waitlist-form ${compact ? "compact-form" : ""}`}
+      method="post"
+      inert={!interactive}
       onSubmit={submit}
       // An error clears as soon as its field is edited: "Enter your FRC team number" stayed red
       // beside a valid 9876 until the next submit.
@@ -285,8 +290,8 @@ export function WaitlistForm({
         <label htmlFor={`${prefix}-email`}>Email</label>
         <input
           id={`${prefix}-email`}
-          key={prefillEmail || "empty"}
-          defaultValue={prefillEmail}
+          value={email}
+          onChange={event => setEmail(event.target.value)}
           name="email"
           type="email"
           autoComplete="email"
@@ -294,7 +299,7 @@ export function WaitlistForm({
           required
           aria-invalid={fieldErrors.email ? true : undefined}
           aria-describedby={fieldErrors.email ? `${prefix}-email-error` : undefined}
-          disabled={state === "sending"}
+          disabled={!interactive || state === "sending"}
         />
         {fieldErrors.email ? (
           <small id={`${prefix}-email-error`} className="field-error" role="alert">
@@ -308,6 +313,8 @@ export function WaitlistForm({
         <input
           id={`${prefix}-teamNumber`}
           name="teamNumber"
+          value={teamNumber}
+          onChange={event => setTeamNumber(event.target.value)}
           type="text"
           inputMode="numeric"
           pattern="0*[1-9][0-9]{0,4}"
@@ -317,7 +324,7 @@ export function WaitlistForm({
           aria-describedby={fieldErrors.teamNumber ? `${prefix}-teamNumber-error` : `${prefix}-teamNumber-hint`}
           aria-invalid={fieldErrors.teamNumber ? true : undefined}
           required
-          disabled={state === "sending"}
+          disabled={!interactive || state === "sending"}
         />
         {fieldErrors.teamNumber ? (
           <small id={`${prefix}-teamNumber-error`} className="field-error" role="alert">
@@ -409,8 +416,8 @@ export function WaitlistForm({
         </p>
       ) : null}
 
-      <button className="button primary" type="submit" disabled={state === "sending"}>
-        {state === "sending" ? "Joining…" : "Join the waitlist"}
+      <button className="button primary" type="submit" disabled={!interactive || state === "sending"}>
+        {!interactive ? "Preparing form…" : state === "sending" ? "Joining…" : "Join the waitlist"}
       </button>
     </form>
   );

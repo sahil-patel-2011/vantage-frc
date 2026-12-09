@@ -341,7 +341,7 @@ test.describe("marketing waitlist and sign-in", () => {
   test("waitlist form still submits without Setup required", async ({ page }) => {
     await page.goto("/");
     await expect(
-      page.getByRole("heading", { name: "One team. A clearer season." }),
+      page.getByRole("heading", { name: "From the shop to the field." }),
     ).toBeVisible();
     const section = page.locator("#waitlist");
     await section.scrollIntoViewIfNeeded();
@@ -368,13 +368,13 @@ test.describe("marketing waitlist and sign-in", () => {
   });
 
   test("sign-in email code and waitlist stay without Setup required", async ({ page }) => {
+    await page.route("**/api/auth/status", route => route.fulfill({ json: { publicSignup: false, emailOtpAvailable: true, googleSignInAvailable: false } }));
     await page.goto("/signin");
     await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
     await expect(page.locator("body")).not.toContainText("Application error");
-    await expect(page.getByRole("button", { name: "Email me a sign-in code" })).toHaveCount(1);
-    // By destination, not label — see signin-shell.spec.ts. It is "Request
-    // access" today and was "Join the waitlist" before.
-    const waitlist = page.locator('a[href*="waitlist"]').first();
+    await expect(page.getByRole("button", { name: "Send code", exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "Get started", exact: true }).click();
+    const waitlist = page.getByRole("link", { name: /Join the team waitlist/ });
     await expect(waitlist).toBeVisible();
     await expect(page.getByText("Setup required")).toHaveCount(0);
     await waitlist.click();

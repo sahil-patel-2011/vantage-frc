@@ -2,30 +2,24 @@ import type { Metadata } from "next";
 import { WaitlistSection } from "../components/marketing/waitlist-section";
 import { MarketingHeroActions, SiteFooter, SiteHeader } from "../components/marketing/site-header";
 import { FAQ } from "../components/marketing/faq";
-import { HeroStage } from "../components/marketing/illustrations";
-import { DepthSections, SeasonOverview, TrustSection } from "../components/marketing/home-sections";
-import { LaunchAvailability } from "../components/marketing/launch-availability";
-import { ScrollReveal } from "../components/marketing/scroll-reveal";
+import { RobotStudy } from "../components/marketing/robot-study";
+import { SeasonGuide } from "../components/marketing/season-guide";
 import { marketingPageMetadata, organizationSoftwareJsonLd } from "../lib/marketing/seo";
+import "./field-guide.css";
 
 export const revalidate = 86_400;
 
 export const metadata: Metadata = marketingPageMetadata({
   title: "Vantage — your FRC team, connected",
   description:
-    `Plan, scout, build and learn in one place: pit-first scouting that works offline, team tasks, hours and money, GitHub pull request reviews and guided lessons for FRC teams. Free to use. Existing teams can sign in. Public registration is being prepared.`,
+    "A workspace for FIRST Robotics Competition teams. Plan build nights, connect CAD and code, scout offline and turn match reports into strategy.",
   path: "/",
 });
 
-/**
- * The home page, one idea per section: what Vantage is (hero) → the season in four parts →
- * each part in depth → trust and data → questions → the waitlist. Cost is in the trust section
- * and the FAQ, and the Cost page has the detail.
- */
 export default function Home() {
   const entityLd = organizationSoftwareJsonLd();
   return (
-    <div className="marketing-site marketing-lux">
+    <div className="marketing-site marketing-lux field-home">
       <SiteHeader />
       <main>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(entityLd) }} />
@@ -33,29 +27,30 @@ export default function Home() {
         <section className="mx-hero" aria-labelledby="mx-hero-title">
           <div className="mx-wrap">
             <div className="mx-hero-copy">
-              <p className="mx-eyebrow">For FIRST Robotics Competition teams</p>
+              <p className="field-kicker">For FIRST Robotics Competition teams</p>
               <h1 className="mx-display" id="mx-hero-title">
-                <span>One team.</span> <span>A clearer season.</span>
+                <span>From the shop</span> <span>to the field.</span>
               </h1>
               <p className="mx-lead">
-                Plan the week, scout every match, build the robot and teach new members, in one place your whole
-                team shares. Free for FRC teams.
+                Plan the build, scout the next robot and bring a match plan to the drive team. One workspace for the people behind the robot.
               </p>
               <MarketingHeroActions />
-              <LaunchAvailability />
+              <p className="field-access-note">Free for FRC teams. No credit card needed.</p>
             </div>
-            <HeroStage />
+            <RobotStudy />
           </div>
         </section>
 
-        <SeasonOverview />
-        <DepthSections />
-        <TrustSection />
+        <SeasonGuide />
+        <section className="field-privacy" id="trust" aria-labelledby="trust-title"><div className="mx-wrap">
+          <div><p className="field-kicker">Team records</p><h2 className="mx-h2" id="trust-title">You choose what leaves the pit.</h2></div>
+          <div><p>New teams start with private scouting. Team leaders can share structured observations with a partner or the wider scouting network. Scout names and free-text notes stay out of those reports.</p>
+            <a className="mx-link" href="/privacy">How your data is used</a></div>
+        </div></section>
         <FAQ />
         <WaitlistSection />
       </main>
       <SiteFooter />
-      <ScrollReveal />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { VantageLogo } from "../../components/brand";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { EntryFrame } from "../../components/entry/entry-frame";
 import { Button, FormRow } from "../../components/ui";
 import { teamJoinInvitePath } from "../../lib/onboarding/entry-journey";
 import {
@@ -14,6 +14,12 @@ import {
 import { signOutAndRedirect } from "../../lib/sign-out";
 import { probeSessionUser } from "../../lib/nav/session-probe";
 import "./join-team.css";
+
+function JoinFrame({ children }: { children: ReactNode }) {
+  return <EntryFrame label="Join a team" heading="Find your crew." description="Your team lead shares the join code. Use the email you want to keep on your team account.">
+    <section className="join-team-card" aria-labelledby="join-team-title">{children}</section>
+  </EntryFrame>;
+}
 
 export default function JoinTeamClient() {
   const [team, setTeam] = useState(""),
@@ -87,9 +93,7 @@ export default function JoinTeamClient() {
   if (alreadyOn) {
     const team = alreadyOn.orgName?.trim() || `Team ${alreadyOn.teamNumber}`;
     return (
-      <main className="join-team-page">
-        <section className="join-team-card" aria-labelledby="join-team-title">
-          <VantageLogo />
+      <JoinFrame>
           <h1 id="join-team-title" tabIndex={-1}>You&rsquo;re already on {team}</h1>
           <p className="app-muted">
             No new invitation needed: this account is a member of {team} already.
@@ -98,21 +102,18 @@ export default function JoinTeamClient() {
           <p className="join-team-alternative">
             Joining a different team? <button type="button" className="join-team-link" onClick={() => { setAlreadyOn(null); setTeam(""); setPin(""); }}>Enter another code</button>
           </p>
-        </section>
-      </main>
+      </JoinFrame>
     );
   }
   if (!sessionEmail) return (
-    <main className="join-team-page"><section className="join-team-card" aria-labelledby="join-team-title">
-      <VantageLogo /><h1 id="join-team-title">{sessionFailed ? "Couldn’t check your account" : sessionChecked ? "Start with your email" : "Checking your account…"}</h1>
+    <JoinFrame>
+      <h1 id="join-team-title">{sessionFailed ? "Couldn’t check your account" : sessionChecked ? "Start with your email" : "Checking your account…"}</h1>
       <p className="app-muted">{sessionFailed ? "Check your connection and try again. Your team code hasn’t been submitted." : "Verify your email, then enter your team’s six-digit join code."}</p>
       {sessionFailed ? <Button variant="primary" onClick={() => window.location.reload()}>Try again</Button> : sessionChecked ? <Button as="a" variant="primary" href="/signin?next=%2Fjoin-team">Continue with email</Button> : null}
-    </section></main>
+    </JoinFrame>
   );
   return (
-    <main className="join-team-page">
-      <section className="join-team-card" aria-labelledby="join-team-title">
-        <VantageLogo />
+    <JoinFrame>
         <h1 id="join-team-title">Join your team</h1>
         <p className="app-muted">
           Your email is verified. Enter your team’s six-digit code to join. Your team’s owner and mentors
@@ -173,7 +174,6 @@ export default function JoinTeamClient() {
         <p className="join-team-alternative">
           Have an email invitation? <a href="/invite">Use your invitation</a>
         </p>
-      </section>
-    </main>
+    </JoinFrame>
   );
 }

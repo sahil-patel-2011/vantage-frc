@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { VantageLogo } from "../../components/brand";
+import { EntryFrame } from "../../components/entry/entry-frame";
 import { Button } from "../../components/ui";
 import { bannerLinks, readSheetCopies, type CachedCopy } from "../../lib/outage/sheet-copies";
 import "../join-team/join-team.css";
@@ -31,9 +31,8 @@ export function BackupModeNotice({ returning }: { returning: boolean }) {
   }, []);
 
   return (
-    <main className="join-team-page backup-notice-page">
+    <EntryFrame label="Service status" heading="Off the field for a moment." description="You can still read a spreadsheet copy your team has already connected.">
       <section className="join-team-card backup-notice" aria-labelledby="backup-notice-title">
-        <VantageLogo />
         <p className="backup-notice-status" role="status">
           <span aria-hidden="true" className="backup-notice-dot" />
           Backup mode
@@ -41,7 +40,7 @@ export function BackupModeNotice({ returning }: { returning: boolean }) {
         <h1 id="backup-notice-title">Vantage is running from its backup</h1>
         <p className="app-muted">
           The team server is offline for now, so sign-in is paused{returning ? " and that page will open again once it is back" : ""}.
-          Nothing is lost: each team’s data is in its Google Sheets copy.
+          If your team connected a spreadsheet, its saved copy is still available.
         </p>
         {links.length ? (
           <div className="backup-notice-links">
@@ -70,6 +69,6 @@ export function BackupModeNotice({ returning }: { returning: boolean }) {
           <a href="/">Back to Vantage</a>
         </p>
       </section>
-    </main>
+    </EntryFrame>
   );
 }

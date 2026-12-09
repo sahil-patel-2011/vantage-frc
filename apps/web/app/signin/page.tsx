@@ -35,9 +35,9 @@ export async function generateMetadata({
 export default async function SignInPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; intent?: string }>;
 }) {
-  const { next } = await searchParams;
+  const { next, intent } = await searchParams;
   // Backup mode: no database to sign in against, so say so instead of showing a form that fails.
   if (isBackupMode()) return <BackupModeNotice returning={Boolean(next && next !== "/dashboard")} />;
   const status = getPublicAuthCapabilities();
@@ -45,6 +45,7 @@ export default async function SignInPage({
   return (
     <SignInClient
       scouting={scouting}
+      signupIntent={intent === "signup"}
       googleEnabled={status.googleSignInAvailable}
       nextPath={safeAppPath(next, "/dashboard")}
       initialStatus={status}
