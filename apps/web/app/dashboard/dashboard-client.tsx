@@ -6,7 +6,7 @@ import {
   type DashboardWidgetLayout,
   type DashboardWidgetType,
 } from "../../lib/dashboard/catalog";
-import { displayBoard, fitPhoneRows } from "../../lib/dashboard/board-order";
+import { displayBoard } from "../../lib/dashboard/board-order";
 import {
   cellBox,
   layoutBottom,
@@ -16,7 +16,7 @@ import {
   dashboardNextActions,
   dashboardSetupSteps,
 } from "../../lib/dashboard/dashboard-related";
-import { editBoardLayout, hiddenOnHome, layoutForEditing } from "../../lib/dashboard/edit-mode";
+import { editBoardLayout, hiddenOnHome, packKeepingOrder } from "../../lib/dashboard/edit-mode";
 import type { DataSourceHealthView } from "../../lib/reference-health";
 import { strategyCanSync } from "../../lib/strategy/strategy-related";
 import {
@@ -37,7 +37,6 @@ import { DashboardHomeView } from "./dashboard-home-view";
 import { DashboardActionsProvider } from "./dashboard-quick-actions";
 import { setupHeroFrom, useFirstWeek } from "./first-week-card";
 import { WidgetsLoadedContext } from "./widgets/widgets-loaded";
-import { usePhoneCardRows } from "./use-phone-card-rows";
 import "./dashboard-dnd.css";
 import "./dash-layout.css";
 import "./dashboard-workspace.css";
@@ -123,6 +122,7 @@ export default function DashboardClient({ initialOrgId = "" }: { initialOrgId?: 
   const homeOverview = false;
   /** Session and the team's real board are here; before that Home is one skeleton. */
   const homeReady = home.meLoaded && home.scopeReady && (home.meFailed || !home.orgId || home.boardLoaded);
+  const canEditBoard = Boolean(home.board && home.orgId && !home.boardRefreshing && !home.saving);
   /*
     Cards added during this edit. They stay on the board while you edit even
     if Home would hide them for being empty, so tapping a widget always puts
@@ -138,7 +138,7 @@ export default function DashboardClient({ initialOrgId = "" }: { initialOrgId?: 
     setAddedThisEdit((current) => new Set(current).add(id));
   }, []);
 
-  const grid = resolveGrid(width);
+  const grid = resolveGrid(width, home.layout);
   const gap = grid.margin[0];
   const cols = grid.cols;
   const canvasWidth = width;
@@ -188,33 +188,22 @@ export default function DashboardClient({ initialOrgId = "" }: { initialOrgId?: 
     [hiddenFor, addedThisEdit, dashShell, home.widgets, teamSetupCard, sharedSetupPrompt, homeOverview, showQuietWidgets],
   );
   const viewLayout = useMemo(() => viewFor(home.layout, home.editing), [viewFor, home.layout, home.editing]);
-  const settle = useCallback(
-    (layout: DashboardWidgetLayout[]) => {
-      const hidden = new Map([...hiddenFor(layout)].filter(([id]) => !addedThisEdit.has(id)));
-      return layoutForEditing(layout, hidden);
-    },
-    [hiddenFor, addedThisEdit],
-  );
+  // Quiet cards have real positions in the editor. Resizing a neighbour
+  // must not send them to the end of the draft, even while Home hides them.
+  const settle = packKeepingOrder;
 
   /*
     What is actually painted: the 12-column board packed the way Home packs it,
     then shown on this screen's columns in the same reading order. Edit mode,
     Preview and Home all go through this, so they always agree.
   */
-  // A phone's edit board sizes each card to what it showed on Home, so editing never clips one.
-  const phoneRows = usePhoneCardRows({
-    canvasNode,
-    active: cols === 1 && !home.editing && !home.previewing,
-    rowHeight: grid.rowHeight,
-    gap,
-  });
   const displayFor = useCallback(
-    (layout: DashboardWidgetLayout[]) => fitPhoneRows(displayBoard(viewFor(layout, true), cols), cols, phoneRows),
-    [viewFor, cols, phoneRows],
+    (layout: DashboardWidgetLayout[]) => displayBoard(viewFor(layout, true), cols, grid.phoneTiles),
+    [viewFor, cols, grid.phoneTiles],
   );
   const displayLayout = useMemo(
-    () => (home.editing ? fitPhoneRows(displayBoard(viewLayout, cols), cols, phoneRows) : displayBoard(viewLayout, cols)),
-    [viewLayout, cols, home.editing, phoneRows],
+    () => displayBoard(viewLayout, cols, grid.phoneTiles),
+    [viewLayout, cols, grid.phoneTiles],
   );
 
   useEffect(() => {
@@ -379,10 +368,10 @@ export default function DashboardClient({ initialOrgId = "" }: { initialOrgId?: 
     enterEditRef.current = enterEditMode;
   });
   useEffect(() => {
-    if (!pendingCustomize || !homeReady || home.accessStatus || home.meFailed) return;
+    if (!pendingCustomize || !homeReady || !canEditBoard || home.accessStatus || home.meFailed) return;
     setPendingCustomize(false);
     enterEditRef.current();
-  }, [pendingCustomize, homeReady, home.accessStatus, home.meFailed, setPendingCustomize]);
+  }, [pendingCustomize, homeReady, canEditBoard, home.accessStatus, home.meFailed, setPendingCustomize]);
 
   // The ghost is positioned imperatively (transform is never in the style prop),
   // so re-renders during a drag never yank it back to the last committed point.
@@ -403,6 +392,7 @@ export default function DashboardClient({ initialOrgId = "" }: { initialOrgId?: 
       firstWeek={firstWeek}
       role={home.role}
       homeReady={homeReady}
+      canEditBoard={canEditBoard}
       me={home.me}
       meLoaded={home.meLoaded}
       orgId={home.orgId}

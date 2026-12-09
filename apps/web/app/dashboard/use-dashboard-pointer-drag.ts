@@ -9,7 +9,9 @@ import {
   type PointerEvent as ReactPointerEvent,
   type SetStateAction,
 } from "react";
-import { applyOrder, describePlace, planDrop, readingOrder } from "../../lib/dashboard/board-order";
+import { applyOrder, describePlace, snapBoardDrop, readingOrder } from "../../lib/dashboard/board-order";
+import { offerWidgetDrop, widgetDockTargetAt } from "../../lib/dashboard/widget-drop-target";
+import { HOME_WIDGET_DRAG } from "../../lib/nav/phone-dock";
 import {
   DASHBOARD_COLUMNS,
   catalogEntry,
@@ -24,11 +26,9 @@ import {
   DRAG_LONG_PRESS_MS,
   DRAG_MOUSE_INTENT_DISTANCE,
   cellBox,
-  columnStride,
   edgeAutoScrollDelta,
   exceedsDragCancelDistance,
   pointToCell,
-  rowStride,
   type PointerPoint,
 } from "../../lib/dashboard/grid-drag";
 import { boardHasGap, layoutsEqual } from "../../lib/dashboard/edit-mode";
@@ -96,6 +96,7 @@ export function useDashboardPointerDrag(input: {
   const keyListenerRef = useRef<((event: KeyboardEvent) => void) | null>(null);
   const touchListenerRef = useRef<((event: TouchEvent) => void) | null>(null);
   const suppressClickRef = useRef(false);
+  const dockHover = useRef<Element | null>(null);
 
   function clearLongPress() {
     if (longPressRef.current !== null) {
@@ -144,8 +145,7 @@ export function useDashboardPointerDrag(input: {
     }
     const x = session.point.x - session.grab.x;
     const y = session.point.y - session.grab.y;
-    const lift = session.kind === "move" ? " rotate(1.2deg) scale(1.02)" : "";
-    node.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)${lift}`;
+    node.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
     node.style.opacity = session.kind === "move" ? "0.88" : "1";
   }
 
@@ -157,35 +157,22 @@ export function useDashboardPointerDrag(input: {
     Judged against the board as it was when the drag began, so the answer does
     not flicker as cards slide around under the pointer.
   */
-  function planFor(session: DragSession, rect: CanvasRect) {
-    if (session.cols === 1) {
-      // A phone board is one stack, so a drop is an insert: the card goes before the first
-      // card whose middle is below its own.
-      const dragged = session.baseDisplay.find((item) => item.i === session.id);
-      const center = session.cell.row + (dragged?.h ?? session.span.h) / 2;
-      const others = readingOrder(session.baseDisplay).filter((id) => id !== session.id);
-      const index = others.filter((id) => {
-        const item = session.baseDisplay.find((row) => row.i === id);
-        return item ? item.y + item.h / 2 < center : false;
-      }).length;
-      return { order: [...others.slice(0, index), session.id, ...others.slice(index)], targetId: null, mode: "gap" as const };
-    }
-    const point = {
-      col: Math.max(0, Math.min(session.cols - 0.01, (session.point.x - rect.left) / columnStride(rect.width, session.cols, session.gap))),
-      row: Math.max(0, (session.point.y - rect.top) / rowStride(session.rowHeight, session.gap)),
-    };
-    return planDrop(session.baseDisplay, session.id, point, session.cols);
-  }
-
   function previewMove(session: DragSession, rect: CanvasRect) {
-    const plan = planFor(session, rect);
+    const plan = snapBoardDrop(session.baseDisplay, session.id, {
+      x: session.point.x - rect.left, y: session.point.y - rect.top,
+    }, { width: rect.width, cols: session.cols, rowHeight: session.rowHeight, gap: session.gap }, session.plan, session.bounds);
+    session.plan = plan;
     const key = plan.order.join("|");
     const where = describePlace(session.baseDisplay, plan.order, session.id, plan.mode, plan.targetId);
-    setSnapFeedback({ mode: "Moving", label: session.label, where });
-    session.where = where;
+    if (session.where !== where) {
+      setSnapFeedback({ mode: "Moving", label: session.label, where });
+      session.where = where;
+    }
     if (key === session.orderKey) return;
     session.orderKey = key;
-    setLayout(applyOrder(session.baseLayout, plan.order));
+    session.previewLayout = key === readingOrder(session.baseDisplay).join("|")
+      ? session.baseLayout : applyOrder(session.baseLayout, plan.order);
+    setLayout(session.previewLayout);
   }
 
   /** "Placing Batteries · after Hours this month" — where an added card goes, in card words. */
@@ -224,16 +211,15 @@ export function useDashboardPointerDrag(input: {
   function startAutoScroll() {
     if (rafRef.current !== null) return;
     const step = () => {
+      rafRef.current = null;
       const session = dragRef.current;
-      if (!session?.active) {
-        rafRef.current = null;
-        return;
-      }
+      if (!session?.active || dockHover.current) return;
       const delta = edgeAutoScrollDelta(session.point.y, window.innerHeight, chromeInsets());
-      if (delta !== 0) {
-        window.scrollBy(0, delta);
-        refreshDragCell();
-      }
+      if (!delta) return;
+      const before = window.scrollY;
+      window.scrollBy(0, delta);
+      if (window.scrollY === before) return;
+      refreshDragCell();
       rafRef.current = window.requestAnimationFrame(step);
     };
     rafRef.current = window.requestAnimationFrame(step);
@@ -245,6 +231,9 @@ export function useDashboardPointerDrag(input: {
     stopAutoScroll();
     detachDragListeners();
     dragRef.current = null;
+    dockHover.current?.removeAttribute("data-over");
+    dockHover.current = null;
+    window.dispatchEvent(new CustomEvent(HOME_WIDGET_DRAG, { detail: null }));
     setDrag(null);
     setDragging(false);
     setSnapFeedback(null);
@@ -263,12 +252,24 @@ export function useDashboardPointerDrag(input: {
     const session = dragRef.current;
     if (!session || session.active) return;
     session.active = true;
+    if (session.kind === "move") window.dispatchEvent(new CustomEvent(HOME_WIDGET_DRAG, { detail: session.type }));
     session.baseLayout = layoutRef.current;
     session.baseDisplay = displayRef.current;
+    const canvas = canvasRect();
+    if (canvasNode && canvas && session.kind === "move") {
+      session.bounds = new Map();
+      for (const card of canvasNode.querySelectorAll<HTMLElement>(":scope > [data-widget-id]")) {
+        const { left, top, width, height } = card.getBoundingClientRect();
+        if (card.dataset.widgetId && width > 0 && height > 0) session.bounds.set(card.dataset.widgetId, {
+          left: left - canvas.left, top: top - canvas.top, width, height,
+        });
+      }
+    }
 
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
+      suppressClickRef.current = true;
       endDrag(true);
       setAnnounce(`${session.label} move cancelled.`);
     };
@@ -289,6 +290,7 @@ export function useDashboardPointerDrag(input: {
       cell: session.cell,
       span: session.span,
       size: session.size,
+      renderOrder: readingOrder(session.baseDisplay),
     });
     setSnapFeedback({ mode: session.kind === "move" ? "Moving" : "Placing", label: session.label, where: "" });
     startAutoScroll();
@@ -305,13 +307,16 @@ export function useDashboardPointerDrag(input: {
       "pointerId" | "captureTarget" | "active" | "origin" | "point" | "baseLayout" | "baseDisplay" | "sourceNode"
     > & { sourceNode?: HTMLElement | null },
   ) {
-    if (dragRef.current) endDrag(true);
+    if (dragRef.current) return;
+    suppressClickRef.current = false;
     const point = { x: event.clientX, y: event.clientY };
-    const target = event.currentTarget as HTMLElement & { setPointerCapture?: (id: number) => void };
+    const target = event.currentTarget;
     try {
-      target.setPointerCapture?.(event.pointerId);
+      target.setPointerCapture(event.pointerId);
     } catch {
-      /* capture is best-effort */
+      // Without capture a release outside the grip can strand the draft in a
+      // permanent drag. The grip still opens its tap/keyboard inspector.
+      return;
     }
     dragRef.current = {
       ...session,
@@ -338,11 +343,13 @@ export function useDashboardPointerDrag(input: {
     item: DashboardWidgetLayout,
     activation: DragActivation,
   ) {
-    if (!editing || saving) return;
+    if (!editing || saving || !event.isPrimary || dragRef.current) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
     const card = (event.currentTarget as HTMLElement).closest(".dash-grid-item") as HTMLElement | null;
     if (!card) return;
     const rect = card.getBoundingClientRect();
+    const keyboardBase = grabBaseRef.current;
+    if (keyboardBase && !layoutsEqual(keyboardBase, layoutRef.current)) record(keyboardBase);
     setGrabbedId(null);
     grabBaseRef.current = null;
     beginSession(event, {
@@ -403,6 +410,14 @@ export function useDashboardPointerDrag(input: {
 
     if (event.cancelable) event.preventDefault();
     paintProxy();
+    const tile = session.kind === "move" ? widgetDockTargetAt(event.clientX, event.clientY) : null;
+    if (tile !== dockHover.current) {
+      dockHover.current?.removeAttribute("data-over");
+      if (tile?.hasAttribute("data-home-widget-drop-target")) tile.setAttribute("data-over", "");
+      dockHover.current = tile;
+    }
+    if (tile) { stopAutoScroll(); return; }
+    startAutoScroll();
     refreshDragCell();
   }
 
@@ -426,6 +441,16 @@ export function useDashboardPointerDrag(input: {
       return;
     }
     session.point = { x: event.clientX, y: event.clientY };
+    suppressClickRef.current = true;
+    if (session.kind === "move") {
+      const target = widgetDockTargetAt(event.clientX, event.clientY);
+      const accepted = offerWidgetDrop(target, { id: session.id, type: session.type });
+      if (target || !pointerIsOverCanvas(session.point)) {
+        endDrag(true);
+        setAnnounce(accepted ? `${session.label} in bottom bar preview. Home order unchanged.` : `${session.label} move cancelled.`);
+        return;
+      }
+    }
     refreshDragCell();
     const settled = dragRef.current;
     if (!settled) return;
@@ -446,14 +471,17 @@ export function useDashboardPointerDrag(input: {
     }
 
     // "Moved after My day" while the card snapped back told a screen reader something false.
-    const changed = !layoutsEqual(settled.baseLayout, layoutRef.current);
+    // The final pointerup can be the first event across the midpoint. React
+    // hasn't committed that state yet; use the actual plan for Undo and copy.
+    const finalLayout = settled.previewLayout ?? settled.baseLayout;
+    const changed = !layoutsEqual(settled.baseLayout, finalLayout);
     setAnnounce(changed && settled.where ? `${settled.label} moved ${settled.where}.` : `${settled.label} stayed where it was. No change.`);
     endDrag(false);
     if (changed) record(settled.baseLayout);
     // Cards keep the order you set, so moving a small card ahead of a full-width one leaves the
     // rest of its row empty. Say so and name the one-tap fix, instead of saving a silent hole.
     // A card alone on its row fills it on Home (fillRowEnds), so that is not a gap to warn about.
-    if (changed && boardHasGap(fillRowEnds(packDashboardLayout([...layoutRef.current])), DASHBOARD_COLUMNS)) {
+    if (changed && boardHasGap(fillRowEnds(packDashboardLayout([...finalLayout])), DASHBOARD_COLUMNS)) {
       setMessageKind("success");
       setMessage("That left a gap in a row. Drag a card into it, or use ••• › Snap & tidy to fill it.");
     }
@@ -462,11 +490,13 @@ export function useDashboardPointerDrag(input: {
   function onDragPointerCancel(event: ReactPointerEvent<HTMLElement>) {
     const session = dragRef.current;
     if (!session || session.pointerId !== event.pointerId) return;
+    suppressClickRef.current = session.active;
     endDrag(true);
   }
 
   useEffect(
     () => () => {
+      window.dispatchEvent(new CustomEvent(HOME_WIDGET_DRAG, { detail: null }));
       clearLongPress();
       stopAutoScroll();
       detachDragListeners();
@@ -475,9 +505,28 @@ export function useDashboardPointerDrag(input: {
   );
 
   useEffect(() => {
-    if (!editing && dragRef.current) endDrag(true);
+    if (!editing && dragRef.current) endDrag(false);
     if (!editing) setGrabbedId(null);
+    if (!editing) return;
+    const interrupt = () => {
+      if (!dragRef.current) return;
+      suppressClickRef.current = dragRef.current.active;
+      endDrag(true);
+    };
+    const visibility = () => { if (document.hidden) interrupt(); };
+    window.addEventListener("blur", interrupt);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      window.removeEventListener("blur", interrupt);
+      document.removeEventListener("visibilitychange", visibility);
+    };
   }, [editing]);
+
+  // A rotation changes the grid under the pointer. Discard only that gesture;
+  // the previous draft and its saved desktop sizes survive the remeasure.
+  useEffect(() => {
+    if (dragRef.current) endDrag(true);
+  }, [cols, canvasWidth]);
 
   return {
     dragging,

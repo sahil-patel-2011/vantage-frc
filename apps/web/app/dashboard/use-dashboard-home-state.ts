@@ -84,6 +84,9 @@ export function useDashboardHomeState(initialOrgId = "") {
     placeholder, so a captain could arrange a board that was not theirs.
   */
   const [boardLoaded, setBoardLoaded] = useState(false);
+  // A cached board can be read immediately. Do not start a draft on it
+  // while a newer server board can still arrive and replace its layout.
+  const [boardRefreshing, setBoardRefreshing] = useState(false);
   /** The first widget data has arrived (or failed), so cards can say what they know. */
   const [widgetsLoaded, setWidgetsLoaded] = useState(false);
   /** ?customize=1 asked for edit mode; it waits for the real board. */
@@ -146,7 +149,7 @@ export function useDashboardHomeState(initialOrgId = "") {
   }, []);
 
   const acceptSavedBoard = useCallback(async (saved: BoardState) => {
-    if (activeScope.current !== `${userId}:${orgId}` || denied.current) return;
+    if (activeScope.current !== `${userId}:${orgId}` || denied.current) throw new Error("Home access changed.");
     const previous = lastCacheRef.current;
     if (!previous) throw new Error("Home must finish loading before it can be saved.");
     const next = dashboardCacheAfterSave(previous, saved);
@@ -219,6 +222,7 @@ export function useDashboardHomeState(initialOrgId = "") {
     homeRequest.current?.abort();
     const controller = new AbortController();
     homeRequest.current = controller;
+    setBoardRefreshing(true);
     const current = () => !controller.signal.aborted && activeScope.current === requestScope && homeSequence.current === sequence;
     const stored = preferredBoardId === undefined ? readStoredBoardId(id, userId) : preferredBoardId;
     let liveAccepted = false;
@@ -285,7 +289,10 @@ export function useDashboardHomeState(initialOrgId = "") {
       setBoardLoaded(true);
       return false;
     } finally {
-      if (homeRequest.current === controller) homeRequest.current = null;
+      if (homeRequest.current === controller) {
+        homeRequest.current = null;
+        setBoardRefreshing(false);
+      }
     }
   }, [applyHomeCache, userId, revokeHome]);
 
@@ -330,7 +337,7 @@ export function useDashboardHomeState(initialOrgId = "") {
     const nextScope = `${userId}:${orgId}`;
     setLoadedScope(nextScope);
     if (loadedScopeRef.current !== nextScope) {
-      setBoardLoaded(false); setWidgetsLoaded(false);
+      setBoardLoaded(false); setBoardRefreshing(false); setWidgetsLoaded(false);
       lastCacheRef.current = null; widgetsRef.current = {}; contextRef.current = {};
       appliedSequence.current = {};
       setWidgets({}); setContext({}); setBoard(null); setBoards([]);
@@ -500,6 +507,7 @@ export function useDashboardHomeState(initialOrgId = "") {
     meFailed,
     retryMe,
     boardLoaded,
+    boardRefreshing,
     widgetsLoaded,
     pendingCustomize,
     setPendingCustomize,

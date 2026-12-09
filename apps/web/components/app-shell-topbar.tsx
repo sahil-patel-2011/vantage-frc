@@ -58,7 +58,7 @@ export function AppShellTopbar({
   /** Whether the search palette is showing. */
   searchOpen: boolean;
   /** Opens the search palette (⌘K / Ctrl+K does the same). */
-  onOpenSearch: () => void;
+  onOpenSearch: (browse: boolean) => void;
   shortcutHint: string;
   /**
    * Onboarding: the logo and the account menu (for Sign out) only. The menu and search buttons
@@ -143,9 +143,16 @@ export function AppShellTopbar({
             View only
           </span>
         ) : null}
-        {/* Search or ask: the one field for finding a tool, team data, or asking AI. On a phone it
-            is the icon alone. */}
-        {minimal ? null : <button className="app-topbar-search" data-tour="menu" type="button" onClick={onOpenSearch} aria-label="Search or ask AI" aria-haspopup="dialog" aria-expanded={searchOpen} aria-keyshortcuts="Control+K Meta+K /"><Icon name="search" /><span>Search or ask</span><kbd aria-hidden="true">{shortcutHint}</kbd></button>}
+        {minimal ? null : (
+          <button className="app-topbar-search" data-tour="menu" type="button"
+            onClick={() => onOpenSearch(window.matchMedia("(max-width: 1099px)").matches)}
+            aria-haspopup="dialog" aria-expanded={searchOpen} aria-keyshortcuts="Control+K Meta+K /">
+            <Icon name="menu" className="phone-menu-icon" />
+            <span className="phone-menu-label">Open menu and search</span>
+            <Icon name="search" className="desktop-search-icon" />
+            <span>Search or ask AI</span><kbd aria-hidden="true">{shortcutHint}</kbd>
+          </button>
+        )}
         {/* Nothing is queued before someone is on a team, and its 12-second check read /api/me,
             which answers 403 during onboarding. */}
         {minimal ? null : <ShellOutboxStatus orgId={orgId || null} />}

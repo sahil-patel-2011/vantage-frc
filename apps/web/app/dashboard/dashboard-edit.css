@@ -23,7 +23,7 @@ body.has-app-shell.dash-editing .soft-island{display:none !important}
 
 /* Room under the board so its last row can scroll out from under the toolbar. */
 @media (max-width:720px){
-  .dash-home .dash-grid-wrap.editing{padding-bottom:96px}
+  .dash-home .dash-grid-wrap.editing{padding-inline:0;border-inline-width:0;padding-bottom:96px}
   /* Setup and contextual guidance are useful in Home, but push the actual
      board below the fold while arranging it. Restore them when editing ends. */
   .dash-home.is-editing > [data-edit-dim="true"],
@@ -395,6 +395,8 @@ body.has-app-shell.dash-editing .soft-island{display:none !important}
 @media (prefers-reduced-motion:reduce){
   .dash-editbar,.dash-toast,.dash-widget-sheet{animation:none}
 }
+html[data-motion="reduced"] .dash-home :is(.dash-editbar,.dash-toast,.dash-grid-item.is-new) { animation:none; }
+html[data-motion="reduced"] .dash-home .dash-pgrid[data-measured] > .dash-grid-item { transition:none; }
 
 /* ---- Your boards: naming a new one ---- */
 .dash-boards-new{display:grid;gap:8px;margin-top:4px;padding:12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--bg)}
@@ -434,6 +436,20 @@ body.has-app-shell.dash-editing .soft-island{display:none !important}
 .dash-home .dash-grid-item.is-editing .dash-widget-hit{padding-top:44px}
 .dash-home .dash-grid-item.is-editing.is-selected{z-index:20}
 .dash-home .dash-card-grip{left:12px;transform:none}
+
+/* The sole edit control on each card. Only the handle disables touch panning;
+   the surrounding card is still a generous surface for scrolling the board. */
+.dash-arrange-handle {
+  position:absolute;top:0;right:0;z-index:5;display:flex;align-items:center;gap:6px;
+  min-height:44px;min-width:44px;padding:0 12px;border:0;border-radius:var(--radius-sm);
+  background:var(--surface);color:var(--accent);font:600 13px/1 var(--font-sans);touch-action:none;
+}
+.dash-arrange-handle:focus-visible { outline:2px solid var(--ring);outline-offset:-2px; }
+.dash-arrange-handle[aria-pressed="true"] { background:var(--accent-soft); }
+.dash-editbar-popover { max-height: min(60dvh, 500px); overflow-y:auto; }
+@media (max-width:720px) {
+  .dash-editbar-popover { position:fixed; left:8px; right:8px; width:auto; bottom:calc(68px + var(--safe-bottom,0px)); }
+}
 
 /* Phones: each waiting card is one row, name then its two buttons, instead of Remove wrapping
    under a long description into a 250px row. */

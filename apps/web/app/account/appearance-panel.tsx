@@ -22,6 +22,7 @@ import {
   resolveStoredPins,
 } from "../../lib/nav/pins";
 import { Icon } from "../../components/icon";
+import { EDIT_DOCK } from "../../lib/nav/phone-dock";
 import {
   pathAllowedByHubAccess,
   pathAllowedBySponsors,
@@ -263,6 +264,9 @@ export default function AppearancePanel({ orgId }: { orgId: string | null }) {
             onClick={() => window.dispatchEvent(new CustomEvent(PINS_EDIT_EVENT))}
           >
             Edit pins
+          </Button>
+          <Button type="button" variant="ghost" onClick={() => window.dispatchEvent(new Event(EDIT_DOCK))}>
+            Edit bottom bar
           </Button>
         </div>
       </section>

@@ -149,21 +149,8 @@
 */
 .dash-home .dash-grid-wrap{scroll-margin-top:96px}
 
-/* Accurate cell guides for whatever column count this screen is using.
-   Overrides the fixed 12-column gradient painted by soft-ui.css. */
+/* Natural-height rows snap to card edges, not to evenly spaced guide lines. */
 .dash-home .dash-grid-wrap.editing{background-image:none}
-.dash-home .dash-pgrid[data-editing="true"]{
-  --dash-col-stride:calc((100% + var(--dash-gap)) / var(--dash-cols));
-  --dash-row-stride:calc(var(--dash-row-h) + var(--dash-gap));
-  border-radius:var(--radius);
-  background-image:
-    repeating-linear-gradient(90deg,
-      var(--dash-guide) 0,var(--dash-guide) 1px,
-      transparent 1px,transparent var(--dash-col-stride)),
-    repeating-linear-gradient(180deg,
-      var(--dash-guide) 0,var(--dash-guide) 1px,
-      transparent 1px,transparent var(--dash-row-stride));
-}
 
 .dash-home .dash-pgrid>.dash-grid-item{
   position:absolute;top:0;left:0;box-sizing:border-box;

@@ -4,6 +4,7 @@ import type {
   WidgetCatalogEntry,
 } from "../../lib/dashboard/catalog";
 import type { GridCell, PointerPoint } from "../../lib/dashboard/grid-drag";
+import type { CardBounds, DropPlan } from "../../lib/dashboard/board-order";
 
 export type Me = {
   userId?: string;
@@ -71,6 +72,9 @@ export type DragSession = {
   sourceNode: HTMLElement | null;
   /** The order the preview last showed, so an unchanged plan is not re-applied. */
   orderKey?: string;
+  plan?: DropPlan;
+  bounds?: Map<string, CardBounds>;
+  previewLayout?: DashboardWidgetLayout[];
   /** Where the card goes, in card words ("after Next match"). */
   where?: string;
 };
@@ -83,6 +87,8 @@ export type DragView = {
   cell: GridCell;
   span: { w: number; h: number };
   size: { width: number; height: number };
+  /** Moving the captured DOM node mid-gesture can cancel a touch pointer. */
+  renderOrder: string[];
 };
 
 export type PaletteStatus = "add" | "placed" | "locked";

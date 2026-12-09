@@ -19,6 +19,7 @@ import { snapshotShouldLoadHomeStrip } from "./refresh";
 import { isDemoPrediction } from "../strategy/prediction-display";
 import { isMatchForecastSkip } from "@vantage/prediction-strategy";
 import { forecastActiveMatch } from "../strategy/card-forecast";
+import { readScoreInputs, scoreFromFeed } from "../strategy/match-score-feed";
 import { eventStartIso } from "../strategy/card-strength";
 import { predictionAiRequested } from "../strategy/prediction-ai";
 import { isNextMatchScoreSkip, nextMatchScoreCard, seasonYearFromEventKey } from "./score-from-metrics";
@@ -291,7 +292,8 @@ export async function loadDashboardSnapshot(
         `SELECT start_date AS "startDate" FROM events_ref WHERE event_key = $1`,
         [eventKey],
       );
-      const forecast = forecastActiveMatch({
+      const feed = await readScoreInputs(client, row.matchKey);
+      const forecast = feed ? scoreFromFeed(feed) : forecastActiveMatch({
         season: year,
         eventKey,
         startDate: eventStartIso(dated.rows[0]?.startDate),
@@ -300,7 +302,7 @@ export async function loadDashboardSnapshot(
         blue: blueKeys,
         played: scoring.samples,
       });
-      if (!isMatchForecastSkip(forecast)) {
+      if (forecast && !isMatchForecastSkip(forecast)) {
         redPredicted = forecast.red.total;
         bluePredicted = forecast.blue.total;
         errorBand = forecast.errorBand;

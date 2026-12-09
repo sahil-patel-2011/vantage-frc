@@ -2,14 +2,16 @@
 
 import { useId, useRef, useState } from "react";
 import type { WidgetPayload } from "../../lib/dashboard/snapshot";
+import type { WidgetSizeKey } from "../../lib/dashboard/catalog";
+import { widgetRows } from "../../lib/dashboard/widget-density";
 import { Button } from "../../components/ui";
 import { Icon } from "../../components/icon";
 import { useDashboardActions } from "./dashboard-quick-actions";
 import { homeTasks } from "./dashboard-overview-model";
 
 /** The stock task surface uses the same authorized API as the full task page. */
-export function DashboardHomeTasks({ orgId, role, payload }: {
-  orgId: string; role: string | null; payload?: WidgetPayload;
+export function DashboardHomeTasks({ orgId, role, payload, size = "xl" }: {
+  orgId: string; role: string | null; payload?: WidgetPayload; size?: WidgetSizeKey;
 }) {
   const titleId = useId();
   const actions = useDashboardActions();
@@ -19,7 +21,7 @@ export function DashboardHomeTasks({ orgId, role, payload }: {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const items = homeTasks(payload);
+  const items = widgetRows(homeTasks(payload), size);
   const known = payload?.status === "live" || payload?.status === "empty";
   const canWrite = Boolean(actions && role && role !== "viewer" && known);
   const href = `/todos?orgId=${encodeURIComponent(orgId)}`;

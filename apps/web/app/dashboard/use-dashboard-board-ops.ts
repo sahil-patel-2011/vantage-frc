@@ -345,6 +345,13 @@ export function useDashboardBoardOps(input: {
   }
 
   async function save(activateScope: "personal" | "org" = "personal") {
+    if (saving || mutationRequest.current) return;
+    // Pinning a shortcut is a separate device preference. Done on an
+    // otherwise untouched personal board should not create a new board.
+    if (board?.scope === activateScope && (editing || previewing) && !hasUnsavedChanges()) {
+      cancelEditing();
+      return;
+    }
     if (!orgId) {
       setMessageKind("error");
       setMessage("Choose your team to save a custom layout.");
@@ -388,29 +395,14 @@ export function useDashboardBoardOps(input: {
         return;
       }
       if (!confirmedBoardMutation(data, { id: keepId ?? undefined, scope: activateScope })) throw new Error("Save was not confirmed");
-      // Edit mode ends only once the switch has happened; a failed switch leaves the member
-      // in their draft instead of showing it as if it were saved.
-      if (editing) {
-        setEditing(false);
-        setPreviewing(false);
-        setLibraryOpen(false);
-        setGrabbedId(null);
-      }
+      await acceptSavedBoard({ id: data.id, name: data.name, scope: data.scope, layout: data.layout });
+      if (!isCurrentMutation(request)) return;
       writeStoredBoardId(orgId, userId, data.id);
-      setBoard({
-        id: data.id,
-        name: data.name,
-        scope: data.scope,
-        layout: data.layout,
-      });
-      setScope(data.scope);
-      setLayout(data.layout);
+      grabBaseRef.current = null;
       setEditing(false);
       setLibraryOpen(false);
       setGrabbedId(null);
       setPreviewing(false);
-      await acceptSavedBoard({ id: data.id, name: data.name, scope: data.scope, layout: data.layout });
-      if (!isCurrentMutation(request)) return;
       setMessageKind("success");
       setMessageAction(null);
       setMessage(data.scope === "org" ? "Saved as the team board." : "Home saved.");
@@ -767,11 +759,8 @@ export function useDashboardBoardOps(input: {
     return layoutOrAudienceDefault(board?.layout, resetAudience);
   }
 
-  /*
-    The draft as it stood when edit mode opened. Opening it lays the board out
-    like Home (layoutForEditing), which can move cards Home is hiding; that is
-    not a change you made, so it does not count as one.
-  */
+  // Keep the exact saved draft, including legacy positions and configuration.
+  // The responsive layout is for display; opening Edit or Preview isn't a move.
   const editBaselineRef = useRef<DashboardWidgetLayout[] | null>(null);
   useEffect(() => {
     if (!editing && !previewing) editBaselineRef.current = null;
@@ -782,7 +771,9 @@ export function useDashboardBoardOps(input: {
   }
 
   function cancelEditing() {
-    setLayout(savedLayout());
+    if (saving || mutationRequest.current) return;
+    grabBaseRef.current = null;
+    setLayout(editBaselineRef.current ?? savedLayout());
     setEditing(false);
     setPreviewing(false);
     setLibraryOpen(false);
@@ -798,10 +789,10 @@ export function useDashboardBoardOps(input: {
     below it — so the one line above the board is the only instruction now.
   */
   function enterEditMode() {
-    const start = settle(layoutRef.current);
+    if (saving || mutationRequest.current) return;
+    grabBaseRef.current = null;
     // Back from Preview keeps the baseline from when editing began.
-    if (!editBaselineRef.current) editBaselineRef.current = start;
-    setLayout(start);
+    if (!editBaselineRef.current) editBaselineRef.current = layoutRef.current;
     setEditing(true);
     setPreviewing(false);
     setLibraryOpen(false);
@@ -884,11 +875,15 @@ export function useDashboardBoardOps(input: {
   }
 
   function onHandleKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>, item: DashboardWidgetLayout) {
-    if (!editing) return;
+    if (!editing || saving) return;
     const label = catalogEntry(item.type)?.label ?? item.type;
 
-    if (event.key === " " || event.key === "Spacebar" || event.key === "Enter") {
-      event.preventDefault();
+    // Enter opens the same inspector as a tap. Space starts a keyboard drag;
+    // Tab accepts it without trapping keyboard focus on the grip.
+    const grabbed = grabbedId === item.i;
+    if (event.key === " " || event.key === "Spacebar" || (grabbed && (event.key === "Enter" || event.key === "Tab"))) {
+      if (event.key !== "Tab") event.preventDefault();
+      if (event.repeat) return;
       if (grabbedId === item.i) {
         const base = grabBaseRef.current;
         if (base && !layoutsEqual(base, layoutRef.current)) record(base);

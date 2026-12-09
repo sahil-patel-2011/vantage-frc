@@ -84,6 +84,13 @@ describe("edit history", () => {
     expect(popHistory(second.stack).layout).toBeNull();
   });
 
+  it("does not discard a config-only change on Done, including legacy options", () => {
+    const saved = [{ ...a[0]!, config: { panel: { goal: "practice", showNotes: true }, fixedSize: true } }];
+    const equivalent = [{ ...a[0]!, config: { fixedSize: true, panel: { showNotes: true, goal: "practice" } } }];
+    expect(layoutsEqual(saved, equivalent)).toBe(true);
+    expect(layoutsEqual(saved, [{ ...a[0]!, config: { fixedSize: true } }])).toBe(false);
+  });
+
   it("forgets the oldest step past the limit", () => {
     let stack: DashboardWidgetLayout[][] = [];
     for (let n = 0; n < EDIT_HISTORY_LIMIT + 5; n += 1) stack = pushHistory(stack, [card("a", "my_day", n % 9, n)]);
@@ -234,6 +241,15 @@ describe("tidyBoard", () => {
     const result = tidyBoard({ layout, visibleIds: new Set(["a", "b"]), cols: 12, displayFor: display });
     expect(result.moved).toBe(true);
     expect(result.layout.find((item) => item.i === "b")).toMatchObject({ x: 4, y: 0 });
+  });
+
+  it("does not grow an explicitly small tile (or its information density) to fill space", () => {
+    const layout = [
+      { ...card("c", "calendar_today", 0, 0, 3, 2), config: { fixedSize: true } },
+      card("n", "next_match", 0, 2, 12, 4),
+    ];
+    const result = tidyBoard({ layout, visibleIds: new Set(["c", "n"]), displayFor: packDashboardLayout });
+    expect(result.layout[0]).toEqual(layout[0]);
   });
 });
 

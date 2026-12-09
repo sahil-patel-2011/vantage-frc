@@ -24,8 +24,10 @@ import {
   fillRowEnds,
   type DashboardWidgetLayout,
 } from "./catalog";
+import { cellBox, columnStride, rowStride, type PointerPoint } from "./grid-drag";
 
 export type OrderDirection = "left" | "right" | "up" | "down";
+export type CardBounds = ReturnType<typeof cellBox>;
 
 /** Reading order: top to bottom, then left to right. */
 export function readingOrder(layout: readonly DashboardWidgetLayout[]): string[] {
@@ -86,9 +88,18 @@ export function packStable(
  * in id order — the phone showed Ask AI before Hours when the desktop showed
  * Hours first. The order is taken before scaling.
  */
-export function displayBoard(view: readonly DashboardWidgetLayout[], cols: number): DashboardWidgetLayout[] {
+/** Only explicit small tiles share a row on narrow phones. Existing boards keep
+ * their readable stack; making a card large on a phone must not halve its width. */
+export function isSmallPhoneTile(item: DashboardWidgetLayout): boolean {
+  return item.config?.fixedSize === true && item.w <= 3;
+}
+
+export function displayBoard(view: readonly DashboardWidgetLayout[], cols: number, phoneTiles = false): DashboardWidgetLayout[] {
   const order = readingOrder(view);
-  return fillRowEnds(packInOrder(scaleLayoutToCols([...view], DASHBOARD_COLUMNS, cols), cols, order), cols);
+  const scaled = phoneTiles && cols === 2
+    ? view.map(item => ({ ...item, w: isSmallPhoneTile(item) ? 1 : 2, minW: 1 }))
+    : scaleLayoutToCols([...view], DASHBOARD_COLUMNS, cols);
+  return fillRowEnds(packInOrder(scaled, cols, order), cols);
 }
 
 /**
@@ -181,7 +192,7 @@ export function planDrop(
     return { order, targetId: others[index - 1] ?? others[index] ?? null, mode: "gap" };
   }
 
-  if (target.w === dragged.w && target.h === dragged.h) {
+  if (cols > 1 && target.w === dragged.w && target.h === dragged.h) {
     const order = base.map((id) => (id === dragId ? target.i : id === target.i ? dragId : id));
     return { order, targetId: target.i, mode: "swap" };
   }
@@ -193,6 +204,56 @@ export function planDrop(
   const index = before ? at : at + 1;
   const order = [...others.slice(0, index), dragId, ...others.slice(index)];
   return { order, targetId: target.i, mode: before ? "before" : "after" };
+}
+
+/** Hit the actual drawn rectangles. Gutters/near misses snap within a finger's
+ * radius. Hold the last insertion side through small tremors at the midpoint. */
+export function snapBoardDrop(
+  display: readonly DashboardWidgetLayout[],
+  id: string,
+  point: PointerPoint,
+  grid: { width: number; cols: number; rowHeight: number; gap: number },
+  previous?: DropPlan,
+  measured?: ReadonlyMap<string, CardBounds>,
+): DropPlan {
+  const { width, cols, rowHeight, gap } = grid;
+  const raw = { col: point.x / columnStride(width, cols, gap), row: point.y / rowStride(rowHeight, gap) };
+  let best: { item: DashboardWidgetLayout; box: CardBounds; distance: number } | undefined;
+  let nearest: typeof best;
+  for (const item of display) {
+    const box = measured?.get(item.i) ?? cellBox(item, width, cols, rowHeight, gap);
+    const dx = Math.max(box.left - point.x, 0, point.x - box.left - box.width);
+    const dy = Math.max(box.top - point.y, 0, point.y - box.top - box.height);
+    const distance = Math.hypot(dx, dy);
+    if (!nearest || distance < nearest.distance) nearest = { item, box, distance };
+    if (distance <= 20 && (!best || distance < best.distance || (distance === best.distance && previous?.targetId === item.i))) {
+      best = { item, box, distance };
+    }
+  }
+  if (!best && measured?.size && nearest) {
+    // A real content-height row may not correspond to any numerical grid row.
+    // Empty space inserts next to its nearest card; don't swap across a hole.
+    const base = readingOrder(display);
+    const { item, box } = nearest;
+    if (item.i === id) return { order: base, targetId: null, mode: "stay" };
+    const after = point.y >= box.top + box.height || (point.y >= box.top && point.x >= box.left + box.width);
+    const rest = base.filter(key => key !== id);
+    rest.splice(rest.indexOf(item.i) + Number(after), 0, id);
+    return { order: rest, mode: "gap", targetId: item.i };
+  }
+  if (!best) return planDrop(display, id, raw, cols);
+  const { item, box } = best;
+  if (previous?.targetId === item.i && (previous.mode === "before" || previous.mode === "after")) {
+    const midDistance = cols === 1 || item.w === cols
+      ? point.y - box.top - box.height / 2
+      : point.x - box.left - box.width / 2;
+    if (Math.abs(midDistance) <= 8) return previous;
+  }
+  const fraction = (offset: number, length: number) => Math.max(0, Math.min(0.99999, offset / length));
+  return planDrop(display, id, {
+    col: item.x + item.w * fraction(point.x - box.left, box.width),
+    row: item.y + item.h * fraction(point.y - box.top, box.height),
+  }, cols);
 }
 
 function labelOf(display: readonly DashboardWidgetLayout[], id: string | null): string | null {

@@ -4,7 +4,7 @@ import { anySignal } from "../lib/abort/any-signal";
 import "../app/product-styles";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppShellIsland } from "./app-shell-island";
+import { PersonalPhoneDock } from "./personal-phone-dock";
 import { AppShellSearchPalette } from "./app-shell-search-palette";
 import { AppShellPinsEditor } from "./app-shell-pins-editor";
 import { useShellSearch } from "./use-shell-search";
@@ -80,11 +80,11 @@ export default function AppShell() {
   // The team's spreadsheets follow the app on their own: no Sync button to remember.
   useSheetsAutoSync(orgId);
   /**
-   * Going places is the five places (the sidebar on a computer, the bottom bar on a phone).
-   * Finding anything else is the search palette: ⌘K / Ctrl+K or the top bar's "Search or ask",
-   * one field, centered, on every screen size. There is no menu drawer behind either.
+   * The sidebar lists every place. The phone bar can be personalized, so its
+   * hamburger opens the same search palette in browse mode, with every allowed place.
    */
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [browseFirst, setBrowseFirst] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   useEffect(() => {
     try { setSidebarCollapsed(localStorage.getItem("vantage.sidebar.collapsed") === "true"); } catch { /* Device preference is optional. */ }
@@ -145,10 +145,10 @@ export default function AppShell() {
     return () => window.clearTimeout(id);
   }, [orgId, me.userId]);
 
-  /** ⌘K / Ctrl+K and "Search anything": the search palette, never the menu. */
-  const openPalette = useCallback(() => {
+  const openPalette = useCallback((browse = false) => {
     setAccountMenuOpen(false);
     setIslandEditorOpen(false);
+    setBrowseFirst(browse);
     setPaletteOpen(true);
   }, []);
   const closePalette = useCallback(() => setPaletteOpen(false), []);
@@ -457,7 +457,7 @@ export default function AppShell() {
     canManageTeam,
     navigate,
     onDone: closePalette,
-    suggestWhenEmpty: true,
+    suggestWhenEmpty: !browseFirst,
   });
 
   // Onboarding is a short, focused flow: its tabs and shortcuts only bounced back to it.
@@ -583,6 +583,9 @@ export default function AppShell() {
         open={paletteOpen}
         onClose={closePalette}
         search={paletteSearch}
+        browseFirst={browseFirst}
+        places={places}
+        currentPlace={currentPlace}
         orgId={orgId}
         shortcutHint={shortcutHint}
         pins={pinShortcuts}
@@ -592,7 +595,11 @@ export default function AppShell() {
       <FeedbackButton orgId={orgId} signedIn={Boolean(me.userId) && !entryScreen} showTrigger={false} />
       {entryScreen ? null : <StatusEcho />}
       {onboarding ? null : (
-      <AppShellIsland
+      <PersonalPhoneDock
+        userId={me.orgId === orgId ? me.userId : null}
+        allowed={navHrefAllowed}
+        pathname={pathname}
+        search={pathSearch}
         orgId={orgId}
         places={places}
         currentPlace={currentPlace}
