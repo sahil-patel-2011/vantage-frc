@@ -122,6 +122,7 @@ export type ScoutingReadyViewProps = {
   embedded: boolean;
   online: boolean;
   fromCache: boolean;
+  refreshingReports: boolean;
   syncState: "idle" | "syncing" | "degraded";
   counts: { entries: number; media: number; quarantined: number };
   offlineDetail: string | undefined;
@@ -204,6 +205,7 @@ export function ScoutingReadyView({
   embedded,
   online,
   fromCache,
+  refreshingReports,
   syncState,
   counts,
   offlineDetail,
@@ -280,6 +282,11 @@ export function ScoutingReadyView({
   const scouted = stations.coverage.occupiedTargets;
   const pitRoster = useMemo(() => scoutRosterFor(data), [data]);
   const mine = useMemo(() => myReports(data, deviceReports).filter(report => report.type === type), [data, deviceReports, type]);
+  // Don't offer a fresh blank entry while the cached copy says this scout
+  // already reported this robot. An unfinished local draft stays editable.
+  const checkingCorrection = refreshingReports && !userEdited && !draftSavedAt && type === "match" && mine.some(
+    row => row.clientId && row.matchKey === matchKey && row.teamKey.toLowerCase() === teamKey.toLowerCase(),
+  );
   const watched = useMemo(() => new Set(mine.flatMap(report => report.type === "match" && report.matchKey ? [report.matchKey] : [])), [mine]);
   const formStartRef = useRef<HTMLSpanElement | null>(null);
   const stages = useMemo(() => availableMatchStages(formFields), [formFields]);
@@ -736,7 +743,7 @@ return (
           <div className="scout-answers">
           <span id="scout-form-start" className="scout-form-start" ref={formStartRef} aria-hidden="true" />
           {type === "match" && automatic.notice ? <p role="status">{automatic.notice}</p> : null}
-          <StationGate key={data?.scoutIdentity?.userId} userId={data?.scoutIdentity?.userId} enabled={type === "match" && canSave} ready={stations.localReady}
+          {checkingCorrection ? <p role="status">Checking your latest report before editing…</p> : <StationGate key={data?.scoutIdentity?.userId} userId={data?.scoutIdentity?.userId} enabled={type === "match" && canSave} ready={stations.localReady}
             suggested={suggested}
             onAutomaticResult={automatic.resultFor(matchKey, teamKey)}
             askToEdit={askToEdit}
@@ -948,14 +955,14 @@ return (
             </p>
           ) : null}
           <ScoutActionHistoryView payload={payload} labels={Object.fromEntries(formFields.map((field) => [field.key, field.label]))} />
-          </StationGate>
+          </StationGate>}
           {message ? (
             <p className="form-message" role="status">
               {message}
             </p>
           ) : null}
           {editMyReport ? (
-            <MyReports reports={mine} pendingCount={counts.entries} onEdit={editMyReport} />
+            <MyReports reports={mine} pendingCount={counts.entries} refreshing={refreshingReports} onEdit={editMyReport} />
           ) : null}
           </div>
           </div>

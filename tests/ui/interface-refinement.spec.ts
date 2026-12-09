@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { accessible, isolateUi, orgId, userId } from "./fixture";
+import { openAccountMenu } from "../browser/nav";
 
 for (const width of [390, 768, 1440]) {
   test(`compact search and grouped settings at ${width}px`, async ({ page, context }, info) => {
@@ -24,7 +25,8 @@ for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await isolateUi(page, context);
     let sent = false;
-    await page.route("**/api/agent?**", route => route.fulfill({ json: { threads: [], messages: [], memories: [], role: "owner", skills: [] } }));
+    await page.route("**/api/agent?**", route => route.fulfill({ json: new URL(route.request().url()).searchParams.get("part") === "connection"
+      ? { aiConnection: { configured: true } } : { threads: [], messages: [], memories: [], role: "owner", skills: [] } }));
     await page.route("**/api/agent/autonomous?**", route => route.fulfill({ json: { runs: [] } }));
     await page.route("**/api/agent", async route => {
       const body = route.request().postDataJSON();
@@ -61,10 +63,11 @@ for (const width of [390, 768, 1440]) {
     await page.goto(`/team?tab=calendar&orgId=${orgId}`);
     await page.getByRole("button", { name: "Add event", exact: true }).first().click();
     const dialog = page.getByRole("dialog", { name: "Add to calendar" });
-    await dialog.getByRole("textbox", { name: "Event title", exact: true }).fill("Drive practice");
+    const title = dialog.getByRole("textbox", { name: "Title", exact: true });
+    await title.fill("Drive practice");
     await dialog.getByText("Event details", { exact: true }).click();
     await expect(dialog.locator("form")).toHaveCount(1);
-    await expect(dialog.getByRole("textbox", { name: "Event title", exact: true })).toHaveValue("Drive practice");
+    await expect(title).toHaveValue("Drive practice");
     const action = await dialog.getByRole("button", { name: "Add event", exact: true }).boundingBox();
     const bounds = await dialog.boundingBox();
     expect(action && bounds && action.y + action.height <= bounds.y + bounds.height).toBe(true);
@@ -106,7 +109,8 @@ test("closing a previous background result cannot leave a new request busy", asy
   await isolateUi(page, context);
   const run = { id: "old-run", goal: "Previous background goal", status: "completed", provider: "google", model: "test", stepCount: 0, finalAnswer: "Previous result", startedAt: "2026-10-13T12:00:00Z", finishedAt: "2026-10-13T12:01:00Z" };
   let started = false;
-  await page.route("**/api/agent?**", route => route.fulfill({ json: { threads: [], messages: [], memories: [], role: "owner", skills: [] } }));
+  await page.route("**/api/agent?**", route => route.fulfill({ json: new URL(route.request().url()).searchParams.get("part") === "connection"
+    ? { aiConnection: { configured: true } } : { threads: [], messages: [], memories: [], role: "owner", skills: [] } }));
   await page.route("**/api/agent/autonomous**", async route => {
     if (route.request().method() === "POST") {
       started = true; await new Promise(resolve => setTimeout(resolve, 800));
@@ -116,7 +120,7 @@ test("closing a previous background result cannot leave a new request busy", asy
   });
   await page.goto(`/ai?orgId=${orgId}`);
   await page.getByRole("button", { name: /Previous background goal/ }).click();
-  await page.getByText("Options", { exact: true }).click();
+  await page.getByText("Chat options", { exact: true }).click();
   await page.getByRole("checkbox", { name: "Work on this in the background" }).check();
   await page.getByRole("textbox", { name: "Message", exact: true }).fill("New background goal");
   await page.getByRole("button", { name: "Send", exact: true }).click();
@@ -137,20 +141,18 @@ test("admin navigation and Platform settings stay usable on a short laptop scree
   const heading = await platform.getByRole("heading").boundingBox();
   const firstRow = await platform.getByRole("link").first().boundingBox();
   expect(heading && firstRow && heading.y + heading.height <= firstRow.y).toBe(true);
-  const sidebar = page.getByRole("complementary", { name: "Workspace sidebar" });
-  const utilities = sidebar.getByRole("navigation", { name: "Workspace utilities" });
-  await expect(utilities.getByRole("link")).toHaveCount(4);
-  const boxes = await utilities.getByRole("link").evaluateAll(elements => elements.map(element => { const rect = element.getBoundingClientRect(); return { y: rect.y, height: rect.height, width: rect.width }; }));
-  expect(new Set(boxes.map(box => Math.round(box.y))).size).toBe(1);
-  expect(boxes.every(box => box.width >= 44 && box.height >= 44)).toBe(true);
+  const sidebar = page.getByRole("complementary", { name: "Sidebar", exact: true });
   const nav = sidebar.locator(".app-sidebar-navigation");
-  const resources = sidebar.getByRole("link", { name: "Team resources", exact: true });
+  const resources = sidebar.getByRole("navigation", { name: "Pinned" }).getByRole("link").last();
   await resources.focus();
-  const pin = await resources.boundingBox(), scrollBounds = await nav.boundingBox(), footer = await utilities.boundingBox();
-  expect(pin && scrollBounds && footer && pin.y >= scrollBounds.y && pin.y + pin.height <= scrollBounds.y + scrollBounds.height && scrollBounds.y + scrollBounds.height <= footer.y).toBe(true);
-  const business = sidebar.locator(".app-sidebar-workspace > summary").filter({ hasText: "Business" });
-  await business.scrollIntoViewIfNeeded(); await business.click();
-  await expect.poll(() => business.evaluate(element => element.parentElement?.hasAttribute("open"))).toBe(true);
+  const pin = await resources.boundingBox(), scrollBounds = await nav.boundingBox();
+  // scrollTop is rounded to a device pixel; bounding boxes retain half-pixels.
+  expect(pin && scrollBounds && pin.y >= scrollBounds.y - 1 && pin.y + pin.height <= Math.min(691, scrollBounds.y + scrollBounds.height) + 1).toBe(true);
+  await openAccountMenu(page);
+  const admin = page.getByRole("menuitem", { name: "Admin", exact: true });
+  await expect(admin).toHaveAttribute("href", "/admin");
+  await admin.focus();
+  await expect(admin).toBeInViewport({ ratio: 1 });
   await accessible(page);
   await page.screenshot({ path: info.outputPath("admin-short-laptop.png"), fullPage: true });
 });

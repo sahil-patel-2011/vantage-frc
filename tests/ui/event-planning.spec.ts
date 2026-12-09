@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { accessible, isolateUi, orgId, userId } from "./fixture";
+import { searchOpener, searchPalette } from "../browser/nav";
 
 const grits = { eventKey: "catalog:grits-2026", catalogId: "grits-2026", name: "GRITS 2026", year: 2026, startDate: "2026-10-15", endDate: "2026-10-17", city: "Gainesville", stateProv: "Georgia", custom: true, eventType: 99, timeZone: "America/New_York", sourceUrl: "https://gafirst.org/events/grits-2026" };
 
@@ -7,6 +8,8 @@ for (const width of [390, 768, 1440]) {
   test(`calendar shares competition planning at ${width}px`, async ({ page, context }, info) => {
     await page.setViewportSize({ width, height: 850 });
     await isolateUi(page, context);
+    // Auto-activation defaults on only for upcoming events, relative to the event's zone.
+    await page.clock.setFixedTime(new Date("2026-10-10T12:00:00Z"));
     await page.route("**/api/team/calendar?**", route => route.fulfill({ json: { status: "ready", context: { orgId, userId, teamNumber: 6925, orgName: "Test Robotics", role: "owner", canManage: true }, subteams: [], members: [], events: [], duties: [], travelLegs: [], mySubteamIds: [], attendanceEvents: [], practiceSessions: [], calendarFeed: { token: null, scope: "personal", subteamId: null } } }));
     let posted: Record<string, unknown> | null = null;
     await page.route("**/api/context/event?**", route => route.fulfill({ json: { canSetEvent: true, activeEventKey: "2026previous", events: posted ? [{ ...grits, eventKey: "2026custom-6925a000-grits-2026", catalogId: undefined, calendarId: "calendar-one", autoActivate: true }] : [grits] } }));
@@ -35,11 +38,12 @@ for (const width of [390, 768, 1440]) {
     await expect(dialog.getByText("On calendar", { exact: true })).toBeVisible();
     await expect(dialog.getByRole("button", { name: /GRITS 2026/ })).toHaveCount(1);
     await dialog.getByRole("button", { name: "Close dialog", exact: true }).click();
-    const sidebar = page.getByRole("complementary", { name: "Workspace sidebar" });
-    await expect(sidebar.getByRole("link", { name: /Switch team/ })).toHaveCount(0);
-    if (width < 1024) {
-      await page.getByRole("button", { name: "Browse all pages", exact: true }).click();
-      await expect(page.getByRole("link", { name: /Switch team/ })).toHaveCount(0);
+    if (width < 1100) {
+      await searchOpener(page).click();
+      await expect(searchPalette(page)).toBeVisible();
+      await expect(searchPalette(page).getByRole("link", { name: /Switch team/ })).toHaveCount(0);
+    } else {
+      await expect(page.getByRole("link", { name: /Switch team/ })).toHaveCount(1);
     }
     await accessible(page);
   });

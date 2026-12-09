@@ -58,7 +58,12 @@ export function AppShellSearchPalette({
     // keyboard users at the top of the document, so the search button takes its place.
     openerRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
     // Opening the menu to change places should not bring up a phone keyboard.
-    const frame = requestAnimationFrame(() => (browseFirst ? cardRef.current : inputRef.current)?.focus());
+    const frame = requestAnimationFrame(() => {
+      // A keyboard or assistive-technology user may already be on a destination.
+      if (!cardRef.current?.contains(document.activeElement)) {
+        (browseFirst ? cardRef.current : inputRef.current)?.focus();
+      }
+    });
     return () => {
       cancelAnimationFrame(frame);
       const opener = openerRef.current;

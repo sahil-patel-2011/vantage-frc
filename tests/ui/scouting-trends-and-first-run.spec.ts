@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { accessible, isolateUi, orgId, userId } from "./fixture";
 import { contrastRatio } from "../../apps/web/lib/branding/colors";
+import { searchOpener, searchPalette } from "../browser/nav";
 
 for (const width of [390, 1440]) test(`product surfaces and browser chrome share the chosen palette at ${width}px`, async ({page,context}) => {
   await page.setViewportSize({width,height:950}); await isolateUi(page,context);
@@ -37,13 +38,14 @@ for (const [width,theme] of [[390,"dark"],[1440,"light"]] as const) test(`event 
   ]}}));
   await page.goto(`/competition?tab=teams&orgId=${orgId}`);
   const trends=page.getByRole("region",{name:"Event scouting trends"});
-  await expect(trends).toContainText("1 of 2 observed robots have no climb recorded");
+  await expect(trends).toContainText("1 of 2 robots have only non-success outcomes recorded.");
+  await expect(trends.getByRole("listitem").filter({ hasText: "No successful climb · attempt unclear" })).toContainText("4/9");
   await expect(trends).toContainText("7/9"); await expect(trends).toContainText("Q1–Q2"); await expect(trends).toContainText("Q10–Q11");
   await trends.getByText("Contributing answers",{exact:true}).click();
   await expect(trends.getByRole("table").getByRole("row")).toHaveCount(8);
   await trends.getByLabel("Include low-confidence reports",{exact:true}).check();
   await expect(trends).toContainText("8/10");
-  await trends.getByLabel("Trend metric",{exact:true}).selectOption("fuel");
+  await trends.getByRole("combobox",{name:"Trend metric",exact:true}).selectOption({ label: "Fuel scored" });
   await expect(trends).toContainText("9.88 fuel");
   await accessible(page,".stp-observations"); await trends.scrollIntoViewIfNeeded();
   await page.screenshot({path:info.outputPath(`trends-${width}-${theme}.png`)});
@@ -111,13 +113,14 @@ test("the first-run walkthrough is claimed once and never reappears after reload
   await expect(page.getByRole("dialog",{name:"Tour of Vantage"})).toHaveCount(0);
   expect(claims).toBe(1);
   await page.goto(`/account?orgId=${orgId}`);
-  await expect(page.getByRole("heading",{name:"Account",level:1})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Profile",level:1})).toBeVisible();
   await expect(page.getByRole("button",{name:/Replay the tour/})).toHaveCount(0);
 });
 
 for (const motion of ["no-preference", "reduce"] as const) test(`dialogs release focus cleanly when closing with ${motion} motion`, async ({page, context}) => {
   await isolateUi(page, context); await page.emulateMedia({reducedMotion:motion});
   await page.goto(`/account?tab=appearance&orgId=${orgId}`);
+  await page.getByText("This device and Home", { exact: true }).click();
   const trigger=page.getByRole("button",{name:"Reset Home to default",exact:true});
   await trigger.click(); const dialog=page.getByRole("dialog",{name:"Reset Home to default?",exact:true});
   await expect(dialog).toBeVisible(); await dialog.getByRole("button",{name:"Cancel",exact:true}).click();
@@ -152,7 +155,9 @@ test("legacy pick links open the one ranking and discussion workspace", async ({
   await expect(page).toHaveURL(url=>url.pathname==="/competition" && url.searchParams.get("tab")==="picks" && url.searchParams.get("orgId")===orgId);
   await expect(page.getByRole("heading",{level:1,name:"Pick list",exact:true})).toBeVisible();
   await expect(page.getByTestId("pick-list-workspace")).toBeVisible();
-  await expect(page.getByRole("button",{name:"Team discussion",exact:true})).toBeVisible();
+  const discussion = page.getByRole("tab", { name: "Discussion", exact: true });
+  await discussion.click();
+  await expect(discussion).toHaveAttribute("aria-selected", "true");
 });
 
 
@@ -160,10 +165,10 @@ for (const viewport of [{width:320,height:667},{width:844,height:390},{width:768
   await isolateUi(page,context); await page.setViewportSize(viewport);
   await page.route("**/api/search?**",route=>route.fulfill({json:{status:"ready",results:Array.from({length:8},(_,index)=>({title:`Scouting help ${index+1}`,subtitle:"Saved team data and scouting guidance",href:`/help?entry=${index+1}`,sourceLabel:"Help"}))}}));
   await page.goto(`/competition?tab=teams&orgId=${orgId}`);
-  const opener=page.getByRole("button",{name:viewport.width<1100?"Menu":"Search pages, tools, and team data",exact:true});
+  const opener=searchOpener(page);
   await opener.click();
-  const panel=page.getByRole("complementary",{name:"Product navigation",exact:true});
-  const search=panel.getByRole("combobox",{name:"Search pages, tools, and your team's data",exact:true});await search.fill("scouting");
+  const panel=searchPalette(page);
+  const search=panel.getByRole("combobox");await search.fill("scouting");
   const results=panel.getByRole("listbox",{name:"Search results",exact:true});
   await expect(results.getByRole("option",{name:/Scouting help 8/})).toBeVisible();
   const reachable=(id:string)=>page.locator(id).evaluate(el=>{const rect=el.getBoundingClientRect();return rect.top>=0 && rect.bottom<=innerHeight && el.contains(document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2));});
@@ -171,7 +176,7 @@ for (const viewport of [{width:320,height:667},{width:844,height:390},{width:768
   await expect.poll(async()=>reachable(`#${await search.getAttribute("aria-activedescendant")}`)).toBe(true);
   const last=results.getByRole("option").last();await last.focus();
   await expect.poll(()=>last.evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0 && r.bottom<=innerHeight && el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));})).toBe(true);
-  expect(await results.getByRole("option").first().evaluate(el=>getComputedStyle(el).display)).toBe("grid");
-  await accessible(page,".soft-drawer");
+  expect(await results.getByRole("option").first().evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  await accessible(page,".search-palette-card");
   await page.keyboard.press("Escape");await expect(opener).toBeFocused();
 });

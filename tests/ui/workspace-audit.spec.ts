@@ -28,6 +28,9 @@ for (const width of [320, 390, 768, 1440]) for (const theme of ["light", "dark"]
     // A redirect on the preceding page must not cancel navigation on the next.
     const page = await context.newPage();
     await page.setViewportSize({ width, height: 900 });
+    // This is a contrast/layout census. Interaction tests cover normal motion;
+    // a recovery card halfway through fading in has no stable foreground color.
+    await page.emulateMedia({ reducedMotion: "reduce" });
     page.on("pageerror", error => errors.push(`${route}: ${error.message}`));
     const href = `${route}${route.includes("?") ? "&" : "?"}orgId=${orgId}`;
     try {
@@ -35,6 +38,8 @@ for (const width of [320, 390, 768, 1440]) for (const theme of ["light", "dark"]
       expect(response?.status(), route).toBe(200);
       await expect(page.locator("main").first()).toBeVisible({ timeout: 25_000 });
       await page.waitForLoadState("domcontentloaded");
+      // Next can stream tab-specific metadata after the shell and its main heading.
+      await expect(page).toHaveTitle(/\S/);
       // Some workspaces keep a connection open. Readiness is the visible task,
       // not a silent network or a page header above an unresolved skeleton.
       await expect(page.locator("main [aria-busy='true']:visible,main[aria-busy='true']:visible").first()).toBeHidden({timeout:25_000});

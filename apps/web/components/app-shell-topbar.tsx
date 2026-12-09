@@ -81,6 +81,9 @@ export function AppShellTopbar({
 }) {
   // View only (0715): say so once, calmly, so a refused button is never a surprise.
   const viewOnly = isViewOnlyIn(memberships, orgId, me.role);
+  // The keyboard hint is set on mount, when these buttons first have handlers.
+  // Before then the server-rendered links work, but a button tap would be lost.
+  const interactive = Boolean(shortcutHint);
   return (
     <header className={`soft-topbar${accountMenuOpen ? " account-menu-open" : ""}`}>
       <div className={`soft-topbar-lead${showBack ? " has-back" : ""}`}>
@@ -90,6 +93,7 @@ export function AppShellTopbar({
               className="soft-icon-btn"
               type="button"
               aria-label="Go back"
+              disabled={!interactive}
               onClick={onBack}
             >
               <Icon name="back" />
@@ -145,6 +149,7 @@ export function AppShellTopbar({
         ) : null}
         {minimal ? null : (
           <button className="app-topbar-search" data-tour="menu" type="button"
+            disabled={!interactive}
             onClick={() => onOpenSearch(window.matchMedia("(max-width: 1099px)").matches)}
             aria-haspopup="dialog" aria-expanded={searchOpen} aria-keyshortcuts="Control+K Meta+K /">
             <Icon name="menu" className="phone-menu-icon" />
@@ -170,6 +175,7 @@ export function AppShellTopbar({
             type="button"
             data-tour="feedback"
             aria-label="Account menu"
+            disabled={!interactive}
             aria-expanded={accountMenuOpen}
             aria-haspopup="menu"
             aria-controls={accountMenuOpen ? "soft-account-menu" : undefined}

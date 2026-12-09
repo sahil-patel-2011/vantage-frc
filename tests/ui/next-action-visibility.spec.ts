@@ -9,7 +9,10 @@ for (const route of ["/notifications", "/scout/teams"]) {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`${route}?orgId=${orgId}`);
     const main = page.locator("main").first();
-    await expect(main).toBeVisible();
+    // Both routes replace loading content. Attach to the settled fixture state,
+    // otherwise React can remove the fixture before the observer sees it.
+    if (route === "/notifications") await expect(main.getByRole("heading", { name: "No notifications yet" })).toBeVisible();
+    else await expect(main.getByRole("button", { name: "Retry scouting" })).toBeVisible();
     await main.evaluate((root, id) => {
       const fixture = document.createElement("div");
       fixture.id = "action-visibility-fixture";

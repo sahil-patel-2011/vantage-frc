@@ -904,6 +904,7 @@ function ScopedScoutingClient({ orgId, embedded, requestedEventKey }: { orgId: s
       embedded={embedded}
       online={online}
       fromCache={fromCache}
+      refreshingReports={online && fromCache && loading}
       syncState={syncState}
       counts={counts}
       offlineDetail={offlineDetail}

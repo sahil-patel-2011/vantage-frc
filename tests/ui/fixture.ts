@@ -36,7 +36,7 @@ export async function isolateUi(page: Page, context: BrowserContext, theme = "li
       "/api/navigation/preferences": { tabs: ["/dashboard", "/competition", "/competition?tab=scouting", "/team"] },
       "/api/account": { name: "Ada", email: "ada@example.test", displayName: "Ada", integrations: {} },
       "/api/account/cockpit": { cockpit: {} },
-      "/api/scouting/schemas": { eventKey: null, year: 2026, schemas: [schema], canManageSchemas: true },
+      "/api/scouting/schemas": { userId, eventKey: null, year: 2026, schemas: [schema], canManageSchemas: true },
       "/api/scouting/form-responses": responses,
       "/api/notifications": { status: "ready", userId, unreadCount: 0, items: [] },
     };
@@ -46,6 +46,9 @@ export async function isolateUi(page: Page, context: BrowserContext, theme = "li
 }
 
 export async function accessible(page: Page, selector?: string) {
+  // Measure the rendered colors, not the transparent first frame of the launcher.
+  const palette = page.locator(".search-palette:not([data-closing]) .search-palette-card");
+  if (await palette.isVisible()) await expect(palette).toHaveCSS("opacity", "1");
   let audit = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]);
   if (selector) audit = audit.include(selector);
   const result = await audit.analyze();

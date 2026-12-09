@@ -28,4 +28,8 @@ Web migrations `0743`–`0750` follow `0740`–`0742` on the integration branch.
 
 Browser regressions verified both 401 and 403 alumni responses evict the team's downloaded contacts (including the default-team shortcut), while a genuine outage can reuse a previously authorized copy. Sign-out preserves private drafts; confirmed account deletion clears only that account’s drafts and reports incomplete local cleanup. These actions do not claim to erase external exports or inaccessible devices.
 
+Pre-merge checks also exercised a saved scouting correction on a slow connection: the cached match stays identifiable while the scout's report refreshes, and Edit opens the newer answers. Match-day preferences can retry a failed read without writing defaults. The search launcher now preserves keyboard focus, exposes populated results as named groups of options, and accepts taps only once its handlers are ready.
+
+The full Vitest inventory passed 13,322 cases with 66 skipped. All 103 configured browser cases passed across the final run and focused recheck: 102 passed together, and the standalone Scouting duplicate-action test passed three consecutive times after it waited for the loaded screen. The 31-route sample had no accessibility findings, horizontal overflow, or page errors at 320, 390, 768 and 1440 pixels in light and dark modes.
+
 Offline parsing verifies grammar and function bodies, not live privileges, execution plans or locks. Database-backed staging, including the concurrent account-deletion and forecast-grading cases, remains required. No database was started or accessed in this work.
