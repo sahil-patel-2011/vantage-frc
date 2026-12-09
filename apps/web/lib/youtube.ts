@@ -22,7 +22,7 @@ export function parseYouTubeEmbed(raw: string): { videoId: string; embedUrl: str
 
   let videoId: string;
   if (url.hostname.includes("youtu.be")) videoId = url.pathname.replace(/^\//, "").split("/")[0] ?? "";
-  else if (url.pathname.startsWith("/embed/")) videoId = url.pathname.split("/")[2] ?? "";
+  else if (/^\/(?:embed|live)\//.test(url.pathname)) videoId = url.pathname.split("/")[2] ?? "";
   else videoId = url.searchParams.get("v") ?? "";
 
   if (!/^[A-Za-z0-9_-]{6,20}$/.test(videoId)) return null;

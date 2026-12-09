@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "../../components/ui";
+import { ActionMenu } from "../../components/ui";
 import type { DisplayWidgetType } from "../../lib/display";
 import {
   MAX_WIDGETS,
@@ -85,38 +85,11 @@ export function DisplayWidgetEditor({
             </span>
             <span className="dwe-position">{index + 1}</span>
             <span className="dwe-name">{WIDGET_LABEL[type]}</span>
-            <span className="dwe-actions">
-              <Button
-                variant="ghost"
-                size="sm"
-                type="button"
-                disabled={disabled || index === 0}
-                aria-label={`Move ${WIDGET_LABEL[type]} earlier`}
-                onClick={() => onChange(nudgeWidget(widgets, type, "up"))}
-              >
-                ↑
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                type="button"
-                disabled={disabled || index === widgets.length - 1}
-                aria-label={`Move ${WIDGET_LABEL[type]} later`}
-                onClick={() => onChange(nudgeWidget(widgets, type, "down"))}
-              >
-                ↓
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                type="button"
-                disabled={disabled || widgets.length <= MIN_WIDGETS}
-                aria-label={`Remove ${WIDGET_LABEL[type]}`}
-                onClick={() => onChange(removeWidget(widgets, type))}
-              >
-                Remove
-              </Button>
-            </span>
+            <ActionMenu overflowOnly tone="row" label={WIDGET_LABEL[type]} actions={[
+              { id: "up", label: "Move earlier", disabled: disabled || index === 0, onClick: () => onChange(nudgeWidget(widgets, type, "up")) },
+              { id: "down", label: "Move later", disabled: disabled || index === widgets.length - 1, onClick: () => onChange(nudgeWidget(widgets, type, "down")) },
+              { id: "remove", label: "Remove from layout", disabled: disabled || widgets.length <= MIN_WIDGETS, onClick: () => onChange(removeWidget(widgets, type)) },
+            ]} />
           </li>
         ))}
       </ol>
@@ -128,23 +101,14 @@ export function DisplayWidgetEditor({
       ) : null}
 
       {spare.length ? (
-        <div className="dwe-add">
-          <span>Add a panel</span>
-          <div className="dwe-add-buttons">
-            {spare.map((type) => (
-              <Button
-                key={type}
-                variant="secondary"
-                size="sm"
-                type="button"
-                disabled={disabled || widgets.length >= MAX_WIDGETS}
-                onClick={() => onChange(addWidget(widgets, type))}
-              >
-                {WIDGET_LABEL[type]}
-              </Button>
-            ))}
-          </div>
-        </div>
+        <label className="dwe-add">Add a panel
+          <select value="" disabled={disabled || widgets.length >= MAX_WIDGETS} onChange={event => {
+            const type = spare.find(value => value === event.target.value);
+            if (type) onChange(addWidget(widgets, type));
+          }}><option value="">Choose a panel…</option>
+            {spare.map(type => <option key={type} value={type}>{WIDGET_LABEL[type]}</option>)}
+          </select>
+        </label>
       ) : (
         <p className="app-muted dwe-full">Every available panel is already on this board.</p>
       )}

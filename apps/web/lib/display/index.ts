@@ -17,6 +17,7 @@ export const DISPLAY_PRESETS = [
 export type DisplayPreset = (typeof DISPLAY_PRESETS)[number];
 
 export const DISPLAY_WIDGET_TYPES = [
+  "pit_stream",
   "next_match",
   "prediction",
   "strategy",
@@ -31,6 +32,7 @@ export type DisplayWidgetType = (typeof DISPLAY_WIDGET_TYPES)[number];
 
 export type DisplayWidget = {
   type: DisplayWidgetType | string;
+  config?: { url?: string; title?: string };
   x?: number;
   y?: number;
   w?: number;
@@ -90,6 +92,7 @@ export type DisplaySnapshot = {
   scouting: DisplayScouting;
   strategyHeadline: string | null;
   field?: DisplayField | null;
+  queue?: NexusQueueSnapshot | null;
   updatedAt: string;
 };
 
@@ -411,6 +414,8 @@ export function widgetValue(
 export const DISPLAY_SNAPSHOT_SELECT = `
 SELECT jsonb_build_object(
   'board', jsonb_build_object('id', b.id, 'name', b.name, 'preset', b.preset, 'widgets', b.widgets),
+  'queueSource', CASE WHEN b.widgets @> '[{"type":"pit_stream"}]'::jsonb THEN
+    (SELECT jsonb_build_object('live',n.live,'syncedAt',n.synced_at) FROM nexus_event_snapshots n WHERE n.event_key=c.active_event_key) END,
   'organization', jsonb_build_object('name', o.name, 'teamNumber', o.team_number),
   'activeEvent', jsonb_build_object('eventKey', c.active_event_key, 'name', e.name),
   'nextMatch', (

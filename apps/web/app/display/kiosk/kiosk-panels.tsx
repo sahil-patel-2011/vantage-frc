@@ -16,6 +16,8 @@ import {
 import { intelWords, type DisplayMatchIntel } from "../../../lib/display/match-intel";
 import { kioskOpponentIntel, kioskSides, kioskWinLine } from "../../../lib/display/kiosk-view";
 import { WIDGET_LABEL, isWidgetType } from "../../../lib/display/widget-layout";
+import { ForecastTile } from "./forecast-tile";
+import type { WallForecast } from "../use-match-board-intel";
 
 function timeLabel(value: string | null): string | null {
   if (!value) return null;
@@ -147,6 +149,7 @@ export function KioskPanel({
   intel,
   hero,
   showTags,
+  forecast,
 }: {
   type: string;
   data: DisplaySnapshot;
@@ -154,8 +157,11 @@ export function KioskPanel({
   intel: DisplayMatchIntel | null;
   hero: boolean;
   showTags?: boolean;
+  forecast?: WallForecast | null;
 }) {
   const teamNumber = data.organization.teamNumber;
+  if (type === "prediction" && data.nextMatch && forecast?.matchKey === data.nextMatch.matchKey)
+    return <ForecastTile forecast={forecast} side={kioskSides(data.nextMatch, teamNumber).ourColor} />;
   if (type === "next_match" && hero) {
     return <NextMatchHero match={data.nextMatch} field={data.field} teamNumber={teamNumber} now={now} intel={intel} showTags={showTags} />;
   }
