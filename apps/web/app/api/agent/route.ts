@@ -5,6 +5,8 @@ import { withRls, withSavepoint } from "@vantage/db";
 import { robotCodeContextItems } from "../../../lib/github/pr-review-run";
 import { createBridgeTransport } from "../../../lib/ai-bridge/transport";
 import { headers } from "next/headers";
+import { z } from "zod";
+import { parseSecureJson, securityErrorResponse } from "../../../lib/security/request";
 import {
   loadEditorContextItems,
   loadGitHubContextItems,
@@ -20,6 +22,7 @@ import {
   type ChatConnectionState,
 } from "../../../lib/ai/chat-send-gate";
 import { buildHistoryContext } from "../../../lib/chat/history-context";
+import { changedChatAccount } from "../../../lib/chat/session-binding";
 import { aiSkillById, canSaveSkillDraft } from "../../../lib/ai-skills/catalog";
 import type { SkillPageContext } from "../../../lib/ai-skills/executors";
 import {
@@ -94,34 +97,42 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const orgId = url.searchParams.get("orgId") ?? undefined;
     const threadId = url.searchParams.get("threadId");
+    if (!orgId) return Response.json({ error: "Choose your team." }, { status: 400 });
     // The AI-connection check walks the whole provider ladder (~30 queries). It has its own
     // request now, fetched beside this one, so the chat list and composer no longer wait for it.
     if (url.searchParams.get("part") === "connection") {
       const connection = await withRls({ userId: session.user.id, orgId }, async (client) => {
-        const facts = orgId ? await loadSkillAccessFacts(client, orgId, session.user.id) : null;
-        const model = orgId && facts?.role ? await withSavepoint(client, () => probeChatAvailability(client, { orgId, userId: session.user.id, role: facts.role }), null) : null;
-        return model ?? (orgId ? { configured: false, reason: "check_unavailable", message: "Couldn't check your AI connection. Retry before sending; your question stays here.", nextStep: "retry" } : null);
+        const facts = await loadSkillAccessFacts(client, orgId, session.user.id);
+        if (!facts.role) throw new Error("Organization access denied");
+        const model = await withSavepoint(client, () => probeChatAvailability(client, { orgId, userId: session.user.id, role: facts.role }), null);
+        return model ?? { configured: false, reason: "check_unavailable", message: "Couldn't check your AI connection. Retry before sending; your question stays here.", nextStep: "retry" };
       });
       return Response.json({ aiConnection: connection });
     }
     const data = await withRls({ userId: session.user.id, orgId }, async (client) => {
       const repository = new AgentRepository(client);
-      const promptCachingEnabled = orgId
-          ? await getOrgPromptCachingEnabled(client, orgId)
-          : true; // platform default since 0448 — personal chats cache too
-      const facts = orgId ? await loadSkillAccessFacts(client, orgId, session.user.id) : null;
+      const before = url.searchParams.get("before");
+      const facts = await loadSkillAccessFacts(client, orgId, session.user.id);
+      if (!facts.role) throw new Error("Organization access denied");
+      const page = await repository.listThreads(orgId, before);
+      const history = { threads: page.slice(0, 50), hasOlder: page.length > 50, orgId, userId: session.user.id };
+      if (before) return history;
+      const selected = threadId ? (await client.query(
+        `SELECT id,scope,title,created_by=current_app_user_id() AS owned FROM agent_threads
+         WHERE id=$1::uuid AND org_id=$2::uuid AND is_org_member(org_id)`, [threadId,orgId])).rows[0] ?? null : null;
+      const promptCachingEnabled = await getOrgPromptCachingEnabled(client, orgId);
       return {
-        threads: await repository.listThreads(),
+        ...history, selected,
         memories: await repository.listUserMemories(session.user.id),
         memorySettings: await repository.getMemorySettings(session.user.id, orgId),
-        messages: threadId ? await repository.getMessages(threadId) : [],
+        messages: threadId && selected ? await repository.getMessages(threadId, orgId) : [],
         promptCachingEnabled,
         // Which Ask AI skills this member may use here, and in plain words why not.
-        role: facts?.role ?? null,
-        skills: facts ? skillAvailabilityList(facts) : [],
+        role: facts.role,
+        skills: skillAvailabilityList(facts),
       };
     });
-    return Response.json(data);
+    return Response.json(data, { headers: { "cache-control": "private, no-store" } });
   } catch (error) {
     return fail(error);
   }
@@ -139,9 +150,12 @@ export async function POST(request: Request) {
   let role: string | null = null;
   try {
     const session = await current();
+    const changed = changedChatAccount(request, session.user.id);
+    if (changed) return changed;
     userId = session.user.id;
     const body = (await request.json()) as {
       action?: "thread" | "message";
+      clientTurnId?: string;
       orgId?: string;
       threadId?: string;
       scope?: "private" | "team";
@@ -163,15 +177,31 @@ export async function POST(request: Request) {
     page = sanitizeSkillPage(body.page);
     const data = await withRls({ userId: session.user.id, orgId }, async (client) => {
       const repository = new AgentRepository(client);
-      const membership = await client.query("SELECT 1 FROM memberships WHERE org_id=$1", [body.orgId]);
+      const membership = await client.query("SELECT 1 FROM memberships WHERE org_id=$1::uuid AND user_id=$2::uuid", [orgId,session.user.id]);
       if (!membership.rowCount) throw new Error("Organization access denied");
       if (body.action === "thread") {
         if (!body.scope || !body.title) throw new Error("Thread scope and title are required");
-        return { threadId: await repository.createThread(session.user.id, { orgId, scope: body.scope, title: body.title }) };
+        const id = body.threadId ? z.string().uuid().parse(body.threadId) : undefined;
+        return { threadId: await repository.createThread(session.user.id, { orgId, scope: body.scope, title: body.title, id }) };
       }
       if (!body.threadId || !body.message?.trim() || !body.scope) throw new Error("Thread, scope, and message are required");
+      const target = await client.query("SELECT 1 FROM agent_threads WHERE id=$1::uuid AND org_id=$2::uuid AND scope=$3::text", [body.threadId, orgId, body.scope]);
+      if (!target.rowCount) throw new Error("Conversation unavailable in this team.");
+      // The reply and the user message commit together. A lost HTTP response
+      // can be replayed without charging for (or saving) a second turn.
+      if (body.clientTurnId) {
+        z.string().uuid().parse(body.clientTurnId);
+        await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1::text,0))", [`chat:${body.threadId}:${body.clientTurnId}`]);
+        const existing = await client.query<{ content: string }>(
+          "SELECT content FROM agent_messages WHERE id=$1::uuid AND org_id=$2::uuid AND thread_id=$3::uuid AND author_user_id=$4::uuid AND role='user'",
+          [body.clientTurnId,orgId,body.threadId,session.user.id]);
+        if (existing.rows[0]) {
+          if (existing.rows[0].content !== body.message.trim()) throw new Error("This turn was already sent with different text.");
+          return { messages: await repository.getMessages(body.threadId, orgId) };
+        }
+      }
       const historyContext = buildHistoryContext({
-        turns: await repository.getMessages(body.threadId),
+        turns: await repository.getMessages(body.threadId, orgId),
         message: body.message,
       });
       turnMessage = historyContext.message;
@@ -214,6 +244,7 @@ export async function POST(request: Request) {
       ];
 
       const sent = await repository.sendMessage({
+        clientTurnId: body.clientTurnId,
         userId: session.user.id,
         orgId: body.orgId!,
         threadId: body.threadId,
@@ -242,7 +273,7 @@ export async function POST(request: Request) {
       return {
         ...sent,
         // Return the committed turn's exact messages; no second round trip to paint a reply.
-        messages: await repository.getMessages(body.threadId),
+        messages: await repository.getMessages(body.threadId, orgId),
         skill,
         skillNotice: pinnedRefused?.reason ?? null,
         skillOutputs,
@@ -272,4 +303,17 @@ export async function POST(request: Request) {
       { status: response.status },
     );
   }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const session = await current();
+    const changed = changedChatAccount(request, session.user.id);
+    if (changed) return changed;
+    const { orgId, threadId } = await parseSecureJson(request, z.object({ orgId: z.string().uuid(), threadId: z.string().uuid() }).strict());
+    const deleted = await withRls({ userId: session.user.id, orgId }, async client =>
+      (await client.query("DELETE FROM agent_threads WHERE id=$1::uuid AND org_id=$2::uuid AND created_by=$3::uuid RETURNING id",
+        [threadId,orgId,session.user.id])).rowCount);
+    return deleted ? Response.json({ deleted: true }) : Response.json({ error: "You can only delete a conversation you started." }, { status: 403 });
+  } catch (error) { return securityErrorResponse(error, "Could not delete the conversation."); }
 }

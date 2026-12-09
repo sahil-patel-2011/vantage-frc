@@ -4,6 +4,7 @@ import { anySignal } from "../../lib/abort/any-signal";
 import { aiConnectionHref } from "../../lib/ai/connection";
 import { ChatConnectDialog } from "./chat-connect-dialog";
 import { ChatSettingsDialog, type ChatMemory, type ChatMemorySettings } from "./chat-settings-dialog";
+import { ChatStatusPrimary } from "./chat-status-action";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AiActionProposals } from "../../components/ai-action-proposals";
@@ -12,13 +13,14 @@ import { AiSponsorBranding } from "../../components/ai-sponsor-branding";
 import { MeteredAiCutoffBanner } from "../../components/metered-ai-cutoff-banner";
 import { SponsoredPromoBanner } from "../../components/sponsored-promo-banner";
 import { resolveCutoffErrorCode } from "../../components/usage-cutoff-banner";
-import { ModelProvenance, Button, EmptyState, PageMain, Modal } from "../../components/ui";
+import { ModelProvenance, Button, EmptyState, PageMain, Modal, askConfirm } from "../../components/ui";
+import { composerStore } from "../../lib/chat/composer-draft";
+import { chatWriteHeaders, isChangedChatAccount } from "../../lib/chat/session-binding";
 import { Icon } from "../../components/icon";
 import {
   AI_CHAT_SCOPE_CARDS,
   aiChatShellCopy,
   classifyAiChatShell,
-  type AiChatShellKind,
 } from "../../lib/ai-chat/ai-chat-related";
 import {
   aiSkillById,
@@ -42,9 +44,9 @@ import { BackgroundRunCard, backgroundRunLabel, useBackgroundWork } from "./back
 import { refusedConnection, useAiConnection } from "./use-ai-connection";
 import { CONNECTION_NOTE_ID, ConnectionNote } from "./connection-note";
 
-/** The composer's AI-connection note; also the disabled Send button's accessible description. */
+const DRAFT_RETRY = "Couldn’t reopen your conversation. Your unsent draft is still on this device.";
 
-type Thread = { id: string; title: string; scope: "private" | "team" };
+type Thread = { id: string; title: string; scope: "private" | "team"; owned?: boolean };
 type SourceRef = {
   type: string;
   id: string;
@@ -106,45 +108,6 @@ const DRAFT_KIND_LABEL: Record<AiSkillDraftKind, string> = {
   grant: "Grant answer",
 };
 
-function ChatStatusPrimary({
-  shell,
-  onRetry,
-  connectionHref,
-}: {
-  shell: AiChatShellKind;
-  onRetry: () => void;
-  connectionHref: string;
-}) {
-  switch (shell) {
-    case "error":
-      return (
-        <Button variant="primary" type="button" onClick={onRetry}>
-          Retry
-        </Button>
-      );
-    case "auth_required":
-      return (
-        <Button as="a" variant="primary" href="/signin">
-          Sign in
-        </Button>
-      );
-    case "setup":
-      return (
-        <Button as="a" variant="primary" href={connectionHref}>
-          Connect AI
-        </Button>
-      );
-    case "loading":
-    case "empty":
-    case "ready":
-      return null;
-    default: {
-      const _exhaustive: never = shell;
-      return _exhaustive;
-    }
-  }
-}
-
 /**
  * Ask AI — the one assistant. It picks a skill for each question (or keeps the one the person or
  * the page chose), and every page opens it the same way. Writer drafting and the former Agent
@@ -174,7 +137,39 @@ export default function ChatClient({
   const [messages, setMessages] = useState<Message[]>([]);
   const [memories, setMemories] = useState<ChatMemory[]>([]);
   const [memorySettings, setMemorySettings] = useState<ChatMemorySettings | null>(null);
-  const [text, setText] = useState(initialPrompt);
+  const [text, paintText] = useState(initialPrompt);
+  const draft = useRef<ReturnType<typeof composerStore> | null>(null);
+  const account = useRef<string | null>(null);
+  const draftSlot = useRef("new:private");
+  const currentText = useRef(initialPrompt);
+  const [hasOlder, setHasOlder] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const historyGeneration = useRef(0);
+  const [draftUnavailable, setDraftUnavailable] = useState(false);
+  function setText(next: string | ((current: string) => string)) {
+    const value = typeof next === "function" ? next(currentText.current) : next;
+    currentText.current = value;
+    paintText(value);
+    if (draft.current) setDraftUnavailable(!draft.current.save(draftSlot.current, value));
+  }
+  function openDraft(slot: string, seed = "") {
+    draftSlot.current = slot;
+    draft.current?.select(slot);
+    const saved = draft.current?.read(slot);
+    currentText.current = saved ?? seed;
+    if (saved == null && seed && draft.current) setDraftUnavailable(!draft.current.save(slot, seed));
+    paintText(currentText.current);
+  }
+  function acknowledgeDraft(question: string) {
+    if (currentText.current.trim() !== question) return;
+    const stored = draft.current?.read(draftSlot.current);
+    if (stored != null && stored.trim() !== question) {
+      // Another tab kept typing in this composer while the model answered.
+      currentText.current = stored; paintText(stored); return;
+    }
+    setText("");
+  }
   const [status, setStatus] = useState(
     source === "vscode"
       ? contextId
@@ -230,7 +225,7 @@ export default function ChatClient({
   const shownSkillId = pinned ?? lastSkill?.id ?? null;
   const viewOnly = role === "viewer";
 
-  async function load(threadId?: string, silent = false) {
+  async function load(threadId?: string, silent = false, restoring = false) {
     loadRequest.current?.abort();
     const controller = new AbortController();
     loadRequest.current = controller;
@@ -242,12 +237,40 @@ export default function ChatClient({
       const data = await response.json();
       if (controller.signal.aborted) return;
       if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          setThreads([]); setMessages([]); setThread(null); draft.current = null;
+          currentText.current = ""; paintText(""); setHttpStatus(response.status);
+          setLoadError("Your session or team access changed."); return;
+        }
+        if (restoring) throw new Error("Draft recovery unavailable");
         if (silent) throw new Error("The change was saved, but chat settings couldn’t refresh. Reopen this chat to load them.");
         if (threadId) { setStatus(data.error || "Couldn’t load that conversation. Select it again to retry."); return; }
         setHttpStatus(response.status); setLoadError(data.error || "Couldn’t load your chats."); return;
       }
       if (!silent) { setHttpStatus(response.status); setLoadError(null); }
-      setThreads(data.threads ?? []); setMemories(data.memories ?? []);
+      if (draft.current && data.userId && draft.current.userId !== data.userId) { window.location.reload(); return; }
+      if (!threadId && !silent && !draft.current) {
+        const user = data.userId ?? (await fetchProductSession(orgId))?.userId;
+        if (controller.signal.aborted) return;
+        if (user && (!data.orgId || data.orgId === orgId)) {
+          account.current = user;
+          try { draft.current = composerStore(user, orgId, window.localStorage); } catch { setDraftUnavailable(true); }
+          const last = draft.current?.last();
+          if (!initialPrompt && last && !last.startsWith("new:") && draft.current?.read(last)) {
+            await load(last, false, true);
+            setLoading(false);
+            return;
+          }
+          const scope = !initialPrompt && last === "new:team" && data.role !== "viewer" ? "team" : "private";
+          setNewScope(scope);
+          openDraft(`new:${scope}`, initialPrompt);
+        }
+      }
+      if (!threadId || !silent) {
+        setThreads(previous => threadId ? [...(data.threads ?? []), ...previous.filter(t => !(data.threads ?? []).some((row: Thread) => row.id === t.id))] : data.threads ?? []);
+        if (!threadId || !threads.length) setHasOlder(Boolean(data.hasOlder));
+      }
+      setMemories(data.memories ?? []);
       setPromptCachingEnabled(Boolean(data.promptCachingEnabled));
       // The connection check is its own request (see loadConnection); an older server still
       // answers it here.
@@ -255,10 +278,25 @@ export default function ChatClient({
       if (Array.isArray(data.skills)) setAvailability(data.skills);
       if (typeof data.role === "string") setRole(data.role);
       if (data.memorySettings) setMemorySettings(data.memorySettings);
-      if (threadId) setMessages(data.messages ?? []);
+      if (threadId) {
+        if ("selected" in data && !data.selected) {
+          draft.current?.save(threadId, ""); setThread(null); setMessages([]); setNewScope("private"); openDraft("new:private");
+          setStatus("This chat is no longer available.");
+        } else {
+          if (data.selected) {
+            setThread(data.selected);
+            if (draftSlot.current !== threadId) openDraft(threadId);
+          }
+          setMessages(data.messages ?? []);
+        }
+      }
     } catch (error) {
       if (controller.signal.aborted) return;
       if (silent) throw error;
+      if (restoring) {
+        draft.current = null; setHttpStatus(null);
+        setLoadError(DRAFT_RETRY); return;
+      }
       if (threadId) setStatus("Couldn’t load that conversation. Select it again to retry.");
       else { setHttpStatus(null); setLoadError("Couldn’t reach the server. Your chats haven’t been deleted."); }
     } finally {
@@ -270,10 +308,13 @@ export default function ChatClient({
   }
 
   useEffect(() => {
+    draft.current = null;
+    account.current = null;
+    draftSlot.current = "new:private"; currentText.current = initialPrompt; paintText(initialPrompt);
     setThread(null); setMessages([]); setThreads([]); setConnectOpen(false);
     setNotSent(null);
     void load();
-    return () => { loadRequest.current?.abort(); };
+    return () => { loadRequest.current?.abort(); draft.current = null; historyGeneration.current++; };
   }, [orgId]);
 
   useEffect(() => {
@@ -298,14 +339,17 @@ export default function ChatClient({
     }
   }, [availability, pinned]);
 
+  async function writeChat(method: "POST" | "DELETE", body: object, timeout = 15_000) {
+    const r = await fetch("/api/agent", { method, headers: chatWriteHeaders(account.current), body: JSON.stringify(body), signal: AbortSignal.timeout(timeout) });
+    if (isChangedChatAccount(r)) { window.location.reload(); throw new Error("Chat account changed"); }
+    return r;
+  }
+
   async function newThread(nextScope: "private" | "team", title?: string): Promise<Thread | null> {
+    const sourceSlot = draftSlot.current, store = draft.current;
     // Cut at a word, with an ellipsis: "best aut" read like a typo in the history list.
     const label = title?.trim() ? shortTitle(title.trim(), 60) : nextScope === "team" ? "Team strategy channel" : "Private chat";
-    const response = await fetch("/api/agent", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "thread", orgId, scope: nextScope, title: label }),
-    });
+    const response = await writeChat("POST", { action: "thread", orgId, scope: nextScope, title: label, threadId: store?.creation(sourceSlot) });
     const data = await response.json();
     if (!response.ok) {
       const cutoff = resolveCutoffErrorCode(response.status, data);
@@ -318,7 +362,12 @@ export default function ChatClient({
       return null;
     }
     setCutoffCode(null);
-    const value: Thread = { id: data.threadId, title: label, scope: nextScope };
+    const value: Thread = { id: data.threadId, title: label, scope: nextScope, owned: true };
+    if (draftSlot.current !== sourceSlot || draft.current !== store) return null;
+    // Keep a first send recoverable even if the request for the answer fails.
+    const pending = currentText.current;
+    if (store?.save(value.id, pending) && store.read(sourceSlot) === pending) store.save(sourceSlot, "");
+    openDraft(value.id, pending);
     setThread(value);
     setMessages([]);
     setThreads(items => [value, ...items.filter(item => item.id !== value.id)]);
@@ -326,8 +375,10 @@ export default function ChatClient({
   }
 
   function startOver() {
+    if (sendPending.current) return;
     loadRequest.current?.abort();
     setThread(null);
+    setNewScope("private"); openDraft("new:private");
     setMessages([]);
     setPreview(null);
     setAnswerPreviews([]);
@@ -335,6 +386,35 @@ export default function ChatClient({
     setStatus("");
     bg.close();
     composerRef.current?.focus();
+  }
+
+  async function olderChats() {
+    if (loadingOlder || !threads.length) return;
+    const generation = historyGeneration.current;
+    setLoadingOlder(true);
+    try {
+      const r = await fetch(`/api/agent?${new URLSearchParams({ orgId, before: threads[threads.length - 1]!.id })}`, { cache: "no-store", signal: AbortSignal.timeout(15000) });
+      if (!r.ok) throw new Error();
+      const data = await r.json();
+      if (historyGeneration.current !== generation || (data.orgId && data.orgId !== orgId)) return;
+      setThreads(items => [...items, ...(data.threads as Thread[]).filter(row => !items.some(i => i.id === row.id))]);
+      setHasOlder(Boolean(data.hasOlder));
+    } catch { setStatus("Couldn’t load older chats. Try again."); } finally { setLoadingOlder(false); }
+  }
+
+  async function deleteCurrent() {
+    if (!thread?.owned || sending || deleting || sendPending.current) return;
+    const id = thread.id;
+    if (!await askConfirm({ title: "Delete this chat?", body: thread.scope === "team" ? "The conversation and its linked team memories will be removed for everyone on this team." : "This removes the conversation and its unsent draft.", confirmLabel: "Delete chat", tone: "destructive" })) return;
+    setDeleting(true);
+    try {
+      const r = await writeChat("DELETE", { orgId, threadId: id });
+      if (!r.ok) throw new Error();
+      historyGeneration.current++;
+      draft.current?.save(id, ""); setThreads(items => items.filter(row => row.id !== id));
+      if (draftSlot.current === id) startOver();
+    } catch { setStatus("Couldn’t confirm deletion. Reopen the history to check."); }
+    finally { setDeleting(false); }
   }
 
   async function sendBackground(goal: string) {
@@ -346,14 +426,14 @@ export default function ChatClient({
       setStatus("");
       return;
     }
-    setText(current => current.trim() === goal ? "" : current);
+    acknowledgeDraft(goal);
     setStatus("Background work finished.");
   }
 
   async function send(event: React.FormEvent) {
     event.preventDefault();
     const question = text.trim();
-    if (!question || sendPending.current || bg.busy) return;
+    if (!question || sendPending.current || bg.busy || deleting) return;
     if (orgId && aiConnection?.configured !== true) {
       setStatus(aiConnection?.message ?? "Wait for the AI connection check, or connect AI before sending. Your question stays here.");
       return;
@@ -375,11 +455,9 @@ export default function ChatClient({
       const active = thread ?? (await newThread(viewOnly ? "private" : newScope, question));
       if (!active) return;
       setStatus("Looking at your team's records…");
-      const response = await fetch("/api/agent", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
+      const response = await writeChat("POST", {
           action: "message",
+          clientTurnId: draft.current?.turn(active.id, text) ?? crypto.randomUUID(),
           orgId,
           threadId: active.id,
           scope: active.scope,
@@ -387,8 +465,7 @@ export default function ChatClient({
           skill: pinned,
           page,
           ...(pendingEditorContextId ? { editorContextId: pendingEditorContextId } : {}),
-        }),
-      });
+      }, 70_000);
       const data = await response.json();
       if (data.skill?.id) {
         setLastSkill({ id: data.skill.id, name: data.skill.name, source: data.skill.source });
@@ -411,7 +488,7 @@ export default function ChatClient({
       setAnswerPreviews(Array.isArray(data.skillOutputs) ? (data.skillOutputs as SkillPreview[]) : []);
       setStatus("");
       if (pendingEditorContextId) setPendingEditorContextId("");
-      setText(current => current.trim() === question ? "" : current);
+      acknowledgeDraft(question);
       if (Array.isArray(data.messages)) setMessages(data.messages);
       else await load(active.id);
     } catch {
@@ -442,7 +519,7 @@ export default function ChatClient({
       }),
     });
     const data = (await response.json().catch(() => ({}))) as { error?: string };
-    setStatus(response.ok ? "Saved to your drafts. Open Writer to edit or send it." : (data.error ?? "That draft couldn't be saved."));
+    setStatus(response.ok ? "Saved to team drafts. Open Writer to edit or send it." : (data.error ?? "That draft couldn't be saved."));
   }
 
   async function promote(messageId: string) {
@@ -503,6 +580,7 @@ export default function ChatClient({
                         type="button"
                         onClick={() => {
                           setThread(item);
+                          openDraft(item.id);
                           followLatest.current = true;
                           setMessages([]);
                           setStatus("");
@@ -521,6 +599,7 @@ export default function ChatClient({
                     </li>
                   ))}
                 </ul>
+                {hasOlder && <Button variant="ghost" disabled={loadingOlder || sending} onClick={() => void olderChats()}>{loadingOlder ? "Loading…" : "Older chats"}</Button>}
               </>
             ) : null}
             {bg.runs.length ? (
@@ -537,6 +616,7 @@ export default function ChatClient({
                         onClick={() => {
                           loadRequest.current?.abort();
                           setThread(null);
+                          openDraft("new:private"); setNewScope("private");
                           setMessages([]);
                           setHistoryOpen(false);
                           void bg.open(run.id);
@@ -570,11 +650,6 @@ export default function ChatClient({
           {!blocked && hasSide ? <Button variant="ghost" type="button" className="ch-history-mobile" aria-haspopup="dialog" aria-expanded={historyOpen} onClick={() => setHistoryOpen(true)}>
             <Icon name="chat" /> Recent chats
           </Button> : null}
-          {!blocked ? (
-            <Button variant="ghost" type="button" className="ch-context-toggle" aria-haspopup="dialog" aria-expanded={contextOpen} onClick={() => setContextOpen(true)}>
-              <Icon name="gear" /> Chat settings
-            </Button>
-          ) : null}
         </div>
       </header>
 
@@ -590,7 +665,7 @@ export default function ChatClient({
           badge={shellCopy.badge}
           badgeTone="setup"
           title={shellCopy.title}
-          description={shellCopy.description}
+          description={shell === "error" && loadError === DRAFT_RETRY ? DRAFT_RETRY : shellCopy.description}
           aria-busy={shell === "loading"}
         >
           <ChatStatusPrimary shell={shell} onRetry={() => void load()} connectionHref={connectionHref} />
@@ -623,8 +698,9 @@ export default function ChatClient({
                         <input
                           type="radio"
                           name="ask-scope"
+                          disabled={sending || bg.busy}
                           checked={newScope === card.id}
-                          onChange={() => setNewScope(card.id)}
+                          onChange={() => { if (!sendPending.current) { setNewScope(card.id); openDraft(`new:${card.id}`); } }}
                         />
                         <span>
                           <strong>{card.title}</strong>
@@ -724,7 +800,7 @@ export default function ChatClient({
                       ) : null}
                       {item.role === "assistant" && usedSkill && canSaveSkillDraft(usedSkill, role) ? (
                         <Button variant="ghost" type="button" className="ch-promote" onClick={() => void saveDraft(item, question)}>
-                          Save as draft
+                          Save to team drafts
                         </Button>
                       ) : null}
                       {item.role === "user" && thread.scope === "private" && !viewOnly ? (
@@ -812,19 +888,24 @@ export default function ChatClient({
               <Button
                 variant="primary"
                 type="submit"
-                disabled={sending || bg.busy || !text.trim() || connectionBlocksSend}
+                disabled={deleting || sending || bg.busy || !text.trim() || connectionBlocksSend}
                 aria-describedby={connectionBlocksSend ? CONNECTION_NOTE_ID : undefined}
               >
                 {sending || bg.busy ? "Working…" : "Send"}
               </Button>
             </div>
+            {text.length > 0 && <small className="ch-draft-state">{draftUnavailable ? "Device storage unavailable · keep this page open" : draft.current ? "Unsent · saved on this device" : "Unsent"}</small>}
             {skillNotice ? <small className="ask-skill-notice">{skillNotice}</small> : null}
             <details className="ask-options">
-              <summary data-disclosure>Options{background ? " · Background work on" : ""}</summary>
+              <summary data-disclosure>Chat options{background ? " · Background work on" : ""}</summary>
               <label className="ask-bg-toggle">
                 <input type="checkbox" checked={background} onChange={(e) => setBackground(e.target.checked)} />
                 <span>Work on this in the background</span>
               </label>
+              <Button variant="ghost" type="button" className="ch-context-toggle" aria-haspopup="dialog" aria-expanded={contextOpen} onClick={() => setContextOpen(true)}>
+                <Icon name="gear" /> Chat settings
+              </Button>
+              {thread?.owned && (thread.scope === "private" || !viewOnly) && <Button variant="ghost" tone="danger" type="button" disabled={deleting || sending || bg.busy} onClick={() => void deleteCurrent()}>Delete this chat</Button>}
             </details>
             {notSent ? (
               <p className="ch-status ch-not-sent" role="alert">
@@ -834,7 +915,7 @@ export default function ChatClient({
             ) : status ? (
               <p className="ch-status" role="status">
                 {status}
-                {status.startsWith("Saved to your drafts") ? (
+                {status.startsWith("Saved to team drafts") ? (
                   <>
                     {" "}
                     <a href={draftsHref}>Open drafts</a>

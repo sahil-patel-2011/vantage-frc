@@ -368,6 +368,8 @@ describe("resolveOrgChatAdapter", () => {
 
   it("uses sponsored failover pool for team 1111 within promo window", async () => {
     const prev = process.env.MISTRAL_API_KEY;
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-10-10T12:00:00Z"));
     process.env.MISTRAL_API_KEY = "mistral-test-key";
     try {
       const client = fakeClient([
@@ -386,6 +388,7 @@ describe("resolveOrgChatAdapter", () => {
 
       expect(adapter.provider.startsWith("sponsored")).toBe(true);
     } finally {
+      vi.useRealTimers();
       if (prev === undefined) delete process.env.MISTRAL_API_KEY;
       else process.env.MISTRAL_API_KEY = prev;
     }

@@ -107,7 +107,7 @@ function AssistantPage({ ask, surface = "chat" }: { ask: AskAiParams; surface?: 
   if (surface === "budgets") return <BudgetClient orgId={orgId} />;
   return (
     <ChatClient
-      key={JSON.stringify(ask)}
+      key={JSON.stringify([orgId, ask])}
       orgId={orgId}
       initialPrompt={ask.prompt}
       source={ask.source}

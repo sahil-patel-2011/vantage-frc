@@ -88,8 +88,9 @@ describe("Chat remaining student chrome", () => {
       expect(card.inner.match(/<Button\b/g) ?? []).toHaveLength(0);
       expect(card.inner).not.toMatch(/NextActions/);
     }
-    expect(chat).toMatch(/case "setup":/);
-    expect(chat).toMatch(/variant="primary"/);
+    const action = readFileSync(join(WEB, "app/chat/chat-status-action.tsx"), "utf8");
+    expect(action).toMatch(/case "setup":[\s\S]*?href=\{connectionHref\}>Connect AI/);
+    expect(action).toMatch(/case "error":[\s\S]*?variant="primary"[\s\S]*?onClick=\{onRetry\}>Retry/);
 
     // Empty is starters and the message box: Send is the page's one primary.
     const emptyBlock = chat.slice(chat.indexOf('className="ch-empty ask-empty"'), chat.indexOf("{thread ? ("));
