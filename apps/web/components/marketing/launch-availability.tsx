@@ -15,8 +15,8 @@ function signupOpen(): Promise<boolean> {
   return statusRequest.result;
 }
 
-export function usePublicSignupOpen() {
-  const [open, setOpen] = useState(false);
+export function usePublicSignupOpen(initialOpen = false) {
+  const [open, setOpen] = useState(initialOpen);
   useEffect(() => {
     let cancelled = false;
     function refresh() {
@@ -27,12 +27,4 @@ export function usePublicSignupOpen() {
     return () => { cancelled = true; window.removeEventListener("focus", refresh); };
   }, []);
   return open;
-}
-
-export function LaunchAvailability({ className = "mx-hero-note" }: { className?: string }) {
-  const open = usePublicSignupOpen();
-  return <p className={className} data-testid="launch-availability">
-    {open ? <>Team signup is open. <a href="/signin">Create your account</a></>
-      : <>New team? <a href={EARLY_ACCESS_HREF}>Contact us for early access</a>.</>}
-  </p>;
 }

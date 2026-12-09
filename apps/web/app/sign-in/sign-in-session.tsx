@@ -2,7 +2,7 @@
 
 import type { InvitePreview } from "../../lib/invite";
 import { continueAsLabel } from "./sign-in-model";
-import { AccessFooter, InviteBanner, SignInCard } from "./sign-in-chrome";
+import { InviteBanner, SignInCard } from "./sign-in-chrome";
 
 export function SignInSessionView({
   inviteHeadline,
@@ -46,7 +46,6 @@ export function SignInSessionView({
           Use a different account
         </button>
       </div>
-      {inviteToken ? null : <AccessFooter />}
     </SignInCard>
   );
 }

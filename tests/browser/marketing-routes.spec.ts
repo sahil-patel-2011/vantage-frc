@@ -4,10 +4,10 @@ test("marketing navigation uses real routes and active tabs", async ({ page }) =
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   // The homepage identifies the whole product without promising spreadsheet replacement.
-  await expect(page.getByRole("heading", { name: "One team. A clearer season." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "From the shop to the field." })).toBeVisible();
   const hero = page.locator(".mx-hero");
-  await expect(hero.getByRole("link", { name: "Join the waitlist" })).toHaveCount(1);
-  await expect(hero.getByRole("link", { name: /Already invited/ })).toBeVisible();
+  await expect(hero.getByRole("link", { name: "Get started" })).toHaveAttribute("href", "/signup");
+  await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toBeVisible();
   await expect(page.getByText("Setup required")).toHaveCount(0);
   await expect(page.getByText("AVAILABLE", { exact: true })).toHaveCount(0);
 

@@ -1,5 +1,3 @@
-import { PUBLIC_SIGNUP_DATE_LABEL } from "@vantage/core/public-signup";
-
 /** Landing-page FAQ — short answers + FAQPage JSON-LD. Each answer was checked against the code. */
 
 function faqAnchor(question: string) {
@@ -16,7 +14,7 @@ const faqs = [
   },
   {
     q: "How does a team get in?",
-    a: `Access is closed. Vantage sets up each team and its owner, and the owner or a mentor invites members by exact email address or shares a join code. New teams join the waitlist; team signup is planned from ${PUBLIC_SIGNUP_DATE_LABEL}. Vantage is for people aged 13 and older.`,
+    a: "Choose Get started. If your team already uses Vantage, use the invitation sent to your email or a team join code. If you're setting up a new team, the signup page shows whether registration is open or you can join the waitlist. Vantage is for people aged 13 and older.",
   },
   {
     q: "Does scouting work offline?",
@@ -28,7 +26,7 @@ const faqs = [
   },
   {
     q: "Is our team's data private?",
-    a: "Team records are separated by team and protected by roles. One thing is shared by default: structured match scouting is available to other signed-in Vantage teams, credited to your team, without scout names, notes or free text. An owner or admin can turn that off. The Privacy Policy covers operator access, service providers and retention.",
+    a: "New teams start with private scouting. Team leaders can share structured reports with a partner or all signed-in Vantage teams. Shared reports identify the contributing team, not individual scouts, and exclude free-text notes. An existing team's sharing choice stays in place until changed.",
   },
   {
     q: "Can we keep our own copy of our data?",

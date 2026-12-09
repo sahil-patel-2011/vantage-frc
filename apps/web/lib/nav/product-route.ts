@@ -18,6 +18,7 @@ const APP_SHELL_EXEMPT_EXACT = new Set([
   "/privacy",
   "/terms",
   "/signin",
+  "/signup",
   "/sign-in",
   // Account recovery is a signed-out page in the sign-in card: no app menu or tab bar.
   "/account-recovery",
@@ -33,7 +34,7 @@ const APP_SHELL_EXEMPT_EXACT = new Set([
  * finished their profile, so the signed-in APIs (/api/me, /api/branding,
  * /api/navigation/preferences, /api/theme) answer 401/403. Nothing on these pages calls them.
  */
-const ENTRY_SCREENS = new Set(["/signin", "/sign-in", "/invite", "/join-team", "/onboarding", "/access-unavailable"]);
+const ENTRY_SCREENS = new Set(["/signin", "/signup", "/sign-in", "/invite", "/join-team", "/onboarding", "/access-unavailable"]);
 
 export function pathnameIsEntryScreen(pathname: string): boolean {
   return ENTRY_SCREENS.has(pathname.replace(/\/+$/, "") || "/");

@@ -1,6 +1,6 @@
 "use client";
 
-import { VantageLogo } from "../../components/brand";
+import { EntryFrame } from "../../components/entry/entry-frame";
 import type { OnboardingLoadCopy } from "../../lib/onboarding";
 
 export function OnboardingLoadShell({
@@ -13,17 +13,16 @@ export function OnboardingLoadShell({
   /** Only once the saved state is known: while loading, "No team number yet" was shown to owners who have one. */
   membershipTitle?: string | null;
   membershipBody?: string | null;
-  onRetry: () => void;
+  onRetry?: () => void;
 }) {
   return (
-    <main className="onboarding-page onboarding-flow-page scan-workbench scan-hub--onboarding">
+    <EntryFrame className="onboarding-page onboarding-flow-page" label="Team setup" heading="Make yourself at home." description="Your profile and team settings carry across the devices you use with Vantage.">
       <section
         className="onboarding-card onboarding-flow-card"
         aria-labelledby="onboarding-load-title"
         aria-busy={copy.kind === "loading"}
       >
         <header className="onboarding-flow-header">
-          <div className="onboarding-brand"><VantageLogo /></div>
           <span>{copy.eyebrow}</span>
           <h1 id="onboarding-load-title">{copy.title}</h1>
           <p className="onboarding-sub">{copy.description}</p>
@@ -54,6 +53,6 @@ export function OnboardingLoadShell({
           )}
         </div>
       </section>
-    </main>
+    </EntryFrame>
   );
 }

@@ -4,7 +4,7 @@ import { anySignal } from "../../lib/abort/any-signal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { isAccessRole, roleHint, roleLabel } from "@vantage/core/role-words";
-import { VantageLogo } from "../../components/brand";
+import { EntryFrame } from "../../components/entry/entry-frame";
 import {
   buildOnboardingStepMeta,
   buildOnboardingPendingPlan,
@@ -239,8 +239,9 @@ export default function OnboardingClient() {
    *  screen is for the moment you finish, not every later visit. */
   const routeCompleteState = useCallback(
     (data: OnboardingState, justFinished: boolean) => {
+      const requested = onboardingReturnPath(searchParams.get("next"), "");
       if (data.accessStatus === "approved") {
-        if (justFinished) {
+        if (justFinished && (!requested || requested === "/dashboard")) {
           setStep("done");
           return;
         }
@@ -254,9 +255,15 @@ export default function OnboardingClient() {
           return;
         }
       }
+      // An existing request has its own status screen. A new-team visitor
+      // without one can continue the request they began on the signup page.
+      if (requested === "/claim" && data.accessStatus === "none" && !data.teamRequest && !data.bannedTeams?.length) {
+        window.location.assign(requested);
+        return;
+      }
       setStep("pending");
     },
-    [approvedDestination],
+    [approvedDestination, searchParams],
   );
 
   const loadSession = useCallback(() => {
@@ -620,8 +627,8 @@ export default function OnboardingClient() {
       ? // The owner's hand-off only: an invited mentor was told to "bring your team" with a
         // setup checklist that was the owner's.
         state?.workspaceRole === "owner"
-        ? { eyebrow: "ALL SET", title: "You're in. Now bring your team.", sub: "Four steps make Vantage useful for everyone else. Start by inviting people." }
-        : { eyebrow: "ALL SET", title: "You're in.", sub: "Home shows what to do now. Open it when you are ready." }
+        ? { eyebrow: "All set", title: "You're in. Now bring your team.", sub: "Start by inviting the people who will use this workspace." }
+        : { eyebrow: "All set", title: "You're in.", sub: "Home shows what to do now. Open it when you are ready." }
       : step === "pending"
         ? {
             eyebrow: pendingPlan.eyebrow,
@@ -640,11 +647,14 @@ export default function OnboardingClient() {
                 ? "Your profile is saved. Join with the invitation sent to your verified email."
                 : "Your profile is saved. Join by invitation or request access to an existing team.",
           }
+        : setupStep && setupStep !== "profile"
+          ? { eyebrow: "", ...GENERIC_STEP_HEADERS[setupStep],
+            ...(setupStep === "preferences" && legalNeeded ? { sub: "Review your answers and agreements before you finish." } : {}) }
         : onTeamAlready && state.isTeamHead
           ? {
               // The owner invite: they are setting the team up, not joining someone else's.
               // An invited mentor (admin) answering for a new team is not its owner.
-              eyebrow: state.workspaceRole === "owner" ? "YOU'RE THE OWNER" : "YOU'RE A TEAM LEAD",
+              eyebrow: state.workspaceRole === "owner" ? "Team owner" : "Team lead",
               // The stepper already counts the steps; the heading said it again.
               title: `Set up ${teamName ?? "your team"}.`,
               sub: "Tell us who you are, then Home walks you through inviting your team.",
@@ -653,7 +663,7 @@ export default function OnboardingClient() {
           ? {
               // Invited, not joined yet: finishing joins them. It said "You're on <team>" before
               // they had joined and never said with what access (QA A3-28).
-              eyebrow: "YOU'RE INVITED",
+              eyebrow: "Team invitation",
               title: `Join ${teamName ?? "your team"}.`,
               sub: isAccessRole(state.workspaceRole)
                 ? `Tell us who you are. When you finish, you join as ${roleLabel(state.workspaceRole)}: ${roleHint(state.workspaceRole).charAt(0).toLowerCase()}${roleHint(state.workspaceRole).slice(1)}`
@@ -663,7 +673,7 @@ export default function OnboardingClient() {
           ? {
               // Someone who just accepted an invite was told their team "still
               // has to let you in" — the one thing that had already happened.
-              eyebrow: "WELCOME TO THE TEAM",
+              eyebrow: "Team membership",
               title: `You're on ${teamName ?? "the team"}.`,
               sub: "Tell us who you are and what you do, and Home will open on what to do first.",
             }
@@ -671,45 +681,28 @@ export default function OnboardingClient() {
             ? {
                 eyebrow: "",
                 ...GENERIC_STEP_HEADERS[setupStep],
-                ...(setupStep === "preferences" && legalNeeded
-                  ? { sub: "Make sure this looks right, then agree to the terms." }
-                  : {}),
               }
             : {
                 eyebrow: "WELCOME TO VANTAGE",
                 title: "Make Vantage work for you.",
                 sub: "A few questions. Your team still has to let you in before anything is shared.",
               };
-  // The generic headers already say what the step is for; the hint under the progress bar
-  // would repeat it.
-  const showStepHint = Boolean(setupStep) && setupStep !== "profile" && headerCopy.eyebrow !== "";
-
   return (
-    <main className="onboarding-page onboarding-flow-page scan-workbench scan-hub--onboarding">
+    <EntryFrame className="onboarding-page onboarding-flow-page" label="Team setup"
+      heading={teamName ?? "Make yourself at home."} description="Your profile and team settings carry across the devices you use with Vantage."
+      progress={setupStep ? <>
+        <ol aria-label="Onboarding progress">{stepMeta.map((item, index) => (
+          <li key={item.id} aria-current={item.phase === "current" ? "step" : undefined}>
+            <b aria-hidden="true">{item.phase === "done" ? "✓" : index + 1}</b>
+            <span>{item.label}{item.phase === "done" ? <span className="sr-only"> (done)</span> : item.phase === "missing" ? " (needs an answer)" : ""}</span>
+          </li>
+        ))}</ol><p aria-live="polite">{progressLabel}</p>
+      </> : undefined}>
       <section className={`onboarding-card onboarding-flow-card${step === "pending" || step === "done" ? " pending" : ""}`} aria-labelledby="onboarding-title">
         <header className="onboarding-flow-header">
-          <div className="onboarding-brand"><VantageLogo /></div>
-          {setupStep ? (
-            <div className="onboarding-progress-block">
-              <ol className="onboarding-steps onboarding-steps-simple onboarding-progress-bar" aria-label="Onboarding progress">
-                {stepMeta.map((item) => (
-                  <li key={item.id} className={item.phase} aria-current={item.phase === "current" ? "step" : undefined}>
-                    <span className="sr-only">
-                      {item.label}
-                      {item.phase === "done" ? " (done)" : item.phase === "missing" ? " (needs an answer)" : ""}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-              <p className="onboarding-progress-label" aria-live="polite">{progressLabel}</p>
-            </div>
-          ) : null}
           {headerCopy.eyebrow ? <span>{headerCopy.eyebrow}</span> : null}
           <h1 id="onboarding-title" tabIndex={-1}>{headerCopy.title}</h1>
           <p className="onboarding-sub">{headerCopy.sub}</p>
-          {showStepHint ? (
-            <p className="onboarding-step-hint">{stepMeta.find((item) => item.phase === "current")?.description}</p>
-          ) : null}
         </header>
 
         {/* On the setup screens a message is an error, shown by the form beside its field or
@@ -791,7 +784,7 @@ export default function OnboardingClient() {
 
         {step === "done" ? <LandingPanel state={state} draft={draft} /> : null}
       </section>
-    </main>
+    </EntryFrame>
   );
 }
 

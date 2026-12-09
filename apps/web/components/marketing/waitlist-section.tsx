@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MarketingInvitedNote } from "./site-header";
+import { EARLY_ACCESS_HREF, usePublicSignupOpen } from "./launch-availability";
 import { WaitlistForm, type WaitlistStage } from "./waitlist-form";
 
 const HEADING: Record<WaitlistStage, { title: string; body: string }> = {
@@ -24,11 +24,19 @@ const HEADING: Record<WaitlistStage, { title: string; body: string }> = {
  * to "My team already uses Vantage — no waitlist", and still asked people to join after they had.
  */
 export function WaitlistSection() {
+  const open = usePublicSignupOpen();
   const [stage, setStage] = useState<WaitlistStage>("setup");
+  const [started, setStarted] = useState(false);
   const copy = HEADING[stage];
   const joined = stage === "joined";
+  if (open && !started && stage === "setup") return <section className="mx-section mx-rule" id="waitlist" aria-labelledby="waitlist-title">
+    <div className="mx-wrap"><p className="mx-eyebrow">Team access</p><h2 className="mx-h2" id="waitlist-title">Team signup is open.</h2>
+      <p className="mx-lead">No need to wait. Join an existing team or request a new workspace.</p>
+      <div className="mx-actions"><a className="mx-btn" href="/signup">Get started</a></div>
+    </div>
+  </section>;
   return (
-    <section className="mx-section mx-rule" id="waitlist" aria-labelledby="waitlist-title">
+    <section className="mx-section mx-rule" id="waitlist" aria-labelledby="waitlist-title" onFocusCapture={() => setStarted(true)}>
       <div className={`mx-wrap mx-waitlist${joined ? " is-joined" : ""}`}>
         {/* Once joined, the card's "You're on the list." is the one headline, and the column beside it
             would be an empty half page: the card is the whole section then. */}
@@ -38,12 +46,12 @@ export function WaitlistSection() {
           </h2>
         ) : (
           <div className="mx-waitlist-copy">
-            <p className="mx-eyebrow">Closed membership</p>
+            <p className="mx-eyebrow">Team access</p>
             <h2 className="mx-h2" id="waitlist-title">
               {copy.title}
             </h2>
             <p className="mx-lead">{copy.body}</p>
-            <MarketingInvitedNote className="mx-invited" />
+            {stage === "setup" ? <p className="mx-invited"><a href={EARLY_ACCESS_HREF}>Contact us for early access</a></p> : null}
           </div>
         )}
         <WaitlistForm idPrefix="hero" onStageChange={setStage} />

@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, type ReactNode, type RefObject } from "react";
-import { VantageLogo } from "../../components/brand";
-import { useWaitlistHref } from "../../lib/products/use-waitlist-href";
+import { EntryFrame } from "../../components/entry/entry-frame";
 import {
   OTP_LENGTH,
   activeDigitIndex,
@@ -13,7 +12,6 @@ import {
 } from "../../lib/sign-in";
 import type { InvitePreview } from "../../lib/invite";
 import { inviteBannerBody } from "./sign-in-model";
-import { EARLY_ACCESS_HREF } from "../../components/marketing/launch-availability";
 
 export function SignInCard({
   titleId,
@@ -30,17 +28,15 @@ export function SignInCard({
   children: ReactNode;
 }) {
   return (
-    <main className="signin-page">
+    <EntryFrame className="signin-page" label={scouting ? "Scouting" : "Account access"} home={scouting ? "/scout" : "/"}
+      heading={scouting ? "Back to the field." : "Your team workspace."}
+      description={scouting ? "Your event, stations and scouting reports are all in one place." : "Use the same account in the shop, in the stands and on your team's desktop."}>
       <section className="signin-card" aria-labelledby={titleId}>
-        <div className="signin-brand">
-          <VantageLogo href={scouting ? "/scout" : "/"} />
-          {scouting ? <span className="signin-product">Scouting</span> : null}
-        </div>
         <h1 id={titleId}>{title}</h1>
         {subtitle ? <p className="signin-sub">{subtitle}</p> : null}
         {children}
       </section>
-    </main>
+    </EntryFrame>
   );
 }
 
@@ -51,19 +47,6 @@ export function SetupShell({ copy }: { copy: SignInSetupCopy }) {
       <strong>{copy.title}</strong>
       <p>{copy.description}</p>
     </div>
-  );
-}
-
-export function AccessFooter({ publicSignup = false }: { publicSignup?: boolean }) {
-  const waitlistHref = useWaitlistHref();
-  if (publicSignup) return <p className="signin-waitlist">After email verification, you can create your team or join through an invitation or approved request.</p>;
-  return (
-    <p className="signin-waitlist">
-      <span>Join an existing team after email verification. Setting up a new team? <a href={EARLY_ACCESS_HREF}>Request early access</a>.</span>
-      <a className="signin-waitlist-btn" href={waitlistHref}>
-        Join the waitlist
-      </a>
-    </p>
   );
 }
 
@@ -78,7 +61,7 @@ export function InviteBanner({
   if (!token) return null;
   return (
     <div className="signin-invite" role="note">
-      <span>INVITATION</span>
+      <span>Team invitation</span>
       <p>{inviteBannerBody(preview?.email)}</p>
     </div>
   );

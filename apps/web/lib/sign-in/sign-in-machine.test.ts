@@ -24,10 +24,12 @@ const NOW = 1_700_000_000_000;
 
 describe("explicit verification recovery", () => {
   it("returns completed members to their task instead of another entry screen", () => {
-    for (const nextPath of ["/signin", "/sign-in?next=%2Fsignin", "/onboarding", "/onboarding?next=%2Fdashboard", "/access-unavailable", "https://external.example"]) {
+    for (const nextPath of ["/signin", "/sign-in?next=%2Fsignin", "/signup", "/onboarding", "/onboarding?next=%2Fdashboard", "/access-unavailable", "https://external.example"]) {
       expect(postAuthDestination({ nextPath, gate: { complete: true, accessStatus: "approved" } })).toBe("/dashboard");
     }
     expect(postAuthDestination({ nextPath: "/onboarding", gate: { complete: false, accessStatus: "none" } })).toBe("/join-team");
+    expect(postAuthDestination({ nextPath: "/claim", gate: { complete: false, accessStatus: "none" } })).toBe("/claim");
+    expect(postAuthDestination({ nextPath: "/claim", inviteToken: "team-invite", gate: null })).toBe(inviteReturnPath("team-invite"));
   });
   const typed = () => run(initialSignInState(), { type: "code_sent", now: NOW, email: "scout@team.org" }, { type: "code_changed", code: "402917" });
   it("lets a network failure retry its retained digits without requiring a new email", () => {

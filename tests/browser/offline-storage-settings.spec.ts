@@ -38,11 +38,11 @@ for (const [name, width, height] of [["phone", 390, 844], ["desktop", 1440, 1000
   });
 }
 
-test("marketing explains the scheduled launch and opens a composed early-access email", async ({ page }) => {
-  await page.goto("/");
-  const notice = page.getByTestId("launch-availability");
-  await expect(notice).toContainText("December 1, 2026");
-  await expect(notice.getByRole("link", { name: "Contact us for early access" })).toHaveAttribute("href", /^mailto:vantagefrc@gmail.com\?subject=Vantage%20early%20access/);
+test("closed signup offers the waitlist and a composed early-access email", async ({ page }) => {
+  await page.route("**/api/auth/status", route => route.fulfill({ json: { publicSignup: false } }));
+  await page.goto("/signup");
+  await page.getByRole("link", { name: /Join the team waitlist/ }).click();
+  await expect(page.getByRole("link", { name: "Contact us for early access" })).toHaveAttribute("href", /^mailto:vantagefrc@gmail.com\?subject=Vantage%20early%20access/);
   await page.goto("/signin");
-  await expect(page.getByRole("link", { name: "contact us for early access" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Get started" })).toHaveAttribute("href", "/signup");
 });

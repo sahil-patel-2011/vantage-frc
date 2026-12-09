@@ -1,5 +1,5 @@
 /** Public waitlist copy. Safe for the client bundle — no database imports. */
-import { PUBLIC_SIGNUP_DATE_LABEL } from "@vantage/core/public-signup";
+import { PUBLIC_SIGNUP_DATE_LABEL, publicSignupDateReached } from "@vantage/core/public-signup";
 
 export function waitlistUnavailableCopy(): { title: string; body: string } {
   return {
@@ -18,11 +18,11 @@ export function waitlistUnavailableMessage(): string {
  */
 export const LAUNCH_TIMELINE = `Public team registration is planned from ${PUBLIC_SIGNUP_DATE_LABEL}. Existing early-access teams can sign in now.`;
 
-export function waitlistJoinedCopy(recorded: { email: string; team: string } | null): { body: string; kept: string } {
+export function waitlistJoinedCopy(recorded: { email: string; team: string } | null, now = new Date()): { body: string; kept: string } {
   const who = recorded?.email ? recorded.email : "you";
   const team = recorded?.team ? `team ${recorded.team}` : "your team";
   return {
-    body: `We'll email ${who} when ${team} can be set up. ${LAUNCH_TIMELINE} Then you sign in and invite your students and mentors.`,
+    body: `We'll email ${who} when ${team} can be set up. ${publicSignupDateReached(now) ? "Joining the waitlist does not create an account." : LAUNCH_TIMELINE}`,
     // Said to everyone, so it never reveals whether the address was already on the list. A later
     // submission does not change the first one (lib/marketing/waitlist.ts upsert).
     kept: "Already on the list? We kept the details from the first time. To change them, email vantagefrc@gmail.com.",

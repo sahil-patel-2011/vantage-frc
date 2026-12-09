@@ -25,6 +25,7 @@ const PAGES = new Set([
   "/privacy",
   "/terms",
   "/signin",
+  "/signup",
   "/sign-in",
   "/access-unavailable",
   "/offline",
