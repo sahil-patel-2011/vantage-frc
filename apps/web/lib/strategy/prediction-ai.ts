@@ -38,6 +38,8 @@ export function predictionAiRequested(): boolean {
 }
 
 export type ForecastAdjustment = {
+  provider?: string;
+  model?: string;
   forecast: MatchForecast;
   aiUsed: boolean;
   note: string | null;
@@ -173,6 +175,7 @@ async function adjustWithMeteredModel(input: {
       confidence: recast.note ? `${input.forecast.confidence} ${recast.note}`.trim() : input.forecast.confidence,
     },
     aiUsed: true,
+    provider: adapter.provider, model: adapter.model,
     note: recast.note,
   };
 }

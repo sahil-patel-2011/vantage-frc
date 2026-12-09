@@ -7,6 +7,7 @@ import { scoreFromFeed, tvScore, type MatchScoreInputs } from "./match-score-fee
 import { forecastActiveMatch } from "./card-forecast";
 import { updateSeasonPriors } from "./card-strength";
 import { categorySamplesFromMatches } from "../opr/alliance-results";
+import type { FeedbackGame } from "./feedback-calibration";
 
 const teams = Array.from({ length: 6 }, (_, i) => `frc${i + 1}`);
 const cold: MatchScoreInputs = { season: 2027, eventKey: "2027trial", matchKey: "2027trial_qm3", startDate: "2027-03-01", level: "qm",
@@ -38,16 +39,29 @@ describe("one score feed for the TV and Home", () => {
     const file = load2026FixtureFile();
     let matched = 0, withPriors = 0, count = 0, baseAbs = 0, liveAbs = 0, nWin = 0, baseBrier = 0, liveBrier = 0;
     let archivedCount = 0, archiveAbs = 0, comparableAbs = 0;
+    let unchangedBrier=0,adaptiveBrier=0,shadowBrier=0,graded=0,adjusted=0;
     for (const event of file.events.filter(e => (HOLDOUT_EVENT_KEYS as readonly string[]).includes(e.key))) {
       const before = new Set(strengths.events.filter(e => e.year === 2026 && e.end < event.start && e.key !== event.key).map(e => e.key));
       const prior = strengths.ratings.filter(r => before.has(r.event));
       const played: MatchScoreInputs["played"] = [];
+      const feedback:FeedbackGame[]=[];
       for (const m of file.matches.filter(row => row.event === event.key).sort((a,b) => a.order-b.order)) {
         const red = m.red.map(n => `frc${n}`), blue = m.blue.map(n => `frc${n}`);
         const lineup = new Set([...red,...blue]);
         const feed = {eventKey:event.key,season:2026,startDate:event.start,matchKey:m.key,level:m.level,red,blue,played,priors:prior.filter(r=>lineup.has(r.team))};
         const base = forecastMatch({season:2026,red,blue,level:m.level,played:categorySamplesFromMatches(played)});
         const a = "skipReason" in base ? null : base, b = scoreFromFeed(feed);
+        const adaptive=scoreFromFeed({...feed,feedback});
+        if(b && adaptive) {
+          if(m.redScore.total!==m.blueScore.total){
+            const y=Number(m.redScore.total>m.blueScore.total);
+            const shadow="calibration" in adaptive ? adaptive.calibration.candidate.pRed : adaptive.redWinProbability;
+            unchangedBrier+=(b.redWinProbability-y)**2;adaptiveBrier+=(adaptive.redWinProbability-y)**2;shadowBrier+=(shadow-y)**2;graded++;
+            if(b.redWinProbability!==shadow)adjusted++;
+          }
+          feedback.push({model:`${b.modelId}@1`,red:b.red.total,blue:b.blue.total,pRed:b.redWinProbability,
+            actualRed:m.redScore.total,actualBlue:m.blueScore.total,winner:m.winner});
+        }
         const archive = forecastActiveMatch({...feed, played:categorySamplesFromMatches(played)});
         if (b && !("skipReason" in archive)) {
           archivedCount++;
@@ -71,12 +85,14 @@ describe("one score feed for the TV and Home", () => {
     }
     const metrics = { count, withPriors, matched, eventOnlyMAE:baseAbs/(2*matched), sameSeasonMAE:liveAbs/(2*matched),
       eventOnlyBrier:baseBrier/nWin, sameSeasonBrier:liveBrier/nWin,
-      archivedCount, archiveMAE:archiveAbs/(2*archivedCount), comparableMAE:comparableAbs/(2*archivedCount) };
+      archivedCount, archiveMAE:archiveAbs/(2*archivedCount), comparableMAE:comparableAbs/(2*archivedCount),
+      graded,adjusted,uncorrectedBrier:unchangedBrier/graded,adaptiveBrier:adaptiveBrier/graded,shadowBrier:shadowBrier/graded };
     console.info("Listed-order 2026 replay (not a live publication-time trial):", metrics);
     if (process.env.VANTAGE_SCORE_REPLAY_REPORT) writeFileSync(process.env.VANTAGE_SCORE_REPLAY_REPORT, JSON.stringify(metrics,null,2));
     expect(matched).toBeGreaterThan(500);
     expect(withPriors).toBeGreaterThanOrEqual(matched);
     expect(Number.isFinite(metrics.sameSeasonBrier)).toBe(true);
     expect(metrics.comparableMAE).toBeLessThanOrEqual(metrics.archiveMAE + .01);
+    expect(metrics.adaptiveBrier).toBe(metrics.uncorrectedBrier);
   },60_000);
 });

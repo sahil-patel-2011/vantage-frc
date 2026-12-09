@@ -48,6 +48,11 @@ export const REQUIRED_PRODUCTION_MIGRATIONS = [
   "0740_scout_station_presence.sql",
   "0741_match_forecast_inputs.sql",
   "0742_chat_thread_delete.sql",
+  "0743_gift_funding_source.sql",
+  "0744_scouting_audiences.sql",
+  "0745_member_graduation.sql",
+  "0746_match_score_history.sql",
+  "0747_desktop_second_factor.sql",
 ];
 
 export const BACKUP_MODE_BUILD_NOTE =

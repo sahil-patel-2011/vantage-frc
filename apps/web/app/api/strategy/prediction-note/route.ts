@@ -1,6 +1,7 @@
 import { auth } from "@vantage/core";
 import { withRls } from "@vantage/db";
 import { readScoreInputs, scoreFromFeed } from "../../../../lib/strategy/match-score-feed";
+import { scoreCall, keepTeamCall } from "../../../../lib/strategy/score-history";
 import { headers } from "next/headers";
 import { maybeAdjustMatchForecast, predictionAiRequested } from "../../../../lib/strategy/prediction-ai";
 
@@ -29,8 +30,9 @@ export async function POST(request: Request) {
 
   try {
     const result = await withRls({ userId: session.user.id, orgId }, async (client) => {
-      const forecast = scoreFromFeed(await readScoreInputs(client, matchKey));
-      if (!forecast) return { enabled: true, measured: false, aiUsed: false, note: null };
+      const feed = await readScoreInputs(client, matchKey);
+      const forecast = scoreFromFeed(feed);
+      if (!feed || !forecast) return { enabled: true, measured: false, aiUsed: false, note: null };
       const adjusted = await maybeAdjustMatchForecast({
         client,
         orgId,
@@ -38,6 +40,8 @@ export async function POST(request: Request) {
         forecast,
         notes,
       });
+      await keepTeamCall(client,orgId,scoreCall(feed,forecast));
+      if (adjusted.aiUsed) await keepTeamCall(client,orgId,scoreCall(feed,forecast,adjusted));
       return {
         enabled: true,
         measured: false,

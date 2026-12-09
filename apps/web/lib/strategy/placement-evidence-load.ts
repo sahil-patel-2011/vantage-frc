@@ -1,4 +1,5 @@
 import type { PoolClient } from "@neondatabase/serverless";
+import { withSavepoint } from "@vantage/db";
 import { CACHED_MATCH_LINEUP_SQL } from "../scouting/cached-match-lineup-sql";
 import { observableMatchSql } from "../scouting/scouted-counts";
 import { summarizePlacementEvidence, type PlacementReport } from "./placement-evidence";
@@ -25,5 +26,18 @@ export async function loadPlacementEvidence(client: PoolClient, input: { orgId: 
         AND ${observableMatchSql("m")}`,
     [input.orgId, input.eventKey, input.teamKeys ? [...requested.keys()] : null, input.excludeMatch ?? null],
   );
-  return summarizePlacementEvidence(rows.rows).map(row => ({ ...row, teamKey: requested.get(row.teamKey) ?? row.teamKey }));
+  // Only for the six robots in a match plan. The main event dashboard still
+  // measures this team's own scouting. Read current audience grants every time.
+  const shared = input.excludeMatch && requested.size && requested.size<=6 ? await withSavepoint(client,async()=>(
+    await client.query<PlacementReport>(`SELECT robot AS "teamKey",v.match_key AS "matchKey",v.confidence,
+        CASE WHEN v.fields @> '[{"key":"placements_made","config":{"placementObservation":"made"}}]'::jsonb THEN v.payload->'placements_made' END AS made,
+        CASE WHEN v.fields @> '[{"key":"placements_missed","config":{"placementObservation":"missed"}}]'::jsonb THEN v.payload->'placements_missed' END AS missed
+      FROM unnest($3::text[]) robot CROSS JOIN LATERAL get_shared_scout_observations($1::uuid,robot,$2::text) v
+      JOIN matches_ref m ON m.match_key=v.match_key AND m.event_key=$2::text
+      WHERE v.match_key<>$4::text AND m.actual_time IS NOT NULL AND m.actual_time<now()
+        AND (coalesce(m.red_alliance->'teamKeys',m.red_alliance->'team_keys') ? robot OR
+             coalesce(m.blue_alliance->'teamKeys',m.blue_alliance->'team_keys') ? robot)
+        AND (v.payload ? 'placements_made' OR v.payload ? 'placements_missed')`,[input.orgId,input.eventKey,[...requested.keys()],input.excludeMatch])
+  ).rows,[]) : [];
+  return summarizePlacementEvidence([...rows.rows,...shared]).map(row => ({ ...row, teamKey: requested.get(row.teamKey) ?? row.teamKey }));
 }

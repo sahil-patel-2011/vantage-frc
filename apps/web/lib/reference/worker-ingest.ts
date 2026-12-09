@@ -1,5 +1,6 @@
 import type { EventDaySyncInput, SyncSummary } from "@vantage/reference";
 import { currentFrcSeasonYear, HISTORY_SEASONS, type ReferenceIngestOptions } from "./run-ingest";
+import { referenceCall } from "../strategy/score-history";
 
 /**
  * Worker-role reference ingest. CRON_SECRET routes import this module.
@@ -41,10 +42,12 @@ export async function runTbaEventDaySync(
 ): Promise<SyncSummary> {
   const { createProductionReferenceJobs } = await import("@vantage/reference/production-worker");
   const jobs = createProductionReferenceJobs(options);
-  return jobs.syncEventDay.run({
+  const summary = await jobs.syncEventDay.run({
     year: input.year ?? currentFrcSeasonYear(),
     ...input,
   });
+  await jobs.recordUpcomingScores(summary.eventKeys,referenceCall);
+  return summary;
 }
 
 export async function runEventDirectory(year: number, options: ReferenceIngestOptions = {}): Promise<number | null> {
@@ -69,7 +72,8 @@ export async function runOnDemandEventRefresh(
   const jobs = createProductionReferenceJobs(options);
   const windowMs = options.windowMs ?? readWindowMs();
   if (!(await jobs.claimOnDemandRefresh(`on-demand:${eventKey}`, windowMs))) return "skipped";
-  await jobs.syncEventDay.run({ year: currentFrcSeasonYear(), eventKeys: [eventKey] });
+  const summary = await jobs.syncEventDay.run({ year: currentFrcSeasonYear(), eventKeys: [eventKey] });
+  await jobs.recordUpcomingScores(summary.eventKeys,referenceCall);
   return "refreshed";
 }
 

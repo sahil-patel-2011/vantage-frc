@@ -20,6 +20,7 @@ import { isDemoPrediction } from "../strategy/prediction-display";
 import { isMatchForecastSkip } from "@vantage/prediction-strategy";
 import { forecastActiveMatch } from "../strategy/card-forecast";
 import { readScoreInputs, scoreFromFeed } from "../strategy/match-score-feed";
+import { keepTeamCall, scoreCall } from "../strategy/score-history";
 import { eventStartIso } from "../strategy/card-strength";
 import { predictionAiRequested } from "../strategy/prediction-ai";
 import { isNextMatchScoreSkip, nextMatchScoreCard, seasonYearFromEventKey } from "./score-from-metrics";
@@ -303,6 +304,7 @@ export async function loadDashboardSnapshot(
         played: scoring.samples,
       });
       if (forecast && !isMatchForecastSkip(forecast)) {
+        if (feed && input.role !== "viewer") await keepTeamCall(client,input.orgId,scoreCall(feed,forecast));
         redPredicted = forecast.red.total;
         bluePredicted = forecast.blue.total;
         errorBand = forecast.errorBand;
