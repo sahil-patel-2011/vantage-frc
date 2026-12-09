@@ -20,6 +20,7 @@ db("scouting network database boundary", () => {
       member = randomUUID(),
       a = randomUUID(),
       b = randomUUID(),
+      unrelated = randomUUID(),
       schema = randomUUID();
     const event = "2099sharing" + Date.now(),
       robot = "frc99998",
@@ -44,10 +45,11 @@ db("scouting network database boundary", () => {
       for (const [id, owner] of [
         [a, viewer],
         [b, source],
+        [unrelated, outsider],
       ]) {
         await client.query(
           "INSERT INTO organizations(id,name,slug,team_number) VALUES($1::uuid,'Network test',$1::text,$2)",
-          [id, id === a ? 99997 : 99998],
+          [id, id === a ? 99997 : id === b ? 99998 : 99996],
         );
         await client.query(
           "INSERT INTO memberships(org_id,user_id,role) VALUES($1,$2,'owner')",
@@ -143,6 +145,12 @@ db("scouting network database boundary", () => {
           )
         ).rowCount,
       ).toBe(0);
+      expect((await shared()).rowCount).toBe(0);
+      await client.query("SELECT set_config('app.user_id',$1,true)",[source]);
+      await client.query("SELECT set_scout_audience($1,'team',99997)",[b]);
+      await client.query("SELECT set_config('app.user_id',$1,true)",[outsider]);
+      expect((await client.query("SELECT * FROM get_shared_scout_observations($1,$2,$3)",[unrelated,robot,event])).rowCount).toBe(0);
+      await client.query("SELECT set_config('app.user_id',$1,true)",[viewer]);
       const rows = (await shared()).rows;
       expect(rows).toHaveLength(1);
       expect(rows[0].payload).toEqual({
@@ -175,14 +183,14 @@ db("scouting network database boundary", () => {
       await client.query("ROLLBACK TO SAVEPOINT member_write");
       await client.query("SELECT set_config('app.user_id',$1,true)", [source]);
       await client.query(
-        "INSERT INTO org_scouting_sharing(org_id,enabled,updated_by) VALUES($1,false,$2)",
-        [b, source],
+        "SELECT set_scout_audience($1,'private',NULL)",
+        [b],
       );
       await client.query("SELECT set_config('app.user_id',$1,true)", [viewer]);
       expect((await shared()).rowCount).toBe(0);
       await client.query("SELECT set_config('app.user_id',$1,true)", [source]);
       await client.query(
-        "UPDATE org_scouting_sharing SET enabled=true WHERE org_id=$1",
+        "SELECT set_scout_audience($1,'network',NULL)",
         [b],
       );
       await client.query("SELECT set_config('app.user_id',$1,true)", [viewer]);

@@ -19,8 +19,12 @@ export async function GET(request: Request) {
           FROM get_shared_scout_observations($1::uuid,$2,$3)`,
         [orgId, teamKey, eventKey],
       );
+      const pit = await client.query(`SELECT source_org_id AS "sourceOrgId",source_team_number AS "sourceTeamNumber",
+        schema_id AS "schemaId",schema_version AS "schemaVersion",event_key AS "eventKey",confidence,payload,fields
+        FROM get_shared_pit_observations($1::uuid,$2::text,$3::text)`,[orgId,teamKey,eventKey]);
       return {
         rows: result.rows.slice(0, 2000),
+        pitRows:pit.rows.slice(0,500),pitTruncated:pit.rows.length>500,
         truncated: result.rows.length > 2000,
       };
     });

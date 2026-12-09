@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Button, EmptyState, PageHeader, SoftBlockSkeleton, askConfirm } from "../../../components/ui";
+import { ActionMenu, Button, EmptyState, PageHeader, SoftBlockSkeleton, askConfirm } from "../../../components/ui";
 import { Chevron, CreditMeter, ReauthHint, SidePanel, StatusPill, api, day, usd, when } from "../admin-console-kit";
 import "../admin-console.css";
 
@@ -24,6 +24,7 @@ type PoolKey = {
   calls: number;
 };
 type Gift = {
+  fundingLabel?: string | null;
   giftId: string;
   orgId: string;
   teamNumber: number | null;
@@ -89,16 +90,18 @@ function GivePanel({
   onGiven: (text: string) => void;
 }) {
   const firstPayable = overview.families.find((family) => family.payable)?.id ?? overview.defaults.family;
-  const [form, setForm] = useState({ orgId: "", family: firstPayable as string, amountUsd: String(overview.defaults.amountUsd), expiresAt: "", note: "" });
+  const [form, setForm] = useState({ orgId: "", family: firstPayable as string, amountUsd: String(overview.defaults.amountUsd), expiresAt: "", note: "", fundingKeyId: "" });
+  const [requestId, setRequestId] = useState("");
   const [error, setError] = useState<{ text: string; code?: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (open) {
       setError(null);
-      setForm((current) => ({ ...current, orgId: initialOrgId || current.orgId, family: firstPayable }));
+      setRequestId(crypto.randomUUID());
+      setForm({ orgId: initialOrgId, family: firstPayable, amountUsd: String(overview.defaults.amountUsd), expiresAt:"",note:"",fundingKeyId:"" });
     }
-  }, [open, initialOrgId, firstPayable]);
+  }, [open, initialOrgId, firstPayable, overview.defaults.amountUsd]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -109,6 +112,7 @@ function GivePanel({
       body: JSON.stringify({
         orgId: form.orgId,
         family: form.family,
+        fundingKeyId: form.fundingKeyId || null, requestId,
         amountUsd: form.amountUsd,
         expiresAt: form.expiresAt || undefined,
         note: form.note || undefined,
@@ -158,7 +162,7 @@ function GivePanel({
           </label>
           <label>
             For
-            <select value={form.family} onChange={(event) => setForm({ ...form, family: event.target.value })}>
+            <select value={form.family} onChange={(event) => setForm({ ...form, family: event.target.value, fundingKeyId:"" })}>
               {overview.families.map((family) => (
                 <option key={family.id} value={family.id} disabled={!family.payable}>
                   {family.label}
@@ -168,6 +172,13 @@ function GivePanel({
             </select>
           </label>
         </div>
+        <label>Funding source
+          <select value={form.fundingKeyId} onChange={event => setForm({...form,fundingKeyId:event.target.value})}>
+            <option value="">Provider pool · use keys in order</option>
+            {overview.pool.keys.filter(k => k.family === form.family && k.enabled && k.configured).map(k =>
+              <option value={k.id} key={k.id}>{k.label}</option>)}
+          </select><small>A single-key gift cannot use another key if its key becomes unavailable.</small>
+        </label>
         <label>
           Ends (optional)
           <input type="date" value={form.expiresAt} onChange={(event) => setForm({ ...form, expiresAt: event.target.value })} />
@@ -221,6 +232,14 @@ function GiftPanel({ gift, onClose, onEnded }: { gift: Gift | null; onClose: () 
     else onEnded(`${teamLabel(gift)}'s AI credit has ended.`);
   }
 
+  async function resume() {
+    if(!gift || busy)return;
+    setBusy(true);setError(null);
+    const r=await api("/api/admin/ai-credits",{method:"PATCH",body:JSON.stringify({action:"resume",giftId:gift.giftId})});
+    setBusy(false);
+    if(!r.ok)setError({text:r.error,code:r.code});else onEnded(`Resumed the remaining ${usd(gift.remainingUsd)}. The original cap is unchanged.`);
+  }
+
   return (
     <SidePanel open onClose={onClose} title={teamLabel(gift)} description={`${usd(gift.amountUsd, false)} of ${gift.familyLabel}`}>
       <CreditMeter used={gift.usedUsd} total={gift.amountUsd} label="Credit used" />
@@ -229,6 +248,7 @@ function GiftPanel({ gift, onClose, onEnded }: { gift: Gift | null; onClose: () 
         <dd>
           <StatusPill status={gift.status} />
         </dd>
+        <dt>Funding source</dt><dd>{gift.fundingLabel || "Provider pool"}</dd>
         <dt>Left</dt>
         <dd>{usd(gift.remainingUsd)}</dd>
         <dt>Answers</dt>
@@ -298,6 +318,9 @@ function GiftPanel({ gift, onClose, onEnded }: { gift: Gift | null; onClose: () 
           ) : null}
         </section>
       ) : null}
+      {gift.status==="revoked" && gift.remainingUsd>0 && (!gift.expiresAt || Date.parse(gift.expiresAt)>Date.now()) &&
+        <div className="ac-panel-section"><Button variant="secondary" disabled={busy} onClick={()=>void resume()}>Resume remaining credit</Button>
+          {error && <p role="alert">{error.text} <ReauthHint code={error.code}/></p>}</div>}
     </SidePanel>
   );
 }
@@ -398,18 +421,12 @@ function KeyPool({ overview, onChanged }: { overview: Overview; onChanged: () =>
                 </div>
                 <div className="ac-item-actions">
                   <StatusPill status={status.status} label={status.label} />
-                  <Button variant="ghost" size="sm" type="button" disabled={busy || index === 0} onClick={() => void change(key.id, { move: "up" })} aria-label={`Move ${key.label} up`}>
-                    ↑
-                  </Button>
-                  <Button variant="ghost" size="sm" type="button" disabled={busy || index === siblings.length - 1} onClick={() => void change(key.id, { move: "down" })} aria-label={`Move ${key.label} down`}>
-                    ↓
-                  </Button>
-                  <Button variant="secondary" size="sm" type="button" disabled={busy} onClick={() => void change(key.id, { enabled: !key.enabled })}>
-                    {key.enabled ? "Turn off" : "Turn on"}
-                  </Button>
-                  <Button variant="ghost" size="sm" type="button" className="admin-org-delete" disabled={busy} onClick={() => void remove(key)}>
-                    Remove…
-                  </Button>
+                  <ActionMenu label={key.label} tone="row" overflowOnly actions={[
+                    {id:"toggle",label:key.enabled?"Turn off":"Turn on",disabled:busy,onClick:()=>void change(key.id,{enabled:!key.enabled})},
+                    {id:"up",label:"Move earlier",disabled:busy || index===0,onClick:()=>void change(key.id,{move:"up"})},
+                    {id:"down",label:"Move later",disabled:busy || index===siblings.length-1,onClick:()=>void change(key.id,{move:"down"})},
+                    {id:"remove",label:"Remove key…",disabled:busy,onClick:()=>void remove(key)},
+                  ]}/>
                 </div>
               </li>
             );
@@ -511,7 +528,7 @@ function AiCreditsInner() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [teams, setTeams] = useState<Team[]>([]);
   const [error, setError] = useState("");
-  const [giving, setGiving] = useState(false);
+  const [giving, setGiving] = useState(searchParams.get("give") === "1");
   const [openGiftId, setOpenGiftId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [showEnded, setShowEnded] = useState(false);
@@ -519,13 +536,13 @@ function AiCreditsInner() {
 
   const load = useCallback(async () => {
     const [credits, orgs] = await Promise.all([
-      api<Overview>("/api/admin/ai-credits"),
+      api<Overview>(teamParam ? `/api/admin/ai-credits?orgId=${encodeURIComponent(teamParam)}` : "/api/admin/ai-credits"),
       api<{ organizations: Team[] }>("/api/admin/organizations"),
     ]);
-    if (credits.ok) setOverview(credits.data);
+    if (credits.ok) { setOverview(credits.data); setError(""); }
     else setError(credits.error);
     if (orgs.ok) setTeams([...(orgs.data.organizations ?? [])].sort((a, b) => a.teamNumber - b.teamNumber));
-  }, []);
+  }, [teamParam]);
 
   useEffect(() => {
     void load();
@@ -542,7 +559,7 @@ function AiCreditsInner() {
     return (
       <main className="module-page admin-control ac-page">
         <PageHeader title="AI credits" />
-        <EmptyState soft title="AI credit didn't load" description={error} />
+        <EmptyState soft title="AI credit didn't load" description={error}><Button onClick={() => void load()}>Retry</Button></EmptyState>
       </main>
     );
   }

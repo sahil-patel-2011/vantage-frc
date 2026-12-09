@@ -73,6 +73,7 @@ const aiCredits = await import("../../app/api/admin/ai-credits/route");
 const aiKeys = await import("../../app/api/admin/ai-keys/route");
 const health = await import("../../app/api/admin/health/route");
 const overview = await import("../../app/api/admin/overview/route");
+const audience = await import("../../app/api/admin/scouting-audience/route");
 
 beforeEach(() => {
   state.session = null;
@@ -96,6 +97,8 @@ const CALLS: Array<[string, () => Promise<Response>]> = [
   ["GET health", () => health.GET(req("GET", "/api/admin/health"))],
   ["GET health detail", () => health.GET(req("GET", "/api/admin/health?module=database"))],
   ["GET overview", () => overview.GET()],
+  ["GET scouting audience", () => audience.GET(req("GET",`/api/admin/scouting-audience?orgId=${ORG}`))],
+  ["POST scouting audience", () => audience.POST(req("POST","/api/admin/scouting-audience",{orgId:ORG,audience:"network"}))],
 ];
 
 describe("platform-admin routes: who may call them", () => {
@@ -217,7 +220,7 @@ describe("AI credit and the key pool", () => {
     const response = await aiCredits.POST(req("POST", "/api/admin/ai-credits", { orgId: ORG, family: "claude" }));
     expect(response.status).toBe(400);
     expect((await response.json()).error).toMatch(/No Claude Haiku 5.5 key is switched on/);
-    expect(state.queries.some((q) => q.sql.includes("grant_ai_credit_gift"))).toBe(false);
+    expect(state.queries.some((q) => q.sql.includes("grant_funded_credit"))).toBe(false);
   });
 
   it("gives $10 of Claude by default when a pool key can pay", async () => {
@@ -225,13 +228,13 @@ describe("AI credit and the key pool", () => {
     state.respond = (sql) => {
       if (sql.includes("to_regclass")) return { rows: [{ ready: true }], rowCount: 1 };
       if (sql.includes("FROM platform_provider_keys k")) return { rows: [poolRow], rowCount: 1 };
-      if (sql.includes("grant_ai_credit_gift")) return { rows: [{ id: OTHER }], rowCount: 1 };
+      if (sql.includes("grant_funded_credit")) return { rows: [{ receipt:{giftId:OTHER,created:true} }], rowCount: 1 };
       return undefined;
     };
     const response = await aiCredits.POST(req("POST", "/api/admin/ai-credits", { orgId: ORG }));
     expect(response.status).toBe(201);
-    const call = state.queries.find((q) => q.sql.includes("grant_ai_credit_gift"))!;
-    expect(call.params).toEqual([ORG, "claude", "10.00", null, null]);
+    const call = state.queries.find((q) => q.sql.includes("grant_funded_credit"))!;
+    expect(call.params).toEqual([ORG, "claude", "10.00", null, null,null,null]);
   });
 
   it("only accepts provider-key env names for the pool", async () => {

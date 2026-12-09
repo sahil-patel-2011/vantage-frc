@@ -3,11 +3,19 @@
 import { useEffect, useState } from "react";
 import { Button } from "../../components/ui";
 import { FEATURE_API_TIMEOUT_MS } from "../../lib/nav/resolve-org";
+import type { Audience, AudienceSettings } from "../../lib/scouting/audience";
 import "./scouting-sharing.css";
 
-type Settings = { enabled: boolean; canManage: boolean };
+type Settings = AudienceSettings;
 /** `headingLevel`: 2 where the card sits straight under a page title (the Scouting app home). */
-export function ScoutingSharing({ orgId, headingLevel = 3 }: { orgId: string; headingLevel?: 2 | 3 }) {
+export function ScoutingSharing(props: { orgId: string; headingLevel?: 2 | 3; platform?: boolean }) {
+  return <SharingForm key={props.orgId} {...props} />;
+}
+function SharingForm({ orgId, headingLevel = 3, platform }: { orgId: string; headingLevel?: 2 | 3; platform?: boolean }) {
+  const endpoint = platform ? "/api/admin/scouting-audience" : "/api/scouting/sharing";
+  const [choice, setChoice] = useState<Audience>("private");
+  const [recipient, setRecipient] = useState("");
+  const [includePit,setIncludePit]=useState(false);
   const Heading = headingLevel === 2 ? "h2" : "h3";
   const [settings, setSettings] = useState<Settings | null>(null);
   const [error, setError] = useState("");
@@ -17,7 +25,7 @@ export function ScoutingSharing({ orgId, headingLevel = 3 }: { orgId: string; he
     let cancelled = false;
     setSettings(null);
     setError("");
-    void fetch("/api/scouting/sharing?orgId=" + encodeURIComponent(orgId), {
+    void fetch(`${endpoint}?orgId=${encodeURIComponent(orgId)}`, {
       cache: "no-store",
       signal: AbortSignal.timeout(FEATURE_API_TIMEOUT_MS),
     })
@@ -26,7 +34,7 @@ export function ScoutingSharing({ orgId, headingLevel = 3 }: { orgId: string; he
         return response.json() as Promise<Settings>;
       })
       .then((value) => {
-        if (!cancelled) setSettings(value);
+        if (!cancelled) { setSettings(value); setChoice(value.audience ?? (value.enabled ? "network" : "private")); setRecipient(String(value.recipientNumber ?? "")); setIncludePit(Boolean(value.includePit)); }
       })
       .catch(() => {
         if (!cancelled)
@@ -37,24 +45,24 @@ export function ScoutingSharing({ orgId, headingLevel = 3 }: { orgId: string; he
     return () => {
       cancelled = true;
     };
-  }, [orgId, reload]);
+  }, [orgId, reload, endpoint]);
   async function toggle() {
     if (!settings || busy) return;
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/scouting/sharing", {
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ orgId, enabled: !settings.enabled }),
+        body: JSON.stringify({ orgId, audience:choice, includePit:choice!=="private" && includePit, recipientNumber: choice === "team" ? Number(recipient) : null }),
         signal: AbortSignal.timeout(FEATURE_API_TIMEOUT_MS),
       });
-      if (!response.ok) throw new Error();
-      setSettings((await response.json()) as Settings);
-    } catch {
-      setError(
-        "Could not confirm the change. Retry to check the server before trying again.",
-      );
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Could not confirm the change. Retry to check the server.");
+      setSettings(body as Settings);
+      setIncludePit(Boolean(body.includePit));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not confirm the change.");
     } finally {
       setBusy(false);
     }
@@ -66,33 +74,31 @@ export function ScoutingSharing({ orgId, headingLevel = 3 }: { orgId: string; he
         <p>
           {settings
             ? settings.enabled
-              ? "Sharing is on for your team."
-              : "Sharing is off for your team."
+              ? settings.audience === "team" ? settings.recipientNumber ? `Shared with Team ${settings.recipientNumber} only.` : "The recipient is no longer available. No other team has access." : "Shared with all signed-in Vantage teams."
+              : "Only this team can see its observations."
             : "Checking your team’s sharing setting…"}
         </p>
         <details>
           <summary data-disclosure>What is shared?</summary>
           <p className="app-muted">
             Past and new match observations are available to other signed-in
-            Vantage teams while sharing is on. Scout identities, free text,
-            private notes, and action histories stay with your team. Owners and
-            admins can change this setting.
+            Vantage teams in the selected audience while sharing is on. Scout identities, free text,
+            private notes, photos and action histories stay with your team. Pit visits are included only if selected. Owners, admins,
+            designated scouting leads and platform admins can change this setting.
           </p>
         </details>
       </div>
       {settings?.canManage ? (
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={busy}
-          onClick={() => void toggle()}
-        >
-          {busy
-            ? "Saving…"
-            : settings.enabled
-              ? "Turn sharing off"
-              : "Turn sharing on"}
-        </Button>
+        <form className="ac-form" onSubmit={e => { e.preventDefault(); void toggle(); }}>
+          <label>Who can see match observations?
+            <select value={choice} disabled={busy} onChange={e => setChoice(e.target.value as Audience)}>
+              <option value="private">This team only</option><option value="team">One partner team</option>
+              <option value="network">All Vantage teams</option>
+            </select></label>
+          {choice === "team" && <label>Partner FRC team number<input value={recipient} required inputMode="numeric" pattern="[1-9][0-9]{0,4}" disabled={busy} onChange={e => setRecipient(e.target.value)} /></label>}
+          {choice!=="private" && <label><input type="checkbox" checked={includePit} disabled={busy} onChange={e=>setIncludePit(e.target.checked)}/>Include structured pit observations</label>}
+          <Button type="submit" variant="secondary" disabled={busy || (choice === settings.audience && includePit===Boolean(settings.includePit) && (choice !== "team" || recipient === String(settings.recipientNumber ?? "")))}>{busy ? "Saving…" : "Save audience"}</Button>
+        </form>
       ) : null}
       {error ? (
         <p role="alert">

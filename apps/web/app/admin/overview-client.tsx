@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { EmptyState, PageHeader, SoftBlockSkeleton } from "../../components/ui";
+import { Button, EmptyState, PageHeader, SoftBlockSkeleton } from "../../components/ui";
 import { CreditMeter, STATUS_WORD, api, when } from "./admin-console-kit";
 
 type ModuleItem = { id: string; label: string; status: "healthy" | "degraded" | "down" | "not_set_up"; summary: string };
@@ -31,20 +31,24 @@ function teamLabel(team: { teamNumber: number | null; name: string }) {
 export default function OverviewClient() {
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState("");
+  const [attempt,setAttempt]=useState(0);
 
   useEffect(() => {
+    let active=true;setError("");
     void (async () => {
       const result = await api<Overview>("/api/admin/overview");
+      if(!active)return;
       if (result.ok) setData(result.data);
       else setError(result.error);
     })();
-  }, []);
+    return ()=>{active=false;};
+  }, [attempt]);
 
   if (error) {
     return (
       <main className="module-page admin-control ac-page">
         <PageHeader title="Overview" />
-        <EmptyState soft title="The overview didn't load" description={error} />
+        <EmptyState soft title="The overview didn't load" description={error}><Button onClick={()=>setAttempt(n=>n+1)}>Retry</Button></EmptyState>
       </main>
     );
   }
@@ -64,8 +68,8 @@ export default function OverviewClient() {
 
   const headline = broken.length
     ? `${broken.length} module${broken.length === 1 ? " needs" : "s need"} a look.`
-    : data.health
-      ? "Nothing is broken."
+    : modules.length
+      ? "No outages reported by the checks below."
       : "Module health couldn't be checked.";
 
   return (
@@ -138,7 +142,7 @@ export default function OverviewClient() {
                 ))}
               </ul>
             ) : (
-              <span className="ac-muted ac-small">Every team&rsquo;s owner has joined.</span>
+              <span className="ac-muted ac-small">{data.teamsWaiting===null?"Owner status couldn’t be checked.":"Every listed team’s owner has joined."}</span>
             )}
           </article>
           <article className="ac-card" data-attention={gifts.length || data.credits?.degradedKeys.length ? "" : undefined}>

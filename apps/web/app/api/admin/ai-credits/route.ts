@@ -41,15 +41,15 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const body = await readJsonBody(request);
-    const { giftId, input, adminId } = await asPlatformAdmin(
+    const { giftId, created, input, adminId } = await asPlatformAdmin(
       async (client, session) => {
         const input = parseGiftInput(body, await loadKeyPool(client));
-        return { giftId: await grantGift(client, input), input, adminId: session.user.id };
+        return { ...await grantGift(client, input), input, adminId: session.user.id };
       },
       { fresh: true },
     );
     // The inbox notice is already written; email follows after the response, when mail is set up.
-    after(async () => {
+    if (created) after(async () => {
       await withRls({ userId: adminId }, (client) =>
         emailGiftNotice(client, {
           orgId: input.orgId,
@@ -64,13 +64,23 @@ export async function POST(request: Request) {
         }),
       ).catch(() => 0);
     });
-    return Response.json({ giftId, amountUsd: input.amountUsd, family: input.family }, { status: 201, headers: NO_STORE });
+    return Response.json({ giftId, amountUsd: input.amountUsd, family: input.family }, { status: created ? 201 : 200, headers: NO_STORE });
   } catch (error) {
     return adminErrorResponse(error, "The credit wasn't given. Try again in a minute.", giftRefusal);
   }
 }
 
 /** `{ giftId }`: what was spent stays on the record; Ask AI stops drawing on it at once. */
+export async function PATCH(request:Request) {
+  try {
+    const body=await readJsonBody(request);
+    const resumed=await asPlatformAdmin(async client=>{
+      if(body.action!=="resume" || typeof body.giftId!=="string" || !UUID_PATTERN.test(body.giftId))throw new AdminRouteError(400,"Choose an ended gift.");
+      return (await client.query<{ok:boolean}>("SELECT resume_funded_credit($1::uuid) AS ok",[body.giftId])).rows[0]?.ok;
+    },{fresh:true});
+    return resumed?Response.json({resumed:true},{headers:NO_STORE}):Response.json({error:"This gift has expired, is used up or has no enabled funding key."},{status:409,headers:NO_STORE});
+  }catch(error){return adminErrorResponse(error,"Could not resume credit.",giftRefusal);}
+}
 export async function DELETE(request: Request) {
   try {
     const body = await readJsonBody(request);

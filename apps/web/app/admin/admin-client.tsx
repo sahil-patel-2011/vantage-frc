@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Button, EmptyState, PageHeader, SoftBlockSkeleton, askConfirm } from "../../components/ui";
+import { Button, EmptyState, PageHeader, SoftBlockSkeleton, askConfirm, askText } from "../../components/ui";
 import { adminEmptyCopy, classifyAdminShell } from "../../lib/admin";
 import {
   confirmationDetails,
@@ -14,6 +14,7 @@ import { Chevron, CreditMeter, ReauthHint, SidePanel, StatusPill, api, day, usd 
 import "./admin-flow.css";
 import "./admin-console.css";
 import { LoadingLines } from "../../components/ui/skeleton";
+import { ScoutingSharing } from "../scouting/scouting-sharing";
 
 type Organization = {
   id: string;
@@ -249,8 +250,6 @@ function TeamPanel({
   const [credits, setCredits] = useState<CreditsPayload | null>(null);
   const [creditsError, setCreditsError] = useState("");
   const [ownerLink, setOwnerLink] = useState<{ url?: string; note: string } | null>(null);
-  const [gift, setGift] = useState({ family: "claude", amountUsd: "10", expiresAt: "", note: "" });
-  const [giftOpen, setGiftOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; tone?: "error"; code?: string } | null>(null);
 
@@ -264,7 +263,6 @@ function TeamPanel({
   useEffect(() => {
     setCredits(null);
     setOwnerLink(null);
-    setGiftOpen(false);
     setMessage(null);
     if (org) void loadCredits(org.id);
   }, [org, loadCredits]);
@@ -275,6 +273,16 @@ function TeamPanel({
   const expired = org.ownerInviteExpired || ownerInviteExpired(org.pendingOwnerInviteExpiresAt);
   const gifts = credits?.gifts ?? [];
   const payable = (credits?.families ?? []).filter((family) => family.payable);
+  async function renameTeam() {
+    if(!org || busy)return;
+    const name=await askText({title:"Rename team",body:"The team number, web address and memberships stay the same.",confirmLabel:"Save name",
+      input:{label:"Team name",initial:org.name,required:true}});
+    if(!name?.trim() || name.trim()===org.name)return;
+    setBusy(true);
+    const result=await api("/api/admin/organizations",{method:"PATCH",body:JSON.stringify({orgId:org.id,action:"rename",name})});
+    setBusy(false);
+    if(result.ok)onChanged();else setMessage({text:result.error,tone:"error",code:result.code});
+  }
 
   async function newOwnerLink() {
     if (!org) return;
@@ -303,32 +311,6 @@ function TeamPanel({
       note: `${copied ? "Copied a new owner link." : "New owner link below."} The earlier one no longer works.${result.data.emailSent ? " We emailed it too." : ""}`,
     });
     onChanged();
-  }
-
-  async function giveCredit(event: React.FormEvent) {
-    event.preventDefault();
-    if (!org) return;
-    setBusy(true);
-    setMessage(null);
-    const result = await api<{ giftId: string; amountUsd: number }>("/api/admin/ai-credits", {
-      method: "POST",
-      body: JSON.stringify({
-        orgId: org.id,
-        family: gift.family,
-        amountUsd: gift.amountUsd,
-        expiresAt: gift.expiresAt || undefined,
-        note: gift.note || undefined,
-      }),
-    });
-    setBusy(false);
-    if (!result.ok) {
-      setMessage({ text: result.error, tone: "error", code: result.code });
-      return;
-    }
-    setMessage({ text: `Gave ${usd(result.data.amountUsd, false)} of AI credit. The owner and admins were told.` });
-    setGiftOpen(false);
-    setGift({ family: gift.family, amountUsd: "10", expiresAt: "", note: "" });
-    await loadCredits(org.id);
   }
 
   async function endGift(entry: TeamGift) {
@@ -384,6 +366,7 @@ function TeamPanel({
         <dd>{org.ownerEmail ?? (org.pendingOwnerEmail ? `Invited: ${org.pendingOwnerEmail}${expired ? " (expired)" : ""}` : "Nobody yet")}</dd>
       </dl>
 
+      <Button variant="ghost" type="button" disabled={busy} onClick={()=>void renameTeam()}>Rename team</Button>
       {noOwner ? (
         <section className="ac-panel-section" aria-label="Owner invite">
           <h3>Owner invite</h3>
@@ -415,6 +398,7 @@ function TeamPanel({
         </section>
       ) : null}
 
+      <ScoutingSharing orgId={org.id} platform />
       <section className="ac-panel-section" aria-label="AI credit">
         <h3>AI credit</h3>
         {creditsError ? <p className="ac-message" data-tone="error">{creditsError}</p> : null}
@@ -450,68 +434,9 @@ function TeamPanel({
           <p className="ac-message ac-muted">No AI credit from Vantage. The team uses its own keys.</p>
         ) : null}
 
-        {credits && !credits.setupRequired ? (
-          giftOpen ? (
-            <form className="ac-form" onSubmit={giveCredit}>
-              <div className="ac-form-row">
-                <label>
-                  Amount (USD)
-                  <input
-                    required
-                    type="number"
-                    inputMode="decimal"
-                    min={0.01}
-                    max={1000}
-                    step={0.01}
-                    value={gift.amountUsd}
-                    onChange={(event) => setGift({ ...gift, amountUsd: event.target.value })}
-                  />
-                </label>
-                <label>
-                  For
-                  <select value={gift.family} onChange={(event) => setGift({ ...gift, family: event.target.value })}>
-                    {credits.families.map((family) => (
-                      <option key={family.id} value={family.id} disabled={!family.payable}>
-                        {family.label}
-                        {family.payable ? "" : " (no key)"}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <label>
-                Ends (optional)
-                <input type="date" value={gift.expiresAt} onChange={(event) => setGift({ ...gift, expiresAt: event.target.value })} />
-              </label>
-              <label>
-                Note to the team (optional)
-                <input maxLength={280} value={gift.note} onChange={(event) => setGift({ ...gift, note: event.target.value })} placeholder="Good luck at your first regional!" />
-              </label>
-              <small className="ac-muted">
-                Paid from your keys under AI credits. It stops at the amount: the team is never billed, and the owner and admins are told.
-              </small>
-              <div className="ac-actions">
-                <Button variant="secondary" type="button" onClick={() => setGiftOpen(false)}>
-                  Cancel
-                </Button>
-                <Button variant="primary" type="submit" disabled={busy || !payable.length}>
-                  {busy ? "Giving…" : `Give ${gift.amountUsd ? `$${gift.amountUsd}` : "credit"}`}
-                </Button>
-              </div>
-            </form>
-          ) : (
-            <div>
-              <Button variant="secondary" type="button" onClick={() => setGiftOpen(true)} disabled={!payable.length}>
-                Give AI credit
-              </Button>
-              {!payable.length ? (
-                <p className="ac-message ac-muted ac-small">
-                  Add a key under <a href="/admin/ai-credits">AI credits</a> first: it pays for the credit.
-                </p>
-              ) : null}
-            </div>
-          )
-        ) : null}
+        {credits && !credits.setupRequired && <Button as="a" variant="secondary" href={`/admin/ai-credits?team=${org.id}${payable.length ? "&give=1" : ""}`}>
+          {payable.length ? "Give AI credit" : "Set up a funding key"}
+        </Button>}
         {message ? (
           <p className="ac-message" data-tone={message.tone} role="status">
             {message.text} <ReauthHint code={message.code} />
@@ -637,7 +562,7 @@ function AdminClientInner({ children }: { children?: React.ReactNode }) {
         title="Teams"
         description={
           organizations.length
-            ? `${organizations.length} team${organizations.length === 1 ? "" : "s"}${waitingOnOwner ? ` · ${waitingOnOwner} waiting for an owner` : ""}. Open a team for its owner invite, AI credit and delete.`
+            ? `${organizations.length} team${organizations.length === 1 ? "" : "s"}${waitingOnOwner ? ` · ${waitingOnOwner} waiting for an owner` : ""}. Choose a team to manage its access, scouting audience or AI credit.`
             : "Create each team and invite its owner by email."
         }
       >
@@ -707,6 +632,7 @@ function AdminClientInner({ children }: { children?: React.ReactNode }) {
         onCreated={() => void load()}
       />
       <TeamPanel
+        key={open?.id}
         org={open}
         onClose={() => setOpenId(null)}
         onChanged={() => void load()}

@@ -7,12 +7,17 @@ import { FEATURE_API_TIMEOUT_MS } from "../../lib/nav/resolve-org";
 import { ScoutObservationExplorer } from "./scout-observation-explorer";
 
 type SharedRow = IntelScoutNote & {
+  kind?: "pit";
   sourceOrgId: string;
   sourceTeamNumber: number | null;
   schemaId: string;
   schemaVersion: number;
 };
-export function SharedScoutObservations({
+type SharedSubject={orgId:string;teamKey:string;eventKey:string|null};
+export function SharedScoutObservations(props:SharedSubject) {
+  return <SharedSubjectView key={JSON.stringify([props.orgId,props.eventKey,props.teamKey])} {...props}/>;
+}
+function SharedSubjectView({
   orgId,
   teamKey,
   eventKey,
@@ -25,10 +30,16 @@ export function SharedScoutObservations({
   const [rows, setRows] = useState<SharedRow[]>([]);
   const [status, setStatus] = useState("");
   const [refresh, setRefresh] = useState(0);
+  useEffect(()=>{
+    if(!open || !eventKey)return;
+    const check=()=>{if(!document.hidden)setRefresh(n=>n+1);};
+    const timer=window.setInterval(check,60_000);
+    document.addEventListener("visibilitychange",check);window.addEventListener("online",check);
+    return ()=>{clearInterval(timer);document.removeEventListener("visibilitychange",check);window.removeEventListener("online",check);};
+  },[open,eventKey]);
   useEffect(() => {
     if (!open || !eventKey) return;
     const controller = new AbortController();
-    setRows([]);
     setStatus("Checking current sharing permissions…");
     // Shared data is deliberately not saved in Vantage's offline cache.
     void fetch(
@@ -46,26 +57,30 @@ export function SharedScoutObservations({
         if (!response.ok) throw new Error();
         return response.json() as Promise<{
           rows: SharedRow[];
+          pitRows?:SharedRow[];pitTruncated?:boolean;
           truncated: boolean;
         }>;
       })
       .then((data) => {
         if (!controller.signal.aborted) {
-          setRows(data.rows);
+          const all=[...data.rows,...(data.pitRows??[]).map(r=>({...r,kind:"pit" as const}))];
+          setRows(all);
           setStatus(
-            data.truncated
-              ? "Showing the first 2,000 reports. This is a partial dataset."
-              : data.rows.length
+            data.truncated || data.pitTruncated
+              ? "Showing up to 2,000 match reports and 500 pit visits. This is a partial dataset."
+              : all.length
                 ? ""
                 : "No other teams are sharing observations for this robot at this event.",
           );
         }
       })
       .catch(() => {
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted) {
+          setRows([]);
           setStatus(
             "Shared scouting is unavailable. Connect and refresh to check current permissions.",
           );
+        }
       });
     return () => controller.abort();
   }, [orgId, teamKey, eventKey, open, refresh]);
@@ -111,7 +126,7 @@ export function SharedScoutObservations({
             (group[0]!.sourceTeamNumber
               ? "Team " + group[0]!.sourceTeamNumber
               : "a Vantage team") +
-            " · form v" +
+            (group[0]!.kind==="pit" ? " · pit form v" : " · form v") +
             group[0]!.schemaVersion
           }
         />

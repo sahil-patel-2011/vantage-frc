@@ -110,8 +110,8 @@ export const CREDIT_GIFT_FAMILIES: Readonly<Record<CreditGiftFamily, CreditGiftF
 
 export const CREDIT_GIFT_DEFAULT_USD = 10;
 export const CREDIT_GIFT_MAX_USD = 1000;
-/** Below this much left, a gift counts as used up (it could not pay for a short reply). */
-export const CREDIT_GIFT_USED_UP_BELOW_USD = 0.05;
+/** One ledger micro-dollar. A small positive balance may still cover a small call. */
+export const CREDIT_GIFT_USED_UP_BELOW_USD = 0.000001;
 
 export function isCreditGiftFamily(value: unknown): value is CreditGiftFamily {
   return value === "claude" || value === "openai" || value === "gemini";
@@ -271,7 +271,7 @@ export type ActiveCreditGift = {
 
 /** Whether a gift still has enough left to try a call (a smaller balance counts as used up). */
 export function creditGiftUsable(gift: Pick<ActiveCreditGift, "amountUsd" | "spentUsd">): boolean {
-  return gift.amountUsd - gift.spentUsd >= CREDIT_GIFT_USED_UP_BELOW_USD;
+  return usdToMicros(gift.amountUsd)>usdToMicros(gift.spentUsd);
 }
 
 /**
@@ -564,7 +564,7 @@ export async function readTeamCreditGifts(client: PoolClient, orgId: string): Pr
         grantedAt: row.grantedAt,
         note: row.note,
         active: row.active === true,
-        usedUp: amount - used < CREDIT_GIFT_USED_UP_BELOW_USD,
+        usedUp: !creditGiftUsable({amountUsd:amount,spentUsd:used}),
       };
     });
   const live = list.filter((gift) => gift.active);

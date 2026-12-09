@@ -207,26 +207,21 @@ test("owner can change the real sharing setting and restore it", async ({
     exact: true,
   });
   await expect(card).toBeVisible({ timeout: 60000 });
-  const toggle = card.getByRole("button", { name: /Turn sharing (on|off)/ });
-  await expect(toggle).toBeVisible();
-  const original = await toggle.innerText();
+  const audience=card.getByRole("combobox"), save=card.getByRole("button",{name:"Save audience"});
+  await expect(audience).toBeVisible();
+  const original=await audience.inputValue(), partner=original==="team"?await card.getByLabel("Partner FRC team number").inputValue():"";
+  const next=original==="private"?"network":"private";
   try {
-    await toggle.click();
-    await expect(toggle).toHaveText(
-      original === "Turn sharing off" ? "Turn sharing on" : "Turn sharing off",
-    );
+    await audience.selectOption(next);await save.click();await expect(save).toBeDisabled();
     const current = await page.request.get(
       "/api/scouting/sharing?orgId=" + orgId,
     );
     expect(current.ok()).toBe(true);
-    expect((await current.json()).enabled).toBe(
-      original !== "Turn sharing off",
-    );
+    expect((await current.json()).audience).toBe(next);
   } finally {
-    if ((await toggle.innerText()) !== original) {
-      await toggle.click();
-      await expect(toggle).toHaveText(original);
-    }
+    await audience.selectOption(original);
+    if(partner)await card.getByLabel("Partner FRC team number").fill(partner);
+    if(await save.isEnabled()){await save.click();await expect(save).toBeDisabled();}
   }
 });
 
@@ -241,10 +236,10 @@ test("a scout can inspect sharing but cannot change it", async ({
     name: "Scouting sharing",
     exact: true,
   });
-  await expect(card.getByText(/Sharing is (on|off) for your team/)).toBeVisible(
+  await expect(card.getByText(/Shared with|Only this team|recipient is no longer/)).toBeVisible(
     { timeout: 60000 },
   );
-  await expect(card.getByRole("button", { name: /Turn sharing/ })).toHaveCount(
+  await expect(card.getByRole("button", { name: "Save audience" })).toHaveCount(
     0,
   );
   const response = await page.request.post("/api/scouting/sharing", {
