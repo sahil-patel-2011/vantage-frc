@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { crossProductHref, isScoutingPath, isSharedPath, productForHost, scoutingTwin } from "../../lib/products/products";
 import { ShellOutboxStatus } from "../../components/shell-outbox-status";
+import { NextActionsDedupe } from "../../components/next-actions-dedupe";
 import { Skeleton } from "../../components/ui";
 import { requestMe } from "../../lib/nav/me-request";
 import { VIEW_ONLY_CHIP_TITLE, viewOnlyFromMe } from "../../lib/nav/view-only";
@@ -113,6 +114,7 @@ export function ScoutingShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="scouting-product">
+      <NextActionsDedupe routeKey={`${pathname}?${params.toString()}`} inAppShell={false} />
       <a className="soft-skip-link" href="#scouting-main">
         Skip to main content
       </a>

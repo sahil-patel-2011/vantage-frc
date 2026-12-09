@@ -1,7 +1,8 @@
 import type { SyncEntry } from "@vantage/scouting";
-import { allianceTeamKeys, type TbaAllianceJson } from "../schedule/tba-cache";
+import { excludedByLineup } from "./scheduled-stations";
 import { hasObservation, NOTHING_RECORDED_REASON } from "./entry-answers";
 import { labelForMatchKey } from "./next-match";
+import { lockStation } from "./station-lock";
 
 /**
  * Checks the sync route runs on each entry before the repository files it.
@@ -47,7 +48,7 @@ export const OTHER_SCOUT_REASON = "This entry's id belongs to a teammate's repor
 const ADOPTED_HASH = "adopted-without-receipt";
 
 function sameRobot(row: StoredRow, entry: SyncEntry): boolean {
-  if (row.eventKey !== entry.eventKey || row.teamKey !== entry.teamKey) return false;
+  if (row.eventKey !== entry.eventKey || typeof entry.teamKey !== "string" || row.teamKey.toLowerCase() !== entry.teamKey.toLowerCase()) return false;
   return entry.type === "pit" ? true : row.matchKey === (entry.matchKey ?? null);
 }
 
@@ -81,6 +82,9 @@ export async function resolveSyncTarget(
 ): Promise<SyncTarget> {
   const { orgId, userId, entry } = input;
   if (!entry?.clientId || (entry.type !== "match" && entry.type !== "pit")) return { kind: "as-sent", entry };
+  if (entry.type === "match" && entry.matchKey && entry.teamKey) {
+    await lockStation(client, orgId, entry.eventKey, entry.matchKey, entry.teamKey);
+  }
 
   const receipt = await client.query<{ entryType: "match" | "pit"; serverEntryId: string }>(
     `SELECT entry_type::text AS "entryType", server_entry_id::text AS "serverEntryId"
@@ -92,7 +96,7 @@ export async function resolveSyncTarget(
     if (filed.entryType !== entry.type) return { kind: "refuse", reason: OTHER_ROBOT_REASON };
     const row = await storedRow(client, orgId, filed.entryType, "id = $2::uuid", [filed.serverEntryId]);
     if (row && !sameRobot(row, entry)) return { kind: "refuse", reason: OTHER_ROBOT_REASON };
-    return { kind: "as-sent", entry };
+    return { kind: "as-sent", entry: row ? { ...entry, teamKey: row.teamKey } : entry };
   }
 
   // A report filed without a receipt (imported, or seeded) that already has this id.
@@ -101,7 +105,7 @@ export async function resolveSyncTarget(
     if (byId.scoutUserId !== userId) return { kind: "refuse", reason: OTHER_SCOUT_REASON };
     if (!sameRobot(byId, entry)) return { kind: "refuse", reason: OTHER_ROBOT_REASON };
     await writeReceipt(client, orgId, entry.clientId, entry.type, byId.id);
-    return { kind: "as-sent", entry };
+    return { kind: "as-sent", entry: { ...entry, teamKey: byId.teamKey } };
   }
 
   if (entry.type !== "match" || !entry.matchKey) return { kind: "as-sent", entry };
@@ -109,12 +113,12 @@ export async function resolveSyncTarget(
     client,
     orgId,
     "match",
-    "event_key = $2 AND match_key = $3 AND team_key = $4 AND scout_user_id = $5::uuid AND client_id IS NOT NULL",
+    "event_key = $2 AND match_key = $3 AND lower(team_key) = lower($4::text) AND scout_user_id = $5::uuid AND client_id IS NOT NULL",
     [entry.eventKey, entry.matchKey, entry.teamKey, userId],
   );
   if (!mine?.clientId) return { kind: "as-sent", entry };
   await writeReceipt(client, orgId, mine.clientId, "match", mine.id);
-  return { kind: "existing-report", entry: { ...entry, clientId: mine.clientId } };
+  return { kind: "existing-report", entry: { ...entry, teamKey: mine.teamKey, clientId: mine.clientId } };
 }
 
 /** "Team 254 is not in Qual 33 on the event schedule…" */
@@ -135,16 +139,14 @@ export async function entryRefusal(client: Queryable, entry: SyncEntry): Promise
   if (entry?.type !== "match" && entry?.type !== "pit") return null;
   if (!hasObservation(entry.payload)) return NOTHING_RECORDED_REASON;
   if (entry.type !== "match" || !entry.matchKey || !entry.teamKey) return null;
-  const scheduled = await client.query<{ compLevel: string | null; redAlliance: TbaAllianceJson; blueAlliance: TbaAllianceJson }>(
+  const scheduled = await client.query<{ compLevel: string | null; redAlliance: unknown; blueAlliance: unknown }>(
     `SELECT comp_level AS "compLevel", red_alliance AS "redAlliance", blue_alliance AS "blueAlliance"
      FROM matches_ref WHERE match_key = $1::text`,
     [entry.matchKey],
   );
   const match = scheduled.rows[0];
-  if (!match || (match.compLevel ?? "qm") !== "qm") return null;
-  const robots = [...allianceTeamKeys(match.redAlliance), ...allianceTeamKeys(match.blueAlliance)];
-  if (!robots.length || robots.includes(entry.teamKey)) return null;
-  return notInMatchReason(entry.teamKey, entry.matchKey);
+  return match && excludedByLineup({ ...match, matchKey: entry.matchKey }, entry.teamKey)
+    ? notInMatchReason(entry.teamKey, entry.matchKey) : null;
 }
 
 /**

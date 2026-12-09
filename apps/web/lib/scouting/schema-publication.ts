@@ -9,6 +9,8 @@ const fieldTypes = ["number", "boolean", "text", "select", "dropdown", "multiple
 const widgets = ["mc", "short", "free", "dropdown", "number", "yesno", "drivetrain", "robot_image", "counter",
   "multi_counter", "timer", "rating", "multi_select", "slider", "section", "field_position", "auto_path"] as const;
 
+export const MAX_FORM_FIELDS = 200;
+
 export const scoutSchemaDefinitionShape = z.object({
   title: z.string().trim().min(1).max(200),
   fields: z.array(z.object({
@@ -22,7 +24,7 @@ export const scoutSchemaDefinitionShape = z.object({
     config: z.record(z.string(), z.unknown()).optional(),
     visibleWhen: z.custom<VisibleWhen>(isVisibleWhen).nullable().optional(),
     widget: z.enum(widgets).optional(),
-  }).passthrough()).min(1).max(200),
+  }).passthrough()).min(1).max(MAX_FORM_FIELDS),
 }).passthrough();
 
 const definition = scoutSchemaDefinitionShape.superRefine((value, context) => {

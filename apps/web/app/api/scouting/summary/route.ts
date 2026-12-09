@@ -2,12 +2,14 @@ import { auth } from "@vantage/core";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { loadLeadSummary } from "../../../../lib/scouting/lead-summary-load";
+import { loadEventAnalytics } from "../../../../lib/scouting/event-analytics-load";
+import { coverageEventKey } from "../../../../lib/scouting/coverage-request";
 import { RequestSecurityError } from "../../../../lib/security/request";
 import { scoutingErrorResponse, ScoutingHttpError, withScoutingRequest } from "../../../../lib/scouting-auth";
 
 export const dynamic = "force-dynamic";
 
-const query = z.object({ orgId: z.string().uuid() }).strict();
+const query = z.object({ orgId: z.string().uuid(), detail: z.literal("analytics").optional(), eventKey: coverageEventKey.optional() }).strict();
 
 function failure(error: unknown) {
   const response =
@@ -27,8 +29,11 @@ export async function GET(request: Request) {
     if (!session) throw new ScoutingHttpError(401, "Your session ended. Sign in again.");
     const values = query.safeParse(Object.fromEntries(new URL(request.url).searchParams));
     if (!values.success) throw new RequestSecurityError(400, "Choose a valid team.");
-    const { orgId } = values.data;
-    const view = await withScoutingRequest(orgId, (client) => loadLeadSummary(client, { orgId, userId: session.user.id }));
+    const { orgId, eventKey, detail } = values.data;
+    const input = { orgId, eventKey, userId: session.user.id };
+    const view = await withScoutingRequest(orgId, async (client) => detail === "analytics"
+      ? (await loadEventAnalytics(client, input)) ?? { orgId, status: "no_event" }
+      : loadLeadSummary(client, input));
     return Response.json(view, { headers: { "cache-control": "private, no-store" } });
   } catch (error) {
     return failure(error);

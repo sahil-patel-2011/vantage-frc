@@ -11,6 +11,7 @@ import type {
   WinLever,
 } from "@vantage/prediction-strategy";
 import type { DataSourceHealthView } from "../reference-health";
+import type { PlacementEvidence } from "./placement-evidence";
 
 export type { DataSourceHealthView };
 export type { StrategyEngineSummary };
@@ -94,10 +95,11 @@ export type ReferenceAccessInfo = TbaAccessInfo & {
   statbotics: StatboticsAccessInfo;
 };
 
-export type StrategyView =
+export type StrategyView = { placements?: PlacementEvidence[] } & (
   | {
       status: "setup_required" | "empty";
       message: string;
+      placementBriefing?: string | null;
       steps: StrategySetupStep[];
       orgId: string | null;
       eventKey: string | null;
@@ -171,4 +173,4 @@ export type StrategyView =
       /** Soft-UI: active engine from org billing plan. */
       engine: StrategyEngineSummary;
       productVersion: string;
-    };
+    });

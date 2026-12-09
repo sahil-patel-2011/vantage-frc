@@ -10,6 +10,7 @@ import {
   winLevers,
   buildOperationsFromScoutEntries,
   buildStrategyPlaybook,
+  fieldRolesFromSchemaDefinitions,
   formatScoutProvenance,
   fuseSeasonSignals,
   opponentTendencies,
@@ -40,7 +41,11 @@ import type {
 import { computePrivateEdgeView } from "./compute-private-edge";
 import { matchSpecificPlan } from "./match-plan";
 import { loadSeasonScales } from "./season-scales";
-import { projectScoutEntriesForEngine } from "./scout-engine-payload";
+import { loadEntryValidations, trustScoutPayloads } from "../scouting-trust";
+import { observableMatchSql } from "../scouting/scouted-counts";
+import { CACHED_MATCH_LINEUP_SQL } from "../scouting/cached-match-lineup-sql";
+import { scheduledTeamKeys } from "../scouting/scheduled-stations";
+import type { SchemaDefinition } from "@vantage/scouting";
 import {
   EMPTY_PREDICTION_COPY,
   EMPTY_PREDICTION_NO_RATINGS_COPY,
@@ -51,12 +56,8 @@ import {
 import { resolveActiveSeasonYear } from "@vantage/agent";
 import { VANTAGE_PRODUCT_VERSION } from "../product-version";
 import { loadEventScoring } from "../opr/alliance-results";
-
-function allianceKeys(alliance: unknown): string[] {
-  if (!alliance || typeof alliance !== "object") return [];
-  const keys = (alliance as { teamKeys?: string[] }).teamKeys;
-  return Array.isArray(keys) ? keys.filter((key): key is string => typeof key === "string") : [];
-}
+import { loadPlacementEvidence } from "./placement-evidence-load";
+import { placementBriefing } from "./placement-evidence";
 
 function tbaSlice(access: ReferenceAccessInfo): TbaAccessInfo {
   return {
@@ -237,6 +238,7 @@ async function loadScoutOperations(
   orgId: string,
   eventKey: string,
   teamKeys: string[],
+  targetMatch: string,
 ): Promise<{
   operations: TeamOperationalSignal[];
   opponentFoulRisk: "low" | "medium" | "high" | "unknown";
@@ -244,13 +246,10 @@ async function loadScoutOperations(
 }> {
   if (!teamKeys.length) return { operations: [], opponentFoulRisk: "unknown", provenance: [] };
 
-  // Published-schema role map so custom form-builder fields reach strategy.
-  const { loadScoutFieldRoles } = await import("./scout-field-roles");
-  const fieldRoles = await loadScoutFieldRoles(client, orgId, eventKey);
-
   const [matchRows, pitRows] = await Promise.all([
     client.query<{
       id: string;
+      schemaId: string | null;
       teamKey: string;
       matchKey: string | null;
       scoutUserId: string | null;
@@ -261,35 +260,44 @@ async function loadScoutOperations(
       videoReviewId: string | null;
       videoAtSeconds: number | null;
     }>(
-      `SELECT id, team_key AS "teamKey", match_key AS "matchKey",
-              scout_user_id::text AS "scoutUserId", payload, confidence,
-              updated_at::text AS "updatedAt", source,
-              video_review_id::text AS "videoReviewId", video_at_seconds AS "videoAtSeconds"
-       FROM match_scout_entries
-       WHERE org_id = $1 AND event_key = $2 AND team_key = ANY($3::text[])
-       ORDER BY updated_at DESC
+      `SELECT e.id, e.schema_id AS "schemaId", target.team_key AS "teamKey", e.match_key AS "matchKey",
+              e.scout_user_id::text AS "scoutUserId", e.payload, e.confidence,
+              e.updated_at::text AS "updatedAt", e.source,
+              e.video_review_id::text AS "videoReviewId", e.video_at_seconds AS "videoAtSeconds"
+       FROM match_scout_entries e JOIN matches_ref m ON m.match_key=e.match_key AND m.event_key=e.event_key
+       JOIN unnest($3::text[]) AS target(team_key) ON lower(target.team_key)=lower(e.team_key)
+       ${CACHED_MATCH_LINEUP_SQL}
+       WHERE e.org_id=$1::uuid AND e.event_key=$2::text AND e.match_key<>$4::text
+         AND lower(e.team_key)=ANY(lineup.red || lineup.blue)
+         AND ${observableMatchSql("m")}
+       ORDER BY e.updated_at DESC, e.id
        LIMIT 400`,
-      [orgId, eventKey, teamKeys],
+      [orgId, eventKey, teamKeys, targetMatch],
     ),
     client.query<{
       id: string;
+      schemaId: string | null;
       teamKey: string;
       scoutUserId: string | null;
       payload: Record<string, unknown>;
       confidence: string | null;
       updatedAt: string | null;
     }>(
-      `SELECT id, team_key AS "teamKey", scout_user_id::text AS "scoutUserId",
+      `SELECT id, schema_id AS "schemaId", target.team_key AS "teamKey", scout_user_id::text AS "scoutUserId",
               payload, confidence, updated_at::text AS "updatedAt"
-       FROM pit_scout_entries
-       WHERE org_id = $1 AND event_key = $2 AND team_key = ANY($3::text[])
+       FROM pit_scout_entries e JOIN unnest($3::text[]) AS target(team_key) ON lower(target.team_key)=lower(e.team_key)
+       WHERE org_id = $1 AND event_key = $2
        ORDER BY updated_at DESC
        LIMIT 200`,
       [orgId, eventKey, teamKeys],
     ),
   ]);
 
-  const { loadEntryValidations, trustScoutPayloads } = await import("../scouting-trust");
+  const schemaIds = [...new Set([...matchRows.rows, ...pitRows.rows].flatMap(row => row.schemaId ? [row.schemaId] : []))];
+  const schemas = schemaIds.length ? await client.query<{ id: string; schema: SchemaDefinition }>(
+    `SELECT id, schema FROM scout_schemas WHERE org_id=$1::uuid AND id=ANY($2::uuid[])`, [orgId, schemaIds],
+  ) : { rows: [] };
+  const rolesBySchema = new Map(schemas.rows.map(s => [s.id, fieldRolesFromSchemaDefinitions([s.schema])] as const));
   const validations = await loadEntryValidations(
     client,
     orgId,
@@ -322,6 +330,7 @@ async function loadScoutOperations(
         id: row.id,
         teamKey: row.teamKey,
         entryType: "match" as const,
+        fieldRoles: row.schemaId ? rolesBySchema.get(row.schemaId) : undefined,
         matchKey: row.matchKey,
         scoutUserId: row.scoutUserId,
         payload: trusted?.trustedPayload ?? row.payload ?? {},
@@ -336,6 +345,7 @@ async function loadScoutOperations(
       id: row.id,
       teamKey: row.teamKey,
       entryType: "pit" as const,
+      fieldRoles: row.schemaId ? rolesBySchema.get(row.schemaId) : undefined,
       matchKey: null,
       scoutUserId: row.scoutUserId,
       payload: row.payload ?? {},
@@ -344,9 +354,7 @@ async function loadScoutOperations(
     })),
   ];
 
-  const built = buildOperationsFromScoutEntries(projectScoutEntriesForEngine(entries, fieldRoles), {
-    roles: fieldRoles,
-  });
+  const built = buildOperationsFromScoutEntries(entries);
   const operations: TeamOperationalSignal[] = built.map((row) => ({
     teamKey: row.teamKey,
     scoutSample: row.scoutSample,
@@ -542,11 +550,9 @@ export async function computeStrategyView(
                 e.year, m.red_alliance AS "redAlliance", m.blue_alliance AS "blueAlliance"
          FROM matches_ref m
          JOIN events_ref e ON e.event_key = m.event_key
+         ${CACHED_MATCH_LINEUP_SQL}
          WHERE m.event_key = $1
-           AND (
-             m.red_alliance->'teamKeys' ? $2
-             OR m.blue_alliance->'teamKeys' ? $2
-           )
+           AND lower($2::text)=ANY(lineup.red || lineup.blue)
            -- The same "next match" as Home, My Day and the pit TV: the first of ours still
            -- ahead. A six-hour window here opened Strategy on a match scored hours ago.
            AND ${matchStillAheadSql("m")}
@@ -567,8 +573,9 @@ export async function computeStrategyView(
           await client.query<{ matchKey: string; compLevel: string; matchNumber: number }>(
             `SELECT m.match_key AS "matchKey", m.comp_level AS "compLevel", m.match_number AS "matchNumber"
              FROM matches_ref m
+             ${CACHED_MATCH_LINEUP_SQL}
              WHERE m.event_key = $1
-               AND (m.red_alliance->'teamKeys' ? $2 OR m.blue_alliance->'teamKeys' ? $2)
+               AND lower($2::text)=ANY(lineup.red || lineup.blue)
              ORDER BY COALESCE(m.actual_time, m.predicted_time, m.event_time) DESC NULLS LAST, m.match_number DESC
              LIMIT 1`,
             [row.eventKey, teamKey],
@@ -593,8 +600,8 @@ export async function computeStrategyView(
     }, gameRules);
   }
 
-  const red = allianceKeys(upcoming.redAlliance);
-  const blue = allianceKeys(upcoming.blueAlliance);
+  const red = scheduledTeamKeys(upcoming.redAlliance);
+  const blue = scheduledTeamKeys(upcoming.blueAlliance);
   const allTeams = [...new Set([...red, ...blue])];
   if (red.length < 1 || blue.length < 1) {
     return setupPayload(access, {
@@ -741,6 +748,10 @@ export async function computeStrategyView(
   // veterans with two seasons each would pass while four robots with no rating are scored as 0.
   // Every robot in the match needs a rating before a win chance is shown.
   const ratedTeams = new Set(seasons.map((signal) => signal.teamKey));
+  // A match plan can use measured placement evidence even without ratings for a win forecast.
+  // This is descriptive context, never a new scoring coefficient.
+  const placements = await loadPlacementEvidence(client, { orgId: row.orgId, eventKey: row.eventKey, teamKeys: allTeams, excludeMatch: upcoming.matchKey });
+  const ourRobots = red.includes(teamKey) ? red : blue.includes(teamKey) ? blue : [];
   if (allTeams.some((key) => !ratedTeams.has(key))) {
     const hasAnyReference =
       access.tbaConfigured || access.cacheHasSync || access.statbotics.cacheHasMetrics;
@@ -751,6 +762,8 @@ export async function computeStrategyView(
           ? EMPTY_PREDICTION_COPY
           : EMPTY_PREDICTION_NO_RATINGS_COPY
         : EMPTY_PREDICTION_SETUP_COPY,
+      placements,
+      placementBriefing: placementBriefing(placements, ourRobots.filter(key => key !== teamKey)),
       steps: baseSteps,
       orgId: row.orgId,
       eventKey: row.eventKey,
@@ -768,6 +781,7 @@ export async function computeStrategyView(
     row.orgId,
     row.eventKey,
     allTeams,
+    upcoming.matchKey,
   );
 
   const opponentOps = operations.filter((op) => opponentKeys.includes(op.teamKey));
@@ -792,21 +806,19 @@ export async function computeStrategyView(
             m.red_alliance AS "redAlliance",
             m.blue_alliance AS "blueAlliance"
      FROM matches_ref m
+     ${CACHED_MATCH_LINEUP_SQL}
      WHERE m.event_key = $1
        AND m.winning_alliance IN ('red', 'blue')
        AND m.match_key <> $2
-       AND (
-         m.red_alliance->'teamKeys' ?| $3::text[]
-         OR m.blue_alliance->'teamKeys' ?| $3::text[]
-       )
+       AND (lineup.red || lineup.blue) && $3::text[]
      ORDER BY COALESCE(m.actual_time, m.post_result_time, m.event_time) DESC NULLS LAST
      LIMIT 24`,
-    [row.eventKey, upcoming.matchKey, allTeams],
+    [row.eventKey, upcoming.matchKey, allTeams.map(key => key.toLowerCase())],
   );
 
   const matchResults: MatchResultFact[] = matchHistory.rows.map((matchRow) => {
-    const redKeys = allianceKeys(matchRow.redAlliance);
-    const blueKeys = allianceKeys(matchRow.blueAlliance);
+    const redKeys = scheduledTeamKeys(matchRow.redAlliance);
+    const blueKeys = scheduledTeamKeys(matchRow.blueAlliance);
     const redScore =
       matchRow.redAlliance && typeof matchRow.redAlliance === "object"
         ? ((matchRow.redAlliance as { score?: number | null }).score ?? null)
@@ -908,6 +920,7 @@ export async function computeStrategyView(
   // This match's plan from its own levers and scouting; the engine's fixed lines become tips.
   const specificPlan = matchSpecificPlan({
     levers,
+    placements: ourRobots.length ? placements : [],
     ourTeamKey: leverTeamKey,
     partners: ourSide.map((contribution) => contribution.teamKey).filter((teamKey) => teamKey !== leverTeamKey),
     opponents: theirSide.map((contribution) => contribution.teamKey),
@@ -1055,6 +1068,7 @@ export async function computeStrategyView(
             ourAlliance,
             JSON.stringify({
               playbook,
+              placements,
               matchup: matchup.considerations,
               tendencies,
               scoutProvenance: scoutProvenance.slice(0, 80),
@@ -1155,6 +1169,7 @@ export async function computeStrategyView(
     prediction,
     allianceBreakdown,
     levers,
+    placements,
     playbook,
     matchup,
     tendencies,

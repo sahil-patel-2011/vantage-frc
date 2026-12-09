@@ -7,6 +7,7 @@
 import type { ScheduleContext, ScheduleMatch, ScheduleView } from "../schedule-board";
 import { attachSchedulePredictions } from "./schedule-predictions";
 import { attachTimelineDetail, tbaVideoUrl } from "./match-timeline";
+import { scheduledTeamKeys } from "../scouting/scheduled-stations";
 
 type TimelineDetailInput = Parameters<typeof attachTimelineDetail>[1];
 
@@ -31,7 +32,7 @@ export type TbaAllianceJson = {
   teamKeys?: unknown;
   team_keys?: unknown;
   score?: unknown;
-} | null;
+} | unknown[] | null;
 
 /** Raw `matches_ref` row as the schedule route selects it. */
 export type TbaMatchCacheRow = {
@@ -59,11 +60,7 @@ export type ScheduleCacheKind = "setup" | "cache_required" | "ready";
 
 /** Alliance team keys from TBA JSON — empty array when the cache omitted them, never padded. */
 export function allianceTeamKeys(alliance: TbaAllianceJson): string[] {
-  const keys = alliance?.teamKeys ?? alliance?.team_keys;
-  if (!Array.isArray(keys)) return [];
-  return keys
-    .map((key) => String(key).trim())
-    .filter((key) => key.length > 0);
+  return scheduledTeamKeys(alliance);
 }
 
 /**
@@ -74,7 +71,7 @@ export function allianceTeamKeys(alliance: TbaAllianceJson): string[] {
  * with a -1 to -1 result, so negative scores are treated as no score.
  */
 export function allianceScore(alliance: TbaAllianceJson): number | null {
-  const score = alliance?.score;
+  const score = Array.isArray(alliance) ? null : alliance?.score;
   if (score == null || score === "") return null;
   const parsed = Number(score);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;

@@ -139,11 +139,13 @@ export default function KickoffClient({ embedded = false }: { embedded?: boolean
         const data = (await response.json()) as { error?: string };
         if (!response.ok) {
           setError(data.error ?? "Action failed.");
-          return;
+          return false;
         }
         await load();
+        return true;
       } catch {
         setError("Network error — changes were not saved.");
+        return false;
       } finally {
         setBusyKey(null);
       }
@@ -218,14 +220,16 @@ export default function KickoffClient({ embedded = false }: { embedded?: boolean
   for (const entry of view.actions) yearSet.add(entry.seasonYear);
   for (const entry of view.priorities) yearSet.add(entry.seasonYear);
   for (const entry of view.ruleNotes) yearSet.add(entry.seasonYear);
+  for (const signal of view.nextSeasonSignals ?? []) {
+    if (signal.seasonYear != null) yearSet.add(signal.seasonYear - 1);
+  }
   const years = [...yearSet].sort((a, b) => b - a);
   const year = selectedYear != null && yearSet.has(selectedYear) ? selectedYear : view.context.defaultSeasonYear;
   const actions = view.actions.filter((entry) => entry.seasonYear === year);
   const priorities = view.priorities.filter((entry) => entry.seasonYear === year);
   const ruleNotes = view.ruleNotes.filter((entry) => entry.seasonYear === year);
   const summary = kickoffSummary(actions, priorities, ruleNotes);
-  // Next-season notes are not filtered by the year picker: they are about the
-  // season after this one, and there is only ever one of those to look at.
+  // The next-season panel groups notes by target year rather than combining old seasons.
   const nextSeasonSignals = view.nextSeasonSignals ?? [];
   const seasonControl = (
     <label className="kick-year">
@@ -353,6 +357,7 @@ export default function KickoffClient({ embedded = false }: { embedded?: boolean
         ) : null}
         {section === "next" ? (
           <NextSeasonSection
+            key={`${orgId}:${year}`}
             signals={nextSeasonSignals}
             orgId={orgId}
             seasonYear={year + 1}

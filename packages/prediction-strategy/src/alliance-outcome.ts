@@ -29,7 +29,7 @@ export type TeamRatingDetail = {
   sample: number;
   auto: number;
   endgame: number;
-  reliability: number;
+  reliability: number | null;
   foulPenalty: number;
   sources: string[];
   eventKeys: string[];
@@ -124,7 +124,7 @@ export function rateTeam(
     endgame += weight * (totals.endgame / totals.matches);
   }
   const base = seasonWeightTotal ? weightedEpa / seasonWeightTotal : 0;
-  const reliability = operational?.reliability == null ? 0.85 : clamp(operational.reliability / 100);
+  const reliability = operational?.reliability == null ? null : clamp(operational.reliability / 100);
   const quality = operational?.qualityWeight == null ? 1 : clamp(operational.qualityWeight);
   const qualityScale = policy.scoutQualityEmphasis ? 0.55 + 0.45 * quality : quality;
   const scoutWeight = Math.min(
@@ -154,7 +154,7 @@ export function rateTeam(
   return {
     teamKey,
     rating:
-      base * (1 - scoutWeight + scoutWeight * reliability) + research - foulPenalty + teleopBoost,
+      (reliability == null ? base : base * (1 - scoutWeight + scoutWeight * reliability)) + research - foulPenalty + teleopBoost,
     sample: weightedMatches + (operational?.scoutSample ?? 0) * 0.5 * qualityScale,
     auto: (seasonWeightTotal ? auto / seasonWeightTotal : 0) + scoutAutoBoost,
     endgame: (seasonWeightTotal ? endgame / seasonWeightTotal : 0) + scoutEndgameBoost,

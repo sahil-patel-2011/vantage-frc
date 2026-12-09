@@ -6,12 +6,8 @@
  * kickoff, by which point nobody can find it. This is that chat with a shape:
  * every entry carries who saw it, where, and when.
  *
- * What this deliberately does not do is predict the game. It has no dataset of
- * past games to reason from and no way to acquire one honestly, so a sentence
- * like "next year will be a shooting game" would be invention dressed as
- * analysis — exactly the thing a team would then build a robot around. What it
- * does instead is aggregate the reads a team's own members recorded, and say
- * plainly how thin the evidence under each one is.
+ * Historical practice scenarios live separately. A released game's rule is
+ * not corroboration for a team member's interpretation of a new teaser.
  *
  * The confidence rules are deliberately hard to satisfy. A wrong "well
  * supported" in October costs a team its offseason.
@@ -28,6 +24,8 @@ export type SignalKind =
 
 export type Capability =
   | "scoring-height"
+  | "precision-placement"
+  | "shooting"
   | "ground-pickup"
   | "climb"
   | "traversal"
@@ -37,6 +35,8 @@ export type Capability =
 
 export const CAPABILITY_LABEL: Record<Capability, string> = {
   "scoring-height": "Scoring high",
+  "precision-placement": "Placing and releasing a game piece",
+  shooting: "Shooting a game piece into a target",
   "ground-pickup": "Picking up off the floor",
   climb: "Climbing or hanging",
   traversal: "Crossing the field",
@@ -54,6 +54,8 @@ export const SIGNAL_KIND_LABEL: Record<SignalKind, string> = {
 
 export type NextSeasonSignal = {
   id: string;
+  /** Older offline snapshots predate the API returning the stored target year. */
+  seasonYear?: number;
   kind: SignalKind;
   /** ISO date the signal was observed, not the date it was entered. */
   observedOn: string;
@@ -63,6 +65,15 @@ export type NextSeasonSignal = {
   /** What the person who recorded it thinks it points at. */
   pointsAt: Capability[];
 };
+
+/** Project a practice run's placement throughput, not the next game's rules or points.
+ * The denominator is elapsed time for the whole run, including failed attempts. */
+export function projectPlacementRun(attempts: number, placed: number, elapsed: number, windowSeconds: number) {
+  if (!Number.isSafeInteger(attempts) || attempts < 1 || !Number.isSafeInteger(placed) || placed < 0 || placed > attempts ||
+      !Number.isFinite(elapsed) || elapsed <= 0 || !Number.isFinite(windowSeconds) || windowSeconds <= 0) return null;
+  const expected = placed / elapsed * windowSeconds;
+  return Number.isFinite(expected) ? { expected, successRate: placed / attempts, secondsPerAttempt: elapsed / attempts } : null;
+}
 
 export type Confidence = "thin" | "worth-planning-for" | "well-supported";
 
@@ -89,9 +100,10 @@ function distinctSources(signals: NextSeasonSignal[]): number {
 
 function confidenceFor(signals: NextSeasonSignal[]): { confidence: Confidence; because: string } {
   const solid = corroborating(signals);
-  const sources = distinctSources(solid);
-  const hasAnnouncement = solid.some((signal) => signal.kind === "announcement");
-  const hasFtc = solid.some((signal) => signal.kind === "ftc-game");
+  const attributed = solid.filter(signal => signal.source.trim());
+  const sources = distinctSources(attributed);
+  const hasAnnouncement = attributed.some((signal) => signal.kind === "announcement");
+  const hasFtc = attributed.some((signal) => signal.kind === "ftc-game");
 
   if (sources >= 2 && (hasAnnouncement || hasFtc)) {
     return {
@@ -119,7 +131,7 @@ function confidenceFor(signals: NextSeasonSignal[]): { confidence: Confidence; b
   }
   return {
     confidence: "thin",
-    because: "One source. Find a second before this changes anything.",
+    because: sources ? "One source. Find a second before this changes anything." : "No source recorded. Add where this came from before relying on it.",
   };
 }
 
@@ -167,6 +179,31 @@ export function capabilityReads(signals: NextSeasonSignal[]): CapabilityRead[] {
   );
 }
 
+/** A practice recommendation for the selected year's signals, not odds. Height and
+ * pickup apply to either task; last year's scoring method is not a vote for this year. */
+export function scoringOutlook(reads: readonly CapabilityRead[]) {
+  const supported = (capability: Capability) =>
+    reads.some(read => read.capability === capability && read.confidence !== "thin");
+  const placement = supported("precision-placement");
+  const shooting = supported("shooting");
+  if (placement && shooting) return {
+    focus: "mixed", title: "Test both scoring methods",
+    detail: "Your sources support both placement and shooting. Run a trial of each with the same pickup before committing to either mechanism.",
+  } as const;
+  if (placement) return {
+    focus: "placement", title: "Prioritize placement practice",
+    detail: "Your sources point to placement. Compare elevator and arm reach, then measure how often the gripper releases cleanly at each height.",
+  } as const;
+  if (shooting) return {
+    focus: "shooting", title: "Prioritize shooting practice",
+    detail: "Your sources point to shooting. Compare accuracy from two distances and time the full pickup-to-score cycle.",
+  } as const;
+  return {
+    focus: "undetermined", title: "Too early to call the scoring method",
+    detail: "Placement is a useful drill, not a confirmed game: try an elevator or arm with a gripper. Record a sourced clue below to update the outlook.",
+  } as const;
+}
+
 /**
  * Whole days from `today` to `kickoff`, or null if either date is unusable.
  * Negative once kickoff has passed, so the caller can say "kickoff was" rather
@@ -181,7 +218,7 @@ export function daysUntil(kickoff: string, today: string): number | null {
 
 /** Said on the panel, not buried in a tooltip. */
 export const NEXT_SEASON_DISCLAIMER =
-  "These are your own team's notes, grouped. Vantage does not guess the game: nothing here comes from anywhere except what someone on your team wrote down and where they saw it.";
+  "Past games suggest tasks worth practicing, not the next game’s rules or odds. Your team’s signals are grouped separately below.";
 
 export const NEXT_SEASON_EMPTY =
   "Nothing recorded yet. When someone spots a teaser, or notices what this year's FTC game asks robots to do, add it here with a link so it is still findable in January.";

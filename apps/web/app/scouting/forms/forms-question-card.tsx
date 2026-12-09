@@ -81,10 +81,9 @@ export function FormQuestionCard({
           <span className="sfb-question-number" aria-hidden="true">{index + 1}</span>
           <span><strong>{question.label || "Untitled question"}</strong><small>{ANSWER_KIND_OPTIONS.find(option => option.kind === question.kind)?.label}{question.required ? " · Required" : " · Optional"}</small></span>
         </button>
-        {/* The whole row opens the question (no separate chevron); the handle reorders by drag or
-            arrow keys, and Duplicate and Remove sit behind More, where Remove asks first. */}
-        <div className="sfb-question-actions">
-          {canManage ? (
+        {/* Select a question to edit or arrange it. The rest of the outline stays one
+            target per question; Expand all still exposes every drag handle together. */}
+        {canManage && expanded ? <div className="sfb-question-actions">
             <button
               type="button"
               className="tier-drag-handle"
@@ -94,7 +93,6 @@ export function FormQuestionCard({
             >
               <span aria-hidden="true">⋮⋮</span>
             </button>
-          ) : null}
           <ActionMenu
             tone="row"
             overflowOnly
@@ -120,7 +118,7 @@ export function FormQuestionCard({
               },
             ]}
           />
-        </div>
+        </div> : null}
       </div>
       <div id={`question-editor-${question.id}`} className="sfb-question-editor" hidden={!expanded}>
       {expanded ? <>
@@ -178,7 +176,7 @@ export function FormQuestionCard({
           onChange={(optionsText) => onUpdate({ optionsText })}
         />
       ) : null}
-      {needsSettingsEditor(question.kind) ? (
+      {question.kind === "multi_counter" ? (
         <StudioSettingsEditor
           question={question}
           disabled={locked}
@@ -194,7 +192,10 @@ export function FormQuestionCard({
         <>
           {/* The settings most forms never change, folded: every question showed all of them. */}
           <details className="sfb-more">
-            <summary data-disclosure>Description, chart and more</summary>
+            <summary data-disclosure>Question settings</summary>
+            {question.kind !== "multi_counter" && needsSettingsEditor(question.kind) ? (
+              <StudioSettingsEditor question={question} disabled={locked} onChange={(settings) => onUpdate({ settings })} />
+            ) : null}
             <CollectionSettings question={question} index={index} match={isMatch} disabled={locked} onChange={collectionConfig => onUpdate({ collectionConfig })} />
             <FormsVisibilityEditor rule={question.visibleWhen} fieldKey={field.key} fields={fields} disabled={locked} onChange={onVisibleWhen} />
             <FormRow label="Description"><input value={question.helpText ?? ""} disabled={locked} onChange={event => onUpdate({ helpText: event.target.value })} placeholder="Optional guidance for scouts" /></FormRow>

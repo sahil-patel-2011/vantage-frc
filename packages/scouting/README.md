@@ -15,6 +15,35 @@ Field values are validated server-side by the same rules the tablet renders
 from, so a hand-crafted sync POST cannot smuggle a value past the UI that the
 form itself would have refused.
 
+### Building a placement practice form
+
+In **Competition → Forms**, choose the game and Match or Pit. Under **Add to
+this form**, choose **Placement practice template** to see the questions before
+applying them. On an untouched, unpublished season starter, **Use practice template**
+replaces the starter questions. On a published form or an edited draft, it only
+adds missing questions; an existing key or label wins. The season starter is
+also available here if you want to add back a season question. Rename questions
+and edit the choices to match your practice setup. **Preview** is local; only
+**Publish** makes a new version available to scouts.
+
+The template is available for any season, including the upcoming season before
+kickoff. Its low/middle/high targets are practice choices, not official rules.
+The stable keys are:
+
+- Match: `placements_made` and `placements_missed` are observed whole-robot
+  counts for the match, not points. An absent count is unknown, not zero.
+  `placement_levels` is the list of heights with an observed success, not counts
+  per height. `placement_notes` is free text.
+- Pit: `placement_mechanisms` (elevator, gripper, arm, other),
+  `pit_placement_levels` (heights demonstrated in the pit), `placement_pickup`
+  (pickup sources), and `pit_placement_notes`. These are capabilities and notes,
+  not match outcomes.
+
+No value formula or official scoring comparison is installed. To calculate an
+observed success rate, use only matches with **both** counters recorded and a
+nonzero total number of attempts. Do not infer success rates by level from the
+height choices or from a pit demonstration.
+
 ## The identity lock
 
 A scout never types their own name. Entries attribute to the signed-in member,

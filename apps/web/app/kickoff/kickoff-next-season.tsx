@@ -1,18 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { EmptyState, Button, askConfirm } from "../../components/ui";
+import { Button, askConfirm } from "../../components/ui";
 import {
   CAPABILITY_LABEL,
   NEXT_SEASON_DISCLAIMER,
-  NEXT_SEASON_EMPTY,
   SIGNAL_KIND_LABEL,
   capabilityReads,
+  scoringOutlook,
   type Capability,
   type NextSeasonSignal,
   type SignalKind,
 } from "../../lib/kickoff/next-season";
 import type { RunFn } from "./kickoff-model";
+import { PlacementRehearsal } from "./placement-rehearsal";
+import { historicalScenarios } from "../../lib/kickoff/historical-scenarios";
 
 const KINDS: SignalKind[] = ["announcement", "ftc-game", "teaser", "rumour"];
 const CAPABILITIES = Object.keys(CAPABILITY_LABEL) as Capability[];
@@ -52,7 +54,11 @@ export function NextSeasonSection({
   const [pointsAt, setPointsAt] = useState<Capability[]>([]);
   const busy = busyKey != null;
 
-  const reads = capabilityReads(signals);
+  const datedSignals = signals.filter(signal => signal.seasonYear === seasonYear);
+  const undatedSignals = signals.filter(signal => signal.seasonYear == null);
+  const reads = capabilityReads(datedSignals);
+  const outlook = scoringOutlook(reads);
+  const scenarios = historicalScenarios(seasonYear);
   const ready = note.trim().length > 0 && observedOn.length > 0;
 
   function toggle(capability: Capability) {
@@ -64,7 +70,7 @@ export function NextSeasonSection({
   }
 
   async function add() {
-    await run(
+    const saved = await run(
       {
         action: "add_next_season_signal",
         orgId,
@@ -77,6 +83,7 @@ export function NextSeasonSection({
       },
       "add-next-season-signal",
     );
+    if (!saved) return;
     setNote("");
     setSource("");
     setPointsAt([]);
@@ -84,10 +91,26 @@ export function NextSeasonSection({
 
   return (
     <section className="app-card soft-panel kick-section">
-      <h2>What next year might ask for</h2>
+      <h2>What {seasonYear} might ask for</h2>
+      <div className="ns-outlook">
+        <h3>{outlook.title}</h3>
+        <p>{outlook.detail}</p>
+      </div>
       <p className="app-muted">{NEXT_SEASON_DISCLAIMER}</p>
+      {scenarios.length > 0 && <div>
+        <h3>Scenarios from past games</h3>
+        {scenarios.map(scenario => <details key={scenario.task}>
+          <summary data-disclosure>{scenario.label}</summary>
+          <ul>{scenario.precedents.map(example => <li key={example.year}>
+            <a href={example.source}>{example.year} {example.game}</a>: {example.observation}
+          </li>)}</ul>
+          <p>{scenario.trial}</p>
+        </details>)}
+      </div>}
+      <PlacementRehearsal key={seasonYear} seasonYear={seasonYear} orgId={orgId} />
 
       {reads.length ? (
+        <details><summary data-disclosure>Evidence behind the outlook</summary>
         <ul className="ns-reads">
           {reads.map((read) => (
             <li key={read.capability} data-confidence={read.confidence}>
@@ -105,10 +128,11 @@ export function NextSeasonSection({
             </li>
           ))}
         </ul>
-      ) : (
-        <EmptyState soft title="Nothing spotted yet" description={NEXT_SEASON_EMPTY} />
-      )}
+        </details>
+      ) : null}
 
+      <details>
+      <summary data-disclosure>Record a signal</summary>
       <form
         className="ns-form"
         onSubmit={(event) => {
@@ -171,10 +195,12 @@ export function NextSeasonSection({
           {busyKey === "add-next-season-signal" ? "Saving…" : "Record it"}
         </Button>
       </form>
+      </details>
 
-      {signals.length ? (
+      {datedSignals.length ? (
+        <details><summary data-disclosure>Source notes ({datedSignals.length})</summary>
         <ol className="ns-log">
-          {signals.map((signal) => (
+          {datedSignals.map((signal) => (
             <li key={signal.id}>
               <div>
                 <strong>{signal.note}</strong>
@@ -198,7 +224,13 @@ export function NextSeasonSection({
             </li>
           ))}
         </ol>
+        </details>
       ) : null}
+      {undatedSignals.length > 0 && <details>
+        <summary data-disclosure>Older saved notes ({undatedSignals.length})</summary>
+        <p>These offline notes have no target year on this device. Reconnect to include them in the right season.</p>
+        <ul>{undatedSignals.map(signal => <li key={signal.id}>{signal.note}</li>)}</ul>
+      </details>}
     </section>
   );
 }

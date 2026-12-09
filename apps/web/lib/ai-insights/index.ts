@@ -26,6 +26,7 @@ export const INSIGHT_KINDS = [
   "kickoff_strategist",
   "schedule_risk",
   "video_scout_summary",
+  "scouting_analytics",
   "engagement_digest",
   "model_accuracy",
   "robot_blueprint",
@@ -40,6 +41,7 @@ export const INSIGHT_CAPABILITY: Record<InsightKind, "strategy" | "maintenance" 
   kickoff_strategist: "strategy",
   schedule_risk: "strategy",
   video_scout_summary: "team_intel",
+  scouting_analytics: "team_intel",
   engagement_digest: "team_intel",
   model_accuracy: "prediction",
   robot_blueprint: "cad",
@@ -52,6 +54,7 @@ export const INSIGHT_TITLES: Record<InsightKind, string> = {
   kickoff_strategist: "Kickoff strategist",
   schedule_risk: "Schedule risk",
   video_scout_summary: "Video scout summary",
+  scouting_analytics: "Scouting analysis",
   engagement_digest: "Engagement digest",
   model_accuracy: "Prediction accuracy",
   robot_blueprint: "Blueprint review",
@@ -771,7 +774,7 @@ function uuid(value: unknown, label: string) {
  */
 export type InsightMode = "computed" | "ai";
 
-export type InsightRequest = { orgId: string; kind: InsightKind; robotLabel: string; mode: InsightMode };
+export type InsightRequest = { orgId: string; kind: InsightKind; robotLabel: string; mode: InsightMode; eventKey?: string };
 
 export function parseInsightRequest(input: unknown): InsightRequest {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Invalid insight request");
@@ -782,10 +785,14 @@ export function parseInsightRequest(input: unknown): InsightRequest {
   if (robotLabelRaw.length > 40) throw new Error("Robot label must be 40 characters or fewer");
   const modeRaw = body.mode == null ? "computed" : String(body.mode);
   if (modeRaw !== "computed" && modeRaw !== "ai") throw new Error("Unknown insight mode");
+  if (kind === "scouting_analytics" && (typeof body.eventKey !== "string" || !/^[a-z0-9_-]{1,120}$/i.test(body.eventKey))) {
+    throw new Error("Choose a valid scouting event");
+  }
   return {
     orgId: uuid(body.orgId, "Organization"),
     kind,
     robotLabel: robotLabelRaw || "competition",
     mode: modeRaw,
+    ...(kind === "scouting_analytics" ? { eventKey: String(body.eventKey) } : {}),
   };
 }

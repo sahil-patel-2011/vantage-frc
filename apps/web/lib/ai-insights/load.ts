@@ -1,4 +1,6 @@
 import type { PoolClient } from "@neondatabase/serverless";
+import { loadEventAnalytics } from "../scouting/event-analytics-load";
+import { buildScoutingAnalysis } from "../scouting/event-analytics";
 import {
   buildEngagementDigestInsight,
   buildInspectionAdvisorInsight,
@@ -29,8 +31,14 @@ import type { VideoNote, VideoReview } from "../video-review";
  * Moved out of app/api/ai-insights/route.ts so Ask AI skills read the same rows the insight
  * panels did — one loader, two callers. Read-only; runs on the caller's withRls client.
  */
-export async function loadInsight(client: PoolClient, request: InsightRequest): Promise<BuiltInsight> {
+export async function loadInsight(client: PoolClient, request: InsightRequest, userId?: string): Promise<BuiltInsight> {
   switch (request.kind) {
+    case "scouting_analytics": {
+      if (!userId || !request.eventKey) throw new Error("Choose your team and scouting event.");
+      const view = await loadEventAnalytics(client, { orgId: request.orgId, userId, eventKey: request.eventKey });
+      if (!view || (!view.totals.reports && !view.pit.reports)) throw new Error("No observable match reports or pit reports at this event yet.");
+      return buildScoutingAnalysis(view);
+    }
     case "practice_coach": {
       const [sessions, cycles] = await Promise.all([
         client.query<Omit<DriverSession, "cycles">>(

@@ -51,7 +51,8 @@ export const SCOUT_OUTBOX_CHANGED_EVENT = "vantage:scout-outbox-changed";
  * now, not at its next 12-second check: right after an offline save the pill used to be
  * missing for up to 12 seconds, and a scout read that as "nothing waiting".
  */
-function notifyOutboxChanged(detail: { sent?: number } = {}): void {
+export type QueuedStation = { orgId: string; eventKey: string; matchKey: string; teamKey: string };
+function notifyOutboxChanged(detail: { sent?: number; queuedStation?: QueuedStation } = {}): void {
   if (typeof window === "undefined" || typeof window.dispatchEvent !== "function") return;
   try {
     window.dispatchEvent(new CustomEvent(SCOUT_OUTBOX_CHANGED_EVENT, { detail }));
@@ -68,7 +69,9 @@ export async function queueEntry(entry: SyncEntry): Promise<void> {
   await scoutTransaction(user, OUTBOX, "readwrite", async tx => {
     await idbValue(tx.objectStore(OUTBOX).put(locked));
   });
-  notifyOutboxChanged();
+  notifyOutboxChanged(entry.type === "match" && entry.matchKey ? {
+    queuedStation: { orgId: entry.orgId, eventKey: entry.eventKey, matchKey: entry.matchKey, teamKey: entry.teamKey },
+  } : {});
 }
 
 /**
@@ -118,28 +121,36 @@ export async function getLastOrgId(): Promise<string | null> {
   return typeof row?.value === "string" ? row.value : null;
 }
 
-export async function cacheEvent(orgId: string, data: unknown): Promise<void> {
+const eventCacheKey = (orgId: string, linkedEvent?: string | null) => linkedEvent ? JSON.stringify([orgId, linkedEvent]) : orgId;
+
+export async function cacheEvent(orgId: string, data: unknown, linkedEvent?: string | null): Promise<void> {
   const user = await requireScoutStorageUser(orgId);
+  const author = (data as { scoutIdentity?: { userId?: string } } | null)?.scoutIdentity?.userId;
+  if (author && author !== user) throw new Error("Your scouting account changed; refresh to load its schedule.");
   await checkCacheSpace(cacheJsonBytes(data));
   await scoutTransaction(user, [CACHE, META], "readwrite", async tx => {
     await Promise.all([
-      idbValue(tx.objectStore(CACHE).put({ orgId, data, cachedAt: new Date().toISOString() })),
+      idbValue(tx.objectStore(CACHE).put({ orgId: eventCacheKey(orgId, linkedEvent), data, cachedAt: new Date().toISOString() })),
       idbValue(tx.objectStore(META).put({ key: LAST_ORG_KEY, value: orgId })),
     ]);
   });
 }
 
-export async function getCachedEvent<T>(orgId: string): Promise<T | null> {
-  return (await getCachedEventRecord<T>(orgId))?.data ?? null;
+export async function getCachedEvent<T>(orgId: string, linkedEvent?: string | null): Promise<T | null> {
+  return (await getCachedEventRecord<T>(orgId, linkedEvent))?.data ?? null;
 }
 
 /** The saved copy and when it was saved, so a page can say "the copy from 3 minutes ago". */
-export async function getCachedEventRecord<T>(orgId: string): Promise<{ data: T; cachedAt: string | null } | null> {
+export async function getCachedEventRecord<T>(orgId: string, linkedEvent?: string | null): Promise<{ data: T; cachedAt: string | null } | null> {
   const user = await scoutStorageUser(orgId);
   if (!user) return null;
-  const row = await scoutTransaction(user, CACHE, "readonly", tx =>
-    idbValue<{ data: T; cachedAt?: string } | undefined>(tx.objectStore(CACHE).get(orgId)));
+  const keys = linkedEvent ? [eventCacheKey(orgId, linkedEvent), orgId] : [orgId];
+  const rows = await scoutTransaction(user, CACHE, "readonly", tx => Promise.all(keys.map(key =>
+    idbValue<{ data: T; cachedAt?: string } | undefined>(tx.objectStore(CACHE).get(key)))));
   await assertScoutStorageUser(user, orgId);
+  // An older phone may have only the active copy. Use it for a link only when it names that event.
+  const row = rows.filter(r => r?.data && (!linkedEvent || (r.data as { eventKey?: string }).eventKey === linkedEvent))
+    .sort((a, b) => (b?.cachedAt ?? "").localeCompare(a?.cachedAt ?? ""))[0];
   return row?.data ? { data: row.data, cachedAt: typeof row.cachedAt === "string" ? row.cachedAt : null } : null;
 }
 
@@ -165,8 +176,9 @@ export async function pendingCounts(orgId?: string): Promise<{ entries: number; 
   };
 }
 
-export async function listPendingEntries(orgId?: string): Promise<SyncEntry[]> {
+export async function listPendingEntries(orgId?: string, expectedUser?: string): Promise<SyncEntry[]> {
   const user = await scoutStorageUser(orgId);
+  if (expectedUser && user !== expectedUser) throw new Error("Your scouting account changed; refresh to load its reports.");
   if (!user) return [];
   const rows = await entriesFor(user, orgId);
   await assertScoutStorageUser(user, orgId);

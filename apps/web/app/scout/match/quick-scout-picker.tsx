@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import type { Bootstrap } from "../../scouting/scouting-model";
-import { scoutedRobots } from "../../scouting/scouting-model";
+import { StationTiles } from "../../scouting/station-tiles";
+import { occupiedStation, stationLabel as coverageLabel, type StationCoverage } from "../../../lib/scouting/station-coverage";
 import {
   labelForMatchKey,
   matchCard,
@@ -12,6 +13,8 @@ import {
   orderedSchedule,
 } from "../../../lib/scouting/next-match";
 import { robotStation, stationLabel } from "../../../lib/scouting/scout-context";
+import { normalizeTeamKey } from "../../../lib/scouting/scout-target";
+import { firstOpenStation } from "../../../lib/scouting/first-open-station";
 
 export type QuickTarget = { matchKey: string; teamKey: string };
 
@@ -29,28 +32,28 @@ function timeLabel(iso: string | null | undefined): string | null {
  */
 export function QuickScoutPicker({
   data,
-  savedHere,
+  coverage,
   resume,
   focusMatchKey = null,
   ownTeamKey = null,
   onPick,
+  onAutomaticPick,
+  watched,
 }: {
   data: Bootstrap;
-  savedHere: QuickTarget[];
+  coverage: StationCoverage;
   resume: (QuickTarget & { label: string }) | null;
   /** After a save, the card opens on the match the "Next" button names, not back at the start. */
   focusMatchKey?: string | null;
   /** Our own robot ("frc6925"), named as such when it comes up. */
   ownTeamKey?: string | null;
   onPick(target: QuickTarget): void;
+  onAutomaticPick?: (target: QuickTarget) => void;
+  watched: ReadonlySet<string>;
 }) {
   const schedule = useMemo(() => orderedSchedule(data.matches ?? []), [data.matches]);
-  const scouted = useMemo(
-    () => [...scoutedRobots(data), ...savedHere],
-    [data, savedHere],
-  );
-  const done = (matchKey: string, teamKey: string) =>
-    scouted.some((entry) => entry.matchKey === matchKey && entry.teamKey === teamKey);
+  const scouted = coverage.occupiedTargets;
+  const pick = (matchKey: string, teamKey: string) => onPick({ matchKey, teamKey });
 
   const mine = useMemo(() => {
     const now = Date.now();
@@ -60,10 +63,11 @@ export function QuickScoutPicker({
       .sort((a, b) => schedule.indexOf(a.match!) - schedule.indexOf(b.match!));
   }, [data.assignments, schedule]);
 
-  const startIndex = useMemo(
-    () => nextMatchIndex(schedule, scouted, data.assignments ?? []),
-    [schedule, scouted, data.assignments],
-  );
+  const startIndex = useMemo(() => {
+    const first = firstOpenStation(schedule, data.assignments ?? [], coverage, watched, ownTeamKey, Date.now());
+    return first ? schedule.findIndex(match => match.matchKey === first.matchKey)
+      : nextMatchIndex(schedule, scouted, (data.assignments ?? []).filter(a => !coverage.occupied(a.matchKey, a.teamKey)));
+  }, [schedule, scouted, data.assignments, coverage, watched, ownTeamKey]);
   const [index, setIndex] = useState<number | null>(null);
   const focusIndex = focusMatchKey ? schedule.findIndex((match) => match.matchKey === focusMatchKey) : -1;
   const shown = index ?? (focusIndex >= 0 ? focusIndex : startIndex);
@@ -71,8 +75,8 @@ export function QuickScoutPicker({
 
   const [byHandMatch, setByHandMatch] = useState("");
   const [byHandTeam, setByHandTeam] = useState("");
-  const byHandMatchKey = /^\d{1,3}$/.test(byHandMatch.trim()) && data.eventKey ? `${data.eventKey}_qm${Number(byHandMatch.trim())}` : null;
-  const byHandTeamKey = /^\d{1,5}$/.test(byHandTeam.trim()) ? `frc${Number(byHandTeam.trim())}` : null;
+  const byHandMatchKey = /^\d{1,3}$/.test(byHandMatch.trim()) && Number(byHandMatch) > 0 && data.eventKey ? `${data.eventKey}_qm${Number(byHandMatch.trim())}` : null;
+  const byHandTeamKey = normalizeTeamKey(byHandTeam);
   // A typed match the schedule has: pick from its six robots, so a mistyped team cannot file a
   // report against a robot that never played in it (254 in Qual 33).
   const typedMatch = byHandMatchKey ? schedule.find((match) => match.matchKey === byHandMatchKey) ?? null : null;
@@ -95,13 +99,13 @@ export function QuickScoutPicker({
           <ul className="qs-list">
             {mine.slice(0, 8).map(({ assignment, match }) => {
               const station = stationLabel(robotStation(match, assignment.teamKey));
-              const finished = done(assignment.matchKey, assignment.teamKey);
+              const status = coverage.state(assignment.matchKey, assignment.teamKey);
               const when = timeLabel(match?.matchTime);
               return (
                 <li key={`${assignment.matchKey}|${assignment.teamKey}`}>
                   <button
                     type="button"
-                    className={`qs-row${finished ? " is-done" : ""}`}
+                    className={`qs-row${occupiedStation(status) ? " station-occupied" : ""}`}
                     onClick={() => onPick({ matchKey: assignment.matchKey, teamKey: assignment.teamKey })}
                   >
                     <span className={`qs-dot ${station?.startsWith("Blue") ? "is-blue" : station ? "is-red" : ""}`} aria-hidden="true" />
@@ -113,7 +117,7 @@ export function QuickScoutPicker({
                         {when ? ` · ${when}` : ""}
                       </span>
                     </span>
-                    <span className="qs-row-end">{finished ? "Done" : <span aria-hidden="true" className="qs-chevron">›</span>}</span>
+                    <span className="qs-row-end">{coverageLabel[status]}</span>
                   </button>
                 </li>
               );
@@ -148,23 +152,8 @@ export function QuickScoutPicker({
               ›
             </button>
           </div>
-          <div className="qs-robots" role="group" aria-label={`Robots in ${card.label}`}>
-            {card.robots.map((robot) => (
-              <button
-                key={robot.teamKey}
-                type="button"
-                className={`qs-robot is-${robot.alliance}${robot.scouted ? " is-done" : ""}${robot.assignedToYou ? " is-mine" : ""}`}
-                onClick={() => onPick({ matchKey: card.match.matchKey, teamKey: robot.teamKey })}
-                aria-label={`Scout ${robot.teamNumber}, ${robot.alliance} ${robot.station}${robot.assignedToYou ? ", your robot" : ""}${robot.scouted ? ", already scouted" : ""}`}
-              >
-                <strong>{robot.teamNumber}</strong>
-                <small>
-                  {robot.alliance === "red" ? "Red" : "Blue"} {robot.station}
-                  {robot.assignedToYou ? " · Yours" : robot.teamKey === ownTeamKey ? " · Us" : robot.scouted ? " · Done" : ""}
-                </small>
-              </button>
-            ))}
-          </div>
+          <StationTiles quick card={card} coverage={coverage} watched={watched.has(card.match.matchKey)} ownTeamKey={ownTeamKey} onPick={pick}
+            onAutomaticPick={matchOpenForScouting(card.match, schedule) ? onAutomaticPick : undefined} />
         </section>
       ) : null}
 
@@ -174,18 +163,18 @@ export function QuickScoutPicker({
           className="qs-byhand-form"
           onSubmit={(event) => {
             event.preventDefault();
-            if (byHandMatchKey && byHandTeamKey && !typedRobots.length) onPick({ matchKey: byHandMatchKey, teamKey: byHandTeamKey });
+            if (byHandMatchKey && byHandTeamKey && typedRobots.length < 6) onPick({ matchKey: byHandMatchKey, teamKey: byHandTeamKey });
           }}
         >
           <label>
             <span>Qualification match</span>
             <input inputMode="numeric" pattern="[0-9]*" value={byHandMatch} onChange={(event) => setByHandMatch(event.target.value)} placeholder="12" />
           </label>
-          {typedRobots.length ? null : (
+          {typedRobots.length === 6 ? null : (
             <>
               <label>
                 <span>Team number</span>
-                <input inputMode="numeric" pattern="[0-9]*" value={byHandTeam} onChange={(event) => setByHandTeam(event.target.value)} placeholder="254" />
+                <input value={byHandTeam} onChange={(event) => setByHandTeam(event.target.value)} placeholder="254" />
               </label>
               <button type="submit" className="qs-primary" disabled={!byHandMatchKey || !byHandTeamKey}>
                 Scout this robot
@@ -194,26 +183,10 @@ export function QuickScoutPicker({
           )}
         </form>
         {typedCard && typedRobots.length ? (
-          <div className="qs-robots" role="group" aria-label={`Robots in ${typedCard.label}`}>
-            {typedRobots.map((robot) => (
-              <button
-                key={robot.teamKey}
-                type="button"
-                className={`qs-robot is-${robot.alliance}${robot.scouted ? " is-done" : ""}`}
-                onClick={() => onPick({ matchKey: typedCard.match.matchKey, teamKey: robot.teamKey })}
-                aria-label={`Scout ${robot.teamNumber}, ${robot.alliance} ${robot.station}${robot.scouted ? ", already scouted" : ""}`}
-              >
-                <strong>{robot.teamNumber}</strong>
-                <small>
-                  {robot.alliance === "red" ? "Red" : "Blue"} {robot.station}
-                  {robot.teamKey === ownTeamKey ? " · Us" : robot.scouted ? " · Done" : ""}
-                </small>
-              </button>
-            ))}
-          </div>
+          <StationTiles quick card={typedCard} coverage={coverage} watched={watched.has(typedCard.match.matchKey)} ownTeamKey={ownTeamKey} onPick={pick} />
         ) : byHandMatchKey && !typedMatch ? (
           <p className="qs-fineprint" role="status">
-            {labelForMatchKey(byHandMatchKey) ?? "That match"} is not on this phone’s copy of the schedule. Check the number on the field screen. A report for it is kept on this phone and sent once the match is on the schedule.
+            {labelForMatchKey(byHandMatchKey) ?? "That match"} is not on this phone’s copy of the schedule. Check the number on the field screen. You can still save a report on this phone.
           </p>
         ) : (
           <p className="qs-fineprint">Type the match number and its six robots show up to pick from.</p>

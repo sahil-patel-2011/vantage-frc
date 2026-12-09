@@ -49,7 +49,7 @@ import type { Bootstrap } from "../../scouting/scouting-model";
 import { CapturePad, QuickTile } from "./quick-scout-tiles";
 import { QuickScoutReview } from "./quick-scout-review";
 
-export type QuickSaved = { matchKey: string; teamKey: string; clientId: string };
+export type QuickSaved = SyncEntry & { matchKey: string; type: "match" };
 
 export const EDITING_NOTE = "You scouted this robot already. Saving replaces your earlier report.";
 export const NOTHING_RECORDED_NOTE =
@@ -316,7 +316,7 @@ export function QuickScoutMatch({
       }
       return;
     }
-    const entry: SyncEntry = {
+    const entry: QuickSaved = {
       clientId: initial.clientId,
       orgId,
       type: "match",
@@ -342,7 +342,7 @@ export function QuickScoutMatch({
     clearScoutDraft(draftKey);
     savingRef.current = false;
     setSaving(false);
-    onSaved({ matchKey, teamKey, clientId: initial.clientId });
+    onSaved(entry);
   }
 
   const shift = timesActions ? rebuiltShiftAt(elapsed, station?.alliance ?? null, matchCapture(payload)?.firstInactiveAlliance ?? "unknown") : null;

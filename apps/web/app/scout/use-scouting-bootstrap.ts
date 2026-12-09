@@ -51,14 +51,16 @@ export function useScoutingBootstrap(orgId: string, requestedEventKey: string | 
         setCachedAt(null);
         setFailure(null);
         setStatus("ready");
-        void cacheEvent(orgId, body).catch(() => undefined);
+        void cacheEvent(orgId, body, requestedEventKey).catch(() => undefined);
       } catch (error) {
         const kind = classifyScoutLoadFailure({
           online: typeof navigator === "undefined" ? true : navigator.onLine !== false,
           status: error instanceof BootstrapHttpError ? error.status : null,
           timedOut: error instanceof DOMException && error.name === "TimeoutError",
         });
-        const cached = await getCachedEventRecord<Bootstrap>(orgId).catch(() => null);
+        const statusCode = error instanceof BootstrapHttpError ? error.status : null;
+        const denied = statusCode !== null && [400, 401, 403, 404].includes(statusCode);
+        const cached = denied ? null : await getCachedEventRecord<Bootstrap>(orgId, requestedEventKey).catch(() => null);
         const copy = bootstrapForEvent(cached?.data ?? null, requestedEventKey);
         if (cancelled) return;
         setFailure(kind);
@@ -68,6 +70,8 @@ export function useScoutingBootstrap(orgId: string, requestedEventKey: string | 
           setCachedAt(cached?.cachedAt ?? null);
           setStatus("ready");
         } else {
+          setData(null);
+          setFromCache(false);
           setStatus("failed");
         }
       }
@@ -80,10 +84,9 @@ export function useScoutingBootstrap(orgId: string, requestedEventKey: string | 
   // Showing the saved copy because the network was slow or the server failed: keep trying.
   // No signal: try the moment the phone says it is back.
   useEffect(() => {
-    if (!failure) return;
     const again = () => setAttempt((value) => value + 1);
     window.addEventListener("online", again);
-    const timer = retriesByItself(failure) ? window.setInterval(() => {
+    const timer = failure && retriesByItself(failure) ? window.setInterval(() => {
       if (document.visibilityState !== "hidden" && navigator.onLine !== false) again();
     }, SCOUTING_RETRY_MS) : undefined;
     return () => {
@@ -102,11 +105,13 @@ export function useScoutingBootstrap(orgId: string, requestedEventKey: string | 
     retry: () => setAttempt((value) => value + 1),
     /** After the starter forms are created the server returns the new bootstrap. */
     replace: (next: Bootstrap) => {
+      if (!bootstrapForEvent(next, requestedEventKey)) return;
       setData(next);
       setFromCache(false);
       setCachedAt(null);
       setFailure(null);
       setStatus("ready");
+      void cacheEvent(orgId, next, requestedEventKey).catch(() => undefined);
     },
   };
 }

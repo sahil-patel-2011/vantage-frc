@@ -38,6 +38,7 @@ import {
 } from "@vantage/prediction-strategy";
 import { hubHref } from "../nav/hubs";
 import { withOrgHref } from "../nav/product-nav";
+import { canonicalJson } from "./publish-confirm";
 import { cyclicVisibilityKeys, isVisibleWhen, readVisibleWhen, type VisibleWhen } from "@vantage/scouting/visibility";
 
 export { SCOUT_IDENTITY_LOCK_COPY };
@@ -155,6 +156,8 @@ export type DraftFieldSettings = {
 
 export type DraftQuestion = {
   id: string;
+  /** Preserve imported/published settings the editor does not own (including legacy field types). */
+  sourceField?: FieldDefinition;
   visibleWhen?: VisibleWhen | null;
   /**
    * Stable published key. Once a field has shipped in a schema version, renaming
@@ -212,6 +215,7 @@ export function newDraftQuestion(partial?: Partial<DraftQuestion>): DraftQuestio
   return {
     id: partial?.id ?? `q_${Math.random().toString(36).slice(2, 10)}`,
     key: partial?.key,
+    ...(partial?.visibleWhen != null ? { visibleWhen: partial.visibleWhen } : {}),
     label: partial?.label ?? "",
     kind,
     // A section header is a heading, never a gate on save.
@@ -469,29 +473,46 @@ export function draftFromDefinition(definition: SchemaDefinition): {
   const { definition: locked } = stripScoutIdentityFields(definition);
   return {
     title: locked.title,
-    questions: locked.fields.map((field) =>
-      newDraftQuestion({
-        id: field.key,
-        key: field.key,
-        label: field.label,
-        helpText: field.helpText,
-        kind: fieldToAnswerKind(field),
-        required: Boolean(field.required),
-        optionsText:
-          field.type === "drivetrain_type" && !(field.options?.length)
-            ? DRIVETRAIN_OPTIONS_TEXT
-            : (field.options ?? []).join(", "),
-        role: fieldStrategyRole(field),
-        reset: fieldResetBehavior(field),
-        settings: settingsFromField(field),
-        chart: ["bar", "trend", "none"].includes(String(field.config?.chart)) ? field.config?.chart as DraftQuestion["chart"] : "auto",
-        collectionConfig: Object.fromEntries(Object.entries(field.config ?? {}).filter(([key]) => ["scoutPhase", "requireObservation", "integer", "min"].includes(key))),
-        // Invalid imported metadata stays opted out until the author chooses a rule.
-        ...(field.config?.officialComparison !== undefined ? { officialComparison: isOfficialComparisonMode(field.config.officialComparison) ? field.config.officialComparison : "none" } : field.config?.role === "none" ? { officialComparison: "none" } : {}),
-        visibleWhen: readVisibleWhen(field),
-      }),
-    ),
+    questions: locked.fields.map(field => ({ ...questionFromField(field), sourceField: field })),
   };
+}
+
+function questionFromField(field: FieldDefinition): DraftQuestion {
+  return newDraftQuestion({
+    id: field.key,
+    key: field.key,
+    label: field.label,
+    helpText: field.helpText,
+    kind: fieldToAnswerKind(field),
+    required: Boolean(field.required),
+    optionsText: field.options?.length ? serializeOptions(field.options) : field.type === "drivetrain_type" ? DRIVETRAIN_OPTIONS_TEXT : "",
+    role: fieldStrategyRole(field),
+    reset: fieldResetBehavior(field),
+    settings: settingsFromField(field),
+    chart: ["bar", "trend", "none"].includes(String(field.config?.chart)) ? field.config?.chart as DraftQuestion["chart"] : "auto",
+    collectionConfig: Object.fromEntries(Object.entries(field.config ?? {}).filter(([key]) => ["scoutPhase", "requireObservation", "integer", "min"].includes(key))),
+    // Invalid imported metadata stays opted out until the author chooses a rule.
+    ...(field.config?.officialComparison !== undefined ? { officialComparison: isOfficialComparisonMode(field.config.officialComparison) ? field.config.officialComparison : "none" } : field.config?.role === "none" ? { officialComparison: "none" } : {}),
+    visibleWhen: readVisibleWhen(field),
+  });
+}
+
+/** Drafts saved by older builders lack the field snapshot. Only use their exact base version. */
+export function restoreEditorQuestions(questions: DraftQuestion[], base: SchemaDefinition | undefined): DraftQuestion[] {
+  if (!base) return questions;
+  const fields = new Map(base.fields.map(field => [field.key, field]));
+  return questions.map(question => {
+    const sourceField = question.key ? fields.get(question.key) : undefined;
+    if (question.sourceField || !sourceField || fieldToAnswerKind(sourceField) !== question.kind) return question;
+    const before = questionFromField(sourceField);
+    return {
+      ...question, sourceField,
+      // Old drafts joined even a comma inside one choice with ", ". Preserve edited rows.
+      ...(sourceField.options && question.optionsText === sourceField.options.join(", ") ? { optionsText: before.optionsText } : {}),
+      // The old initializer omitted loaded conditions; an explicit null is the user's edit.
+      ...(question.visibleWhen === undefined && before.visibleWhen ? { visibleWhen: before.visibleWhen } : {}),
+    };
+  });
 }
 
 /**
@@ -580,38 +601,56 @@ function collectionConfigForQuestion(question: DraftQuestion, type: FieldType): 
   return config;
 }
 
-export function previewFieldForQuestion(question: DraftQuestion): FieldDefinition {
+function editableConfig(question: DraftQuestion): Record<string, unknown> {
   const type = kindToFieldType(question.kind);
   const config = { ...collectionConfigForQuestion(question, type), ...studioConfigForQuestion(question, type) };
   if (question.role !== "none") config.role = question.role;
   if (question.officialComparison && question.officialComparison !== "auto") config.officialComparison = question.officialComparison;
-  const field: FieldDefinition = {
-    key: question.key?.trim() || question.id,
-    label: question.label.trim() || "Untitled",
-    type,
-    required: type !== "section_header" && question.required ? true : undefined,
-    widget: question.kind,
-    ...(question.visibleWhen != null ? { visibleWhen: question.visibleWhen } : {}),
+  if (question.reset !== "reset" && type !== "section_header") config.resetBehavior = question.reset;
+  if (question.chart && question.chart !== "auto") config.chart = question.chart;
+  return config;
+}
+
+function fieldFromQuestion(question: DraftQuestion, key: string): FieldDefinition {
+  const source = question.sourceField;
+  const before = source ? questionFromField(source) : null;
+  const next = editableConfig(question);
+  const config = { ...source?.config };
+  if (before) {
+    // Applying a template, or editing just a label, must not rewrite another question's
+    // custom sub-counter keys, caps, strategy opt-out, or future settings as editor defaults.
+    const previous = editableConfig(before);
+    for (const name of new Set([...Object.keys(previous), ...Object.keys(next)])) {
+      if (canonicalJson(previous[name]) === canonicalJson(next[name])) continue;
+      if (next[name] === undefined) delete config[name];
+      else config[name] = next[name];
+    }
+    if (config.officialComparison !== undefined && !isOfficialComparisonMode(config.officialComparison)) config.officialComparison = "none";
+  } else Object.assign(config, next);
+  const field: FieldDefinition = source ? { ...source, key } : {
+    key, label: "", type: kindToFieldType(question.kind), widget: question.kind,
   };
-  if (Object.keys(config).length) field.config = config;
-  if (
-    type === "multiple_choice" ||
-    type === "dropdown" ||
-    type === "drivetrain_type" ||
-    type === "multi_select"
-  ) {
-    const options = parseOptions(
-      question.kind === "drivetrain" && !question.optionsText.trim()
-        ? DRIVETRAIN_OPTIONS_TEXT
-        : question.optionsText,
-    );
-    field.options = options.length
-      ? options
-      : type === "drivetrain_type"
-        ? [...DEFAULT_DRIVETRAIN_OPTIONS]
-        : options;
+  field.label = question.label.trim() || "Untitled";
+  if (question.required && question.kind !== "section") field.required = true;
+  else if (field.required) delete field.required;
+  if (question.helpText?.trim()) field.helpText = question.helpText.trim();
+  else if (!source && question.kind === "robot_image") field.helpText = "Upload or capture pit photos of the robot.";
+  else delete field.helpText;
+  if (canonicalJson(before?.visibleWhen) !== canonicalJson(question.visibleWhen)) {
+    delete config.visibleWhen;
+    delete field.visibleWhen;
+    if (question.visibleWhen) field.visibleWhen = question.visibleWhen;
   }
+  if (needsOptionEditor(question.kind) && (!source || before?.optionsText !== question.optionsText)) {
+    field.options = parseOptions(question.kind === "drivetrain" && !question.optionsText.trim() ? DRIVETRAIN_OPTIONS_TEXT : question.optionsText);
+  }
+  if (Object.keys(config).length) field.config = config;
+  else delete field.config;
   return field;
+}
+
+export function previewFieldForQuestion(question: DraftQuestion): FieldDefinition {
+  return fieldFromQuestion(question, question.key?.trim() || question.id);
 }
 
 /**
@@ -625,6 +664,7 @@ export function retypeQuestion(question: DraftQuestion, kind: AnswerKind): Draft
   if (question.kind === kind) return question;
   const next: DraftQuestion = {
     ...question,
+    sourceField: undefined,
     kind,
     settings: { ...defaultSettingsForKind(kind), ...carryOverSettings(question, kind) },
     // A section header is a heading; it can never gate a save.
@@ -704,56 +744,7 @@ export function definitionFromDraft(
     }
     assigned.set(question, key);
   }
-  const fields: FieldDefinition[] = questions.map((question) => {
-    const type = kindToFieldType(question.kind);
-    const key = assigned.get(question)!;
-    const field: FieldDefinition = {
-      key,
-      label: question.label.trim() || "Untitled",
-      type,
-      ...(question.helpText?.trim() ? { helpText: question.helpText.trim() } : {}),
-      // A section header is a heading; "required" on it would block saves forever.
-      required: (type !== "section_header" && question.required) || undefined,
-      widget: question.kind,
-      ...(question.visibleWhen != null ? { visibleWhen: question.visibleWhen } : {}),
-    };
-    const config: Record<string, unknown> = {};
-    Object.assign(config, collectionConfigForQuestion(question, type));
-    // "none" means auto-detect by key name — persist only explicit mappings so
-    // untouched conventional fields keep reaching strategy via inference.
-    if (question.role !== "none") config.role = question.role;
-    if (question.officialComparison && question.officialComparison !== "auto") config.officialComparison = question.officialComparison;
-    // "reset" is the default everywhere; only persist a deliberate choice.
-    if (question.reset !== "reset" && type !== "section_header") {
-      config.resetBehavior = question.reset;
-    }
-    Object.assign(config, studioConfigForQuestion(question, type));
-    if (question.chart && question.chart !== "auto") config.chart = question.chart;
-    if (Object.keys(config).length) field.config = config;
-    if (
-      type === "select" ||
-      type === "dropdown" ||
-      type === "multiple_choice" ||
-      type === "drivetrain_type" ||
-      type === "multi_select"
-    ) {
-      const options = parseOptions(
-        question.kind === "drivetrain" && !question.optionsText.trim()
-          ? DRIVETRAIN_OPTIONS_TEXT
-          : question.optionsText,
-      );
-      field.options =
-        options.length > 0
-          ? options
-          : type === "drivetrain_type"
-            ? [...DEFAULT_DRIVETRAIN_OPTIONS]
-            : options;
-    }
-    if (type === "robot_image") {
-      field.helpText = "Upload or capture pit photos of the robot.";
-    }
-    return field;
-  });
+  const fields = questions.map(question => fieldFromQuestion(question, assigned.get(question)!));
   return { title: title.trim() || "Scouting form", fields };
 }
 
