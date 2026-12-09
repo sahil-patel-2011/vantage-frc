@@ -406,7 +406,7 @@ export default function MatchDeltaWatcherClient() {
             <StatTile
               label="Prediction accuracy"
               value={formatMatchDeltaWatcherRate(view.summary.accuracyRate, loaded, {
-                hasWatched: watchedCount > 0,
+                hasWatched: (view.summary.winnerPicks ?? watchedCount) > 0,
               })}
             />
             <StatTile label="Total alerts" value={formatMatchDeltaWatcherMetric(view.summary.totalAlerts, loaded)} />

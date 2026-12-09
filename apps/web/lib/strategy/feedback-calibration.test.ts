@@ -42,4 +42,8 @@ it("grades exact scores separately from the winner and never counts a tie as a l
   const report = scoreGrades([row, { ...row, matchKey: "qm2", actualRed: 80, winner: null }]);
   expect(report.models[0]).toMatchObject({ matches: 2, exact: 1, mae: 2.5, accuracy: 1 });
   expect(report.recent.map((r) => r.correct)).toEqual([true, null]);
+  const withRange={...row,red:0,actualRed:0,actualBlue:0,winner:null,evidence:{...row.evidence,intervals:{red:[0,0] as const,blue:[5,9] as const}}};
+  const mixed=scoreGrades([row,withRange,{...withRange,actualRed:-1},{...row,evidence:{...row.evidence,intervals:{red:[8,2],blue:null}}}]);
+  expect(mixed.models[0]).toMatchObject({matches:3,intervals:2,coverage:.5});
+  expect(report.models[0]).toMatchObject({intervals:0,coverage:null});
 });

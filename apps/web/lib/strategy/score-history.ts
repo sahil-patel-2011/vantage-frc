@@ -4,6 +4,7 @@ import { withSavepoint } from "@vantage/db";
 import type { MatchForecast } from "@vantage/prediction-strategy";
 import { scheduledTeamKeys } from "../scouting/scheduled-stations";
 import { scoreFromFeed, type MatchScoreInputs } from "./match-score-feed";
+import { scoreInterval } from "./score-interval";
 
 /** Deliberately excludes raw scouting notes, user identifiers and prompt contents. */
 export function scoreCall(
@@ -25,6 +26,8 @@ export function scoreCall(
     explanation: base.confidence,
     redParts: base.red,
     blueParts: base.blue,
+    // An AI-adjusted point estimate does not inherit the statistical model's measured bounds.
+    intervals: ai ? null : {red:scoreInterval(base.redLow,base.redHigh),blue:scoreInterval(base.blueLow,base.blueHigh)},
     baseline: base.baseline ?? { red: base.red.total, blue: base.blue.total, pRed: base.redWinProbability },
     calibration: base.calibration ?? null,
     ai: ai

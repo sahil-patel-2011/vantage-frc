@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { TextBlockSkeleton } from "../../components/ui";
 import type { ScoreReport } from "../../lib/strategy/score-grades";
-type Evaluation = { modelVersion: string; matches: number; accuracy: number; logLoss: number; brier: number };
+type Evaluation = { modelVersion: string; matches: number; picks?:number; accuracy: number|null; logLoss: number; brier: number };
 export function PredictionEvaluation({ orgId }: { orgId: string | null }) {
   return <Performance key={orgId} orgId={orgId} />;
 }
@@ -54,6 +54,7 @@ function Performance({ orgId }: { orgId: string | null }) {
                 <dd>
                   {m.matches} matches · {m.mae.toFixed(1)} points off per alliance · {m.exact} exact
                   scorelines{m.brier !== null ? ` · Brier ${m.brier.toFixed(3)}` : ""}
+                  {m.coverage != null && m.intervals>0 ? ` · ${Math.round(m.coverage*100)}% of ${m.intervals} alliance scores inside their predicted range` : ""}
                 </dd>
               </div>
             ))}
@@ -103,7 +104,7 @@ function Performance({ orgId }: { orgId: string | null }) {
                 {model.modelVersion} · {model.matches} matches
               </dt>
               <dd>
-                {(model.accuracy * 100).toFixed(1)}% correct · Log loss {model.logLoss.toFixed(3)} · Brier{" "}
+                {model.accuracy===null ? "No winner picks (all 50/50)" : `${(model.accuracy*100).toFixed(1)}% correct across ${model.picks ?? model.matches} winner picks`} · Log loss {model.logLoss.toFixed(3)} · Brier{" "}
                 {model.brier.toFixed(3)}
               </dd>
             </div>

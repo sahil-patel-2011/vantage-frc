@@ -643,25 +643,17 @@ export function buildModelAccuracyInsight(outcomes: PredictionOutcome[], pending
   if (outcomes.length === 0) {
     lines.push(
       pending > 0
-        ? `${pending} prediction${pending === 1 ? " is" : "s are"} stored but no predicted match has a result yet — accuracy appears once matches are played.`
-        : "No predictions are stored yet — run Strategy on upcoming matches to start tracking model accuracy.",
+        ? `${pending} pre-match prediction${pending === 1 ? " awaits" : "s await"} an official result. There are no eligible decided matches to grade yet.`
+        : "No eligible pre-match predictions with a verified start and a decided outcome yet. Run Strategy before an upcoming match.",
     );
   } else {
     const accuracyPct = scored.accuracy == null ? null : Math.round(scored.accuracy * 100);
     lines.push(
-      `The model has called ${scored.count} played match${scored.count === 1 ? "" : "es"}${
-        accuracyPct != null ? ` at ${accuracyPct}% accuracy` : ""
-      }${scored.brierScore != null ? ` (Brier ${scored.brierScore})` : ""}.`,
+      `The model issued odds for ${scored.count} played match${scored.count === 1 ? "" : "es"}. ${
+        accuracyPct != null ? `It picked a winner ${scored.picks} time${scored.picks === 1 ? "" : "s"}, with ${accuracyPct}% correct.`
+          : "All calls were 50/50; there are no winner picks to grade."
+      }${scored.brierScore != null ? ` Brier score: ${scored.brierScore} (includes 50/50 calls; lower is better).` : ""}`,
     );
-    if (scored.brierScore != null) {
-      lines.push(
-        scored.brierScore <= 0.18
-          ? "Calibration is sharp — trust the probabilities in close-match decisions."
-          : scored.brierScore <= 0.25
-            ? "Calibration is reasonable — treat mid-range probabilities as coin-flips."
-            : "Calibration is noisy — feed more scouting data before leaning on the percentages.",
-      );
-    }
     if (worst && wrongness(worst) >= 0.6) {
       lines.push(
         `Biggest miss: ${worst.matchKey} — model gave red ${Math.round(worst.pRed * 100)}% and ${worst.winner} won. Debrief what the model could not see.`,

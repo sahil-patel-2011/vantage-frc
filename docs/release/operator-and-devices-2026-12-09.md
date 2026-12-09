@@ -15,6 +15,8 @@ The existing event-day reference sync records public forecasts for up to six upc
 
 An official result updates the persisted grade without rewriting the forecast. Calls are graded only when they precede the actual start and refer to the fielded lineups. Corrections can change a grade. Strategy → Model performance shows score error, exact scorelines, winner calls and their evidence. Public benchmarks and private team calls are not pooled together.
 
+Strategy, Ask AI and Match Delta Watcher grade saved winner probabilities against the same official, non-placeholder, pre-start results. A 50/50 call counts for probability scoring but makes no winner pick. A rescan removes upset alerts invalidated by corrected results. New statistical calls retain each alliance's score interval when one was issued; range coverage counts those intervals only. Neither historical calls lacking ranges nor AI adjustments are assigned ranges retroactively.
+
 On the 575 listed-order 2026 matches, the proposed probability correction changed 127 calls. Its Brier score was **0.16358**, slightly worse than the unchanged **0.16350**. The production calculation therefore retains the validated probability on this replay. A candidate is stored separately; it can affect live odds or points only with improvement on independently recorded calls at three or more *earlier completed events* (60 qualifying samples). This is not a guarantee of higher future accuracy, and the fixture has no first-publication timestamps.
 
 ## Verification and release gate

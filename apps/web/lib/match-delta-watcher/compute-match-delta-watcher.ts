@@ -2,6 +2,8 @@ import type { PoolClient } from "@neondatabase/serverless";
 import { hubHref } from "../nav/hubs";
 import { scoutEventLabel } from "../scouting/scouting-related";
 import { strategyCanSync } from "../strategy/strategy-related";
+import { readRecordedOutcomes } from "../strategy/recorded-outcomes";
+import { scheduledTeamKeys } from "../scouting/scheduled-stations";
 import { classifyMatchDelta, sortAlerts, summarizeAlerts } from ".";
 import type {
   MatchDeltaAlert,
@@ -188,7 +190,7 @@ export async function computeMatchDeltaWatcherView(
     };
   }
 
-  const [configResult, eventsResult, alertsResult, accuracyResult] = await Promise.all([
+  const [configResult, eventsResult, alertsResult, outcomes] = await Promise.all([
     client.query<ConfigRow>(
       `SELECT id, event_key AS "eventKey", enabled, upset_threshold AS "upsetThreshold",
               created_at::text AS "createdAt", updated_at::text AS "updatedAt"
@@ -219,33 +221,24 @@ export async function computeMatchDeltaWatcherView(
        FROM match_delta_watcher_alerts a
        JOIN matches_ref m ON m.match_key = a.match_key
        WHERE a.org_id = $1 AND a.event_key = $2
+         AND (a.alert_type='margin_surprise' OR (m.winning_alliance=a.actual_winner AND NOT m.placeholder))
        ORDER BY a.created_at DESC
        LIMIT 200`,
       [org.orgId, eventKey],
     ),
-    client.query<{ totalScored: string; correct: string }>(
-      `SELECT
-         count(*) FILTER (WHERE p.actual_winner IS NOT NULL) AS "totalScored",
-         count(*) FILTER (
-           WHERE p.actual_winner IS NOT NULL AND (
-             (p.actual_winner = 'red' AND p.p_red > p.p_blue) OR
-             (p.actual_winner = 'blue' AND p.p_blue > p.p_red) OR
-             (p.actual_winner = 'tie' AND p.p_red = p.p_blue)
-           )
-         ) AS "correct"
-       FROM predictions p
-       JOIN matches_ref m ON m.match_key = p.match_key
-       WHERE p.org_id = $1 AND m.event_key = $2
-         AND COALESCE(p.model_version, '') !~* 'demo'
-         AND COALESCE(p.caveats::text, '') !~* 'demo'`,
-      [org.orgId, eventKey],
-    ),
+    readRecordedOutcomes(client, org.orgId, {eventKey}),
   ]);
 
-  const alerts = sortAlerts(alertsResult.rows.map(mapAlert));
-  const totalScored = Number(accuracyResult.rows[0]?.totalScored ?? 0);
-  const correct = Number(accuracyResult.rows[0]?.correct ?? 0);
-  const summary = summarizeAlerts(alerts, totalScored, correct);
+  const current = new Map(outcomes.map(row=>[row.matchKey,row]));
+  const alerts = sortAlerts(alertsResult.rows.map(mapAlert).filter(alert => {
+    if (alert.alertType === "margin_surprise") return true;
+    const outcome=current.get(alert.matchKey);
+    if (!outcome || outcome.winner!==alert.actualWinner) return false;
+    return alert.alertType !== "winner_mismatch" || (outcome.pRed!==.5 && (outcome.pRed>.5)!==(outcome.winner==="red"));
+  }));
+  const picks=outcomes.filter(row=>row.pRed!==.5);
+  const correct=picks.filter(row=>(row.pRed>.5)===(row.winner==="red")).length;
+  const summary = summarizeAlerts(alerts, outcomes.length, correct, picks.length);
   const events = eventsResult.rows.map((row) => ({
     eventKey: row.eventKey,
     eventName: row.eventName ?? null,
@@ -310,23 +303,6 @@ export async function acknowledgeAlert(
   );
 }
 
-type ScanMatchRow = {
-  matchKey: string;
-  compLevel: string;
-  matchNumber: number;
-  pRed: number;
-  pBlue: number;
-  actualWinner: MatchDeltaAlliance;
-  redAlliance: { team_keys?: string[] } | string[] | null;
-  blueAlliance: { team_keys?: string[] } | string[] | null;
-};
-
-function teamKeysFromAlliance(value: ScanMatchRow["redAlliance"]): string[] {
-  if (Array.isArray(value)) return value.filter((v): v is string => typeof v === "string");
-  if (value && Array.isArray(value.team_keys)) return value.team_keys.filter((v): v is string => typeof v === "string");
-  return [];
-}
-
 /**
  * Scans an event's scored predictions against actual results and pick-list priorities, and
  * upserts delta alerts. Intended to be invoked on-demand (POST) and, going forward, from a cron
@@ -336,24 +312,13 @@ export async function scanEventForDeltas(
   client: PoolClient,
   input: { orgId: string; userId: string; eventKey: string; upsetThreshold: number },
 ): Promise<number> {
-  const [matchesResult, pickListResult] = await Promise.all([
-    client.query<ScanMatchRow>(
-      `SELECT p.match_key AS "matchKey", m.comp_level AS "compLevel", m.match_number AS "matchNumber",
-              p.p_red AS "pRed", p.p_blue AS "pBlue", p.actual_winner AS "actualWinner",
-              m.red_alliance AS "redAlliance", m.blue_alliance AS "blueAlliance"
-       FROM predictions p
-       JOIN matches_ref m ON m.match_key = p.match_key
-       WHERE p.org_id = $1 AND m.event_key = $2 AND p.actual_winner IS NOT NULL
-         AND COALESCE(p.model_version, '') !~* 'demo'
-         AND COALESCE(p.caveats::text, '') !~* 'demo'`,
-      [input.orgId, input.eventKey],
-    ),
+  await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1::text,0))", [`match-delta:${input.orgId}:${input.eventKey}`]);
+  const [matches, pickListResult] = await Promise.all([
+    readRecordedOutcomes(client,input.orgId,{eventKey:input.eventKey,includeLineups:true}),
     client.query<{ teamKey: string; rank: number }>(
       `SELECT e.team_key AS "teamKey", e.rank
        FROM pick_list_entries e
-       JOIN pick_lists l ON l.id = e.pick_list_id
-       WHERE l.org_id = $1 AND l.event_key = $2
-       ORDER BY l.updated_at DESC`,
+       WHERE e.pick_list_id=(SELECT l.id FROM pick_lists l WHERE l.org_id=$1::uuid AND l.event_key=$2::text ORDER BY l.updated_at DESC,l.id DESC LIMIT 1)`,
       [input.orgId, input.eventKey],
     ),
   ]);
@@ -363,16 +328,16 @@ export async function scanEventForDeltas(
     : null;
 
   let written = 0;
-  for (const match of matchesResult.rows) {
-    const pRed = Number(match.pRed);
-    const pBlue = Number(match.pBlue);
+  const wantedMatches: string[] = [], wantedTypes: string[] = [];
+  for (const match of matches) {
+    const pRed = match.pRed, pBlue=1-pRed;
     const predictedWinner: MatchDeltaAlliance = pRed === pBlue ? "tie" : pRed > pBlue ? "red" : "blue";
-    const redTeams = teamKeysFromAlliance(match.redAlliance);
-    const blueTeams = teamKeysFromAlliance(match.blueAlliance);
+    const redTeams = scheduledTeamKeys(match.redAlliance);
+    const blueTeams = scheduledTeamKeys(match.blueAlliance);
 
     const classifications = classifyMatchDelta({
       predictedWinner,
-      actualWinner: match.actualWinner,
+      actualWinner: match.winner,
       pRed,
       pBlue,
       redTeams,
@@ -382,6 +347,7 @@ export async function scanEventForDeltas(
     });
 
     for (const classification of classifications) {
+      wantedMatches.push(match.matchKey); wantedTypes.push(classification.alertType);
       await client.query(
         `INSERT INTO match_delta_watcher_alerts (
            org_id, event_key, match_key, alert_type, severity, predicted_winner, actual_winner,
@@ -400,9 +366,9 @@ export async function scanEventForDeltas(
           match.matchKey,
           classification.alertType,
           classification.severity,
-          predictedWinner,
-          match.actualWinner,
-          Math.max(pRed, pBlue),
+          pRed === 0.5 ? null : predictedWinner,
+          match.winner,
+          pRed === 0.5 ? null : Math.max(pRed, pBlue),
           classification.summary,
           classification.teamsInvolved,
           input.userId,
@@ -411,5 +377,11 @@ export async function scanEventForDeltas(
       written += 1;
     }
   }
+  // Official corrections and withdrawn results can make an old alert cease to exist.
+  // Keep acknowledgements on surviving alerts; only reconcile types this scanner produces.
+  await client.query(`DELETE FROM match_delta_watcher_alerts a
+    WHERE a.org_id=$1::uuid AND a.event_key=$2::text AND a.alert_type IN ('winner_mismatch','pick_list_upset')
+      AND NOT EXISTS (SELECT 1 FROM unnest($3::text[],$4::text[]) AS keep(match_key,alert_type)
+        WHERE keep.match_key=a.match_key AND keep.alert_type=a.alert_type)`,[input.orgId,input.eventKey,wantedMatches,wantedTypes]);
   return written;
 }

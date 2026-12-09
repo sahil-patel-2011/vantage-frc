@@ -421,7 +421,9 @@ describe("prediction to strategy", () => {
         { pRed: 0.8, winner: "red" },
         { pRed: 0.4, winner: "blue" },
       ]),
-    ).toEqual({ count: 2, accuracy: 1, brierScore: 0.1 });
+    ).toEqual({ count: 2, picks: 2, accuracy: 1, brierScore: 0.1 });
+    expect(predictionAccuracy([{pRed:.5,winner:"red"},{pRed:.5,winner:"blue"}]))
+      .toEqual({count:2,picks:0,accuracy:null,brierScore:.25});
   });
 });
 

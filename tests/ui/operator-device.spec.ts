@@ -178,9 +178,10 @@ test("grades explain the exact score, winner and AI contribution from real retur
   await page.route("**/api/strategy/evaluation?**", (r) =>
     r.fulfill({
       json: {
-        models: [],
+        models: [{modelVersion:"Even odds",matches:2,picks:0,accuracy:null,logLoss:Math.log(2),brier:.25}],
         scores: {
-          models: [{ model: "OPR+ai", source: "team", matches: 1, mae: 1, exact: 0, brier: 0.16 }],
+          models: [{ model: "OPR+ai", source: "team", matches: 1, mae: 1, exact: 0, brier: 0.16 },
+            {model:"Public statistical model",source:"reference",matches:2,mae:5,exact:0,brier:.25,coverage:.75,intervals:4}],
           recent: [
             {
               source: "team",
@@ -205,6 +206,8 @@ test("grades explain the exact score, winner and AI contribution from real retur
   await page.goto("/__operator/grades");
   await page.addScriptTag({ content: bundle });
   await page.getByText("Model performance", { exact: true }).click();
+  await expect(page.getByText(/No winner picks \(all 50\/50\)/)).toBeVisible();
+  await expect(page.getByText(/75% of 4 alliance scores inside their predicted range/)).toBeVisible();
   await page.getByText("Recent calls and evidence", { exact: true }).click();
   await expect(page.getByText(/Called 75–71 · final 76–70/)).toBeVisible();
   await expect(page.getByText(/AI adjusted red by 1/)).toBeVisible();

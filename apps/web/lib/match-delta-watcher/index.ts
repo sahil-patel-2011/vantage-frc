@@ -90,13 +90,15 @@ export function summarizeAlerts(
   alerts: MatchDeltaAlert[],
   totalScoredPredictions: number,
   correctPredictions: number,
+  winnerPicks = totalScoredPredictions,
 ): MatchDeltaSummary {
   return {
     totalWatchedMatches: totalScoredPredictions,
+    winnerPicks,
     totalAlerts: alerts.length,
     criticalAlerts: alerts.filter((a) => a.severity === "critical").length,
     unacknowledgedAlerts: alerts.filter((a) => !a.acknowledged).length,
-    accuracyRate: totalScoredPredictions > 0 ? correctPredictions / totalScoredPredictions : 0,
+    accuracyRate: winnerPicks > 0 ? correctPredictions / winnerPicks : 0,
   };
 }
 

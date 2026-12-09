@@ -1,3 +1,5 @@
+import { scoreInterval, type ScoreInterval } from "./score-interval";
+
 export type GradedCall = {
   source: "team" | "reference";
   model: string;
@@ -11,6 +13,7 @@ export type GradedCall = {
   evidence: {
     explanation: string;
     posted: number | null;
+    intervals?: {red?:ScoreInterval|null;blue?:ScoreInterval|null}|null;
     ai: { used: boolean; redDelta?: number; blueDelta?: number; model?: string; note?: string | null };
   };
 };
@@ -27,6 +30,8 @@ export function scoreGrades(rows: GradedCall[]) {
       wins: number;
       decided: number;
       picks: number;
+      intervals: number;
+      covered: number;
       brier: number;
     }
   >();
@@ -49,6 +54,8 @@ export function scoreGrades(rows: GradedCall[]) {
       wins: 0,
       decided: 0,
       picks: 0,
+      intervals: 0,
+      covered: 0,
       brier: 0,
     };
     const exact = r.red === r.actualRed && r.blue === r.actualBlue;
@@ -58,6 +65,12 @@ export function scoreGrades(rows: GradedCall[]) {
     g.matches++;
     g.exact += Number(exact);
     g.error += error;
+    for (const [actual,bounds] of [[r.actualRed,r.evidence.intervals?.red],[r.actualBlue,r.evidence.intervals?.blue]] as const) {
+      const interval = Array.isArray(bounds) && bounds.length===2 ? scoreInterval(bounds[0],bounds[1]) : null;
+      if (!interval) continue;
+      g.intervals++;
+      if (interval[0]<=actual && actual<=interval[1]) g.covered++;
+    }
     if (truth !== null) {
       g.brier += (r.pRed - truth) ** 2;
       g.decided++;
@@ -76,6 +89,8 @@ export function scoreGrades(rows: GradedCall[]) {
       matches: g.matches,
       exact: g.exact,
       mae: g.error / g.matches,
+      intervals:g.intervals,
+      coverage:g.intervals ? g.covered/g.intervals : null,
       brier: g.decided ? g.brier / g.decided : null,
       accuracy: g.picks ? g.wins / g.picks : null,
     })),

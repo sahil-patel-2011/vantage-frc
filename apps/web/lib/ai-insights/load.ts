@@ -1,5 +1,6 @@
 import type { PoolClient } from "@neondatabase/serverless";
 import { loadEventAnalytics } from "../scouting/event-analytics-load";
+import { readRecordedOutcomes } from "../strategy/recorded-outcomes";
 import { buildScoutingAnalysis } from "../scouting/event-analytics";
 import {
   buildEngagementDigestInsight,
@@ -298,29 +299,20 @@ export async function loadInsight(client: PoolClient, request: InsightRequest, u
 
     case "model_accuracy": {
       const [outcomes, pending] = await Promise.all([
-        client.query<{ matchKey: string; pRed: number; winner: "red" | "blue" }>(
-          `SELECT DISTINCT ON (p.match_key)
-                  p.match_key AS "matchKey", p.p_red::float8 AS "pRed", m.winning_alliance AS winner
-           FROM predictions p
-           JOIN matches_ref m ON m.match_key = p.match_key
-           WHERE p.org_id = $1 AND m.winning_alliance IN ('red', 'blue')
-             AND COALESCE(p.model_version, '') !~* 'demo'
-             AND COALESCE(p.caveats::text, '') !~* 'demo'
-           ORDER BY p.match_key, p.scored_at DESC
-           LIMIT 200`,
-          [request.orgId],
-        ),
+        readRecordedOutcomes(client, request.orgId, {limit:200}),
         client.query<{ count: number }>(
-          `SELECT count(*)::int AS count
+          `SELECT count(DISTINCT p.match_key)::int AS count
            FROM predictions p
            JOIN matches_ref m ON m.match_key = p.match_key
-           WHERE p.org_id = $1 AND (m.winning_alliance IS NULL OR m.winning_alliance NOT IN ('red', 'blue'))
+           WHERE p.org_id = $1::uuid AND NOT m.placeholder AND m.winning_alliance IS NULL AND m.post_result_time IS NULL
+             AND (m.actual_time IS NULL OR p.scored_at<m.actual_time)
+             AND coalesce((m.red_alliance->>'score')::int,-1)<0 AND coalesce((m.blue_alliance->>'score')::int,-1)<0
              AND COALESCE(p.model_version, '') !~* 'demo'
              AND COALESCE(p.caveats::text, '') !~* 'demo'`,
           [request.orgId],
         ),
       ]);
-      return buildModelAccuracyInsight(outcomes.rows, pending.rows[0]?.count ?? 0);
+      return buildModelAccuracyInsight(outcomes.map(({matchKey,pRed,winner}) => ({matchKey,pRed,winner})), pending.rows[0]?.count ?? 0);
     }
   }
 }

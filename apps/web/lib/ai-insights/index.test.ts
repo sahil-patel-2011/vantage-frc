@@ -335,8 +335,8 @@ describe("buildEngagementDigestInsight", () => {
 
 describe("buildModelAccuracyInsight", () => {
   it("handles no data and pending-only states", () => {
-    expect(buildModelAccuracyInsight([], 0).localText).toMatch(/No predictions are stored/);
-    expect(buildModelAccuracyInsight([], 3).localText).toMatch(/3 predictions are stored but no predicted match has a result/);
+    expect(buildModelAccuracyInsight([], 0).localText).toMatch(/No eligible pre-match predictions/);
+    expect(buildModelAccuracyInsight([], 3).localText).toMatch(/3 pre-match predictions await an official result/);
   });
   it("reports accuracy, calibration, and the biggest miss", () => {
     const built = buildModelAccuracyInsight(
@@ -347,10 +347,14 @@ describe("buildModelAccuracyInsight", () => {
       ],
       1,
     );
-    expect(built.localText).toMatch(/called 3 played matches at 67% accuracy/);
+    expect(built.localText).toMatch(/picked a winner 3 times, with 67% correct/);
     expect(built.localText).toMatch(/Biggest miss: 2026onto_qm2 — model gave red 70% and blue won/);
     expect(built.localText).toMatch(/1 prediction awaits results/);
     expect(built.sources.some((source) => source.classification === "model_inference")).toBe(true);
+  });
+  it("does not call 50/50 a correct pick or claim proven calibration from a small sample",()=>{
+    const text=buildModelAccuracyInsight([{matchKey:"m1",pRed:.5,winner:"red"}],0).localText;
+    expect(text).toContain("no winner picks");expect(text).toContain("Brier score: 0.25");expect(text).not.toContain("trust the probabilities");
   });
 });
 

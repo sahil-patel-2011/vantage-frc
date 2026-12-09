@@ -596,12 +596,15 @@ export function buildStrategyPlaybook(input: {
 export function predictionAccuracy(
   outcomes: Array<{ pRed: number; winner: Alliance }>,
 ) {
-  if (!outcomes.length) return { count: 0, accuracy: null, brierScore: null };
-  const correct = outcomes.filter(({ pRed, winner }) => (pRed >= 0.5) === (winner === "red")).length;
+  const decided = outcomes.filter(({pRed,winner}) =>
+    Number.isFinite(pRed) && pRed >= 0 && pRed <= 1 && (winner === "red" || winner === "blue"));
+  if (!decided.length) return { count: 0, picks: 0, accuracy: null, brierScore: null };
+  const picks = decided.filter(({pRed}) => pRed !== 0.5);
+  const correct = picks.filter(({ pRed, winner }) => (pRed > 0.5) === (winner === "red")).length;
   const brier =
-    outcomes.reduce((sum, outcome) => sum + (outcome.pRed - (outcome.winner === "red" ? 1 : 0)) ** 2, 0) /
-    outcomes.length;
-  return { count: outcomes.length, accuracy: round(correct / outcomes.length), brierScore: round(brier) };
+    decided.reduce((sum, outcome) => sum + (outcome.pRed - (outcome.winner === "red" ? 1 : 0)) ** 2, 0) /
+    decided.length;
+  return { count: decided.length, picks: picks.length, accuracy: picks.length ? round(correct / picks.length) : null, brierScore: round(brier) };
 }
 
 /**
