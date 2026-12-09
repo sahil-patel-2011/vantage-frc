@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'">
+<title>Pit TV connection</title><style>
+:root{color-scheme:light dark;font:100%/1.5 system-ui,sans-serif;background:Canvas;color:CanvasText}*{box-sizing:border-box}
+main{max-width:35rem;margin:2rem auto;padding:0 1.25rem}h1{font-size:2rem;line-height:1.1;letter-spacing:-.04em}h2{font-size:1.15rem}
+form,label{display:grid;gap:.45rem}form{gap:1rem}input,select,button{min-height:44px;font:inherit;border:1px solid GrayText;border-radius:.65rem;padding:.5rem .7rem}
+button{background:Highlight;color:HighlightText;border:0;font-weight:600;cursor:pointer}details{margin-top:1.2rem}summary{cursor:pointer;min-height:44px}code{overflow-wrap:anywhere;user-select:all}[hidden]{display:none}
+</style></head><body><main><h1>Connect the pit TV</h1>
+<p>Already online? Edit and save the board in Pit TV. The paired screen picks it up automatically.</p>
+<h2>Bring Wi-Fi on a USB drive</h2><p>For a Pi running Raspberry Pi OS with NetworkManager. This works without internet. Network details stay on this computer and the drive.</p>
+<form autocomplete="off"><label>Wi-Fi name<input name="ssid" required maxlength="32" spellcheck="false"></label>
+<label>Network security<select name="security"><option value="wpa2">WPA2 Personal</option><option value="open">Open network</option></select></label>
+<label id="pass">Wi-Fi password<input type="password" name="password" autocomplete="off" required></label>
+<button>Save Wi-Fi profile…</button><small>The file grants network access. Keep the drive with the pit crew and remove the file after setup. Enterprise Wi-Fi needs the venue’s configuration.</small></form>
+<p role="status"></p><details id="instructions"><summary>On the Raspberry Pi</summary>
+<ol><li>Plug in the drive and open a terminal in the folder containing <code>vantage-pit.nmconnection</code>.</li>
+<li>Install the profile with private permissions:<br><code>sudo install -o root -g root -m 600 ./vantage-pit.nmconnection /etc/NetworkManager/system-connections/vantage-pit.nmconnection</code></li>
+<li>Load and connect:<br><code>sudo nmcli connection load /etc/NetworkManager/system-connections/vantage-pit.nmconnection</code><br><code>sudo nmcli connection up 'Vantage pit Wi-Fi'</code></li>
+<li>If the venue requires a web sign-in, finish it in Chromium. Then open the TV link. For a first installation, you can also set Wi-Fi in Raspberry Pi Imager.</li></ol></details>
+</main><script src="pi-setup.js"></script></body></html>

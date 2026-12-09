@@ -1,6 +1,6 @@
 # Vantage desktop
 
-*For anyone installing the desktop app, and contributors who build and release it. Last updated 2026-09-11.*
+*For anyone installing the desktop app, and contributors who build and release it. Updated 2026-12-09.*
 
 Desktop app for Windows and macOS around the hosted Vantage web app (`https://vantage-frc-web.vercel.app`).
 It is not a second backend. Auth, RLS, billing, and CAD jobs stay on the web deployment.
@@ -14,6 +14,8 @@ admin invites your exact email; everyone else lands on the waitlist.
 
 ## What the desktop build adds
 
+- **First run:** choose Follow system, Light or Dark, then sign in through your browser. The desktop receives its own revocable session; no password is copied into the app. In desktop settings (⌘, or Ctrl+,), hardware acceleration can be switched off. Reopen to change the renderer; local AI stops immediately when switched off. No unsupported GPU flags are forced.
+- **Pi setup without internet:** Desktop settings → Pit TV connection can save a NetworkManager profile to a USB drive for Raspberry Pi OS. The app does not upload Wi-Fi credentials. The file grants network access; follow the local import instructions and remove the copy from the drive afterwards. This is not a Bluetooth pairing service; an already-connected screen follows the board saved by its manager.
 - **Stays signed in.** The session lives in a persisted Electron partition
   (`persist:vantage`), so one sign-in survives restarts until the session expires
   or you sign out.

@@ -1,7 +1,7 @@
 {
   "name": "@vantage/desktop",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Vantage desktop shell for FRC teams \u2014 signed-in product in a native window.",
   "author": "Vantage",
   "repository": {
@@ -47,6 +47,10 @@
       "dist/**/*",
       "offline.html",
       "gate.html",
+      "welcome.html",
+      "welcome.js",
+      "pi-setup.html",
+      "pi-setup.js",
       "update.html",
       "local-ai.html",
       "package.json"
