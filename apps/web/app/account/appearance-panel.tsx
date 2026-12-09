@@ -35,6 +35,7 @@ import {
 } from "../../lib/cockpit/prefs";
 import { ThemeToggle } from "../theme-provider";
 import OfflineStoragePanel from "./offline-storage-panel";
+import { DeviceOptions } from "./device-options";
 import { HomeDefaultsPanel } from "./home-defaults-panel";
 import { LoadingLines } from "../../components/ui/skeleton";
 
@@ -340,6 +341,7 @@ export default function AppearancePanel({ orgId }: { orgId: string | null }) {
         </section>
       ) : null}
       <HomeDefaultsPanel orgId={orgId} />
+      <DeviceOptions />
       <OfflineStoragePanel />
       </details>
     </div>

@@ -319,7 +319,7 @@ export async function setMemberRole(
 export async function removeMember(
   client: PoolClient,
   actorUserId: string,
-  input: { orgId: string; userId: string },
+  input: { orgId: string; userId: string; graduate?: boolean },
 ) {
   await lockTeamAdministration(client, input.orgId);
   const actor = await client.query<{ role: OrgRole }>(
@@ -331,13 +331,16 @@ export async function removeMember(
   }
   if (input.userId === actorUserId) throw new Error("You can't remove yourself from the team here.");
 
-  const target = await client.query<{ role: OrgRole; email: string }>(
-    `SELECT m.role, u.email
+  const target = await client.query<{ role: OrgRole; email: string; name: string }>(
+    `SELECT m.role, u.email,u.name
      FROM memberships m JOIN users u ON u.id = m.user_id
      WHERE m.org_id = $1 AND m.user_id = $2`,
     [input.orgId, input.userId],
   );
-  if (!target.rows[0]) throw new Error("Member not found");
+  if (!target.rows[0]) {
+    if (input.graduate && (await client.query("SELECT 1 FROM team_alumni WHERE org_id=$1::uuid AND former_user_id=$2::uuid",[input.orgId,input.userId])).rowCount) return;
+    throw new Error("Member not found");
+  }
   // Another owner can be taken off by an owner (the one doing it stays); nobody else removes an owner.
   if (target.rows[0].role === "owner" && actor.rows[0].role !== "owner") {
     throw new Error("Only another owner can remove an owner from the team.");
@@ -347,6 +350,12 @@ export async function removeMember(
   }
   await assertAdminTenureAllowsRoleChange(client, { orgId: input.orgId, targetCurrentRole: target.rows[0].role, nextRole: "viewer" });
 
+  if (input.graduate) {
+    const display = target.rows[0].name?.trim();
+    await client.query(`INSERT INTO team_alumni(org_id,former_user_id,full_name,added_by) VALUES($1::uuid,$2::uuid,$3::text,$4::uuid)
+      ON CONFLICT(org_id,former_user_id) WHERE former_user_id IS NOT NULL DO NOTHING`,
+      [input.orgId,input.userId,display && !display.includes("@") ? display : "Former team member",actorUserId]);
+  }
   await client.query(`DELETE FROM membership_capabilities WHERE org_id = $1 AND user_id = $2`, [input.orgId, input.userId]);
   await client.query(`DELETE FROM memberships WHERE org_id = $1 AND user_id = $2`, [input.orgId, input.userId]);
   await auditMembership(client, {
@@ -354,7 +363,7 @@ export async function removeMember(
     actorUserId,
     action: "member.removed",
     email: target.rows[0].email,
-    metadata: { userId: input.userId, role: target.rows[0].role },
+    metadata: { userId: input.userId, role: target.rows[0].role, alumni: Boolean(input.graduate) },
   });
   // After the audit row: the 0721 policy accepts the notice only right after this lead's removal.
   // No org_id on it, so the person still sees it once they can't open the team.

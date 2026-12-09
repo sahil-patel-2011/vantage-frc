@@ -89,7 +89,7 @@ export async function PATCH(request: Request) {
     const body = (await request.json()) as {
       orgId?: string;
       userId?: string;
-      action?: "set_capabilities" | "set_role" | "set_hub_access" | "remove" | "handover";
+      action?: "set_capabilities" | "set_role" | "set_hub_access" | "remove" | "graduate" | "handover";
       capabilities?: string[];
       role?: OrgRole;
       hubAccess?: Array<{ hubId: string; allowedTabIds?: string[] }>;
@@ -131,8 +131,8 @@ export async function PATCH(request: Request) {
         });
         return;
       }
-      if (body.action === "remove") {
-        await removeMember(client, current.user.id, { orgId, userId: body.userId! });
+      if (body.action === "remove" || body.action === "graduate") {
+        await removeMember(client, current.user.id, { orgId, userId: body.userId!, graduate: body.action === "graduate" });
         return;
       }
       if (body.action === "set_hub_access") {

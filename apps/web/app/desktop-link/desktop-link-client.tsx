@@ -49,6 +49,7 @@ export default function DesktopLinkClient() {
   const urlCode = params.get("code")?.trim() ?? "";
   const [code, setCode] = useState(() => formatCodeInput(urlCode));
   const [input, setInput] = useState(() => formatCodeInput(urlCode));
+  const [factor,setFactor] = useState(""), [factorMessage,setFactorMessage] = useState("");
   const [phase, setPhase] = useState<Phase>({ kind: urlCode ? "loading" : "enter" });
 
   const lookup = useCallback(async (candidate: string) => {
@@ -88,9 +89,18 @@ export default function DesktopLinkClient() {
       const response = await fetch("/api/desktop/approve", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ code }),
+        body: JSON.stringify({ code, factor:factor || undefined }),
       });
-      const data = (await response.json()) as { success?: boolean; machineName?: string; error?: string };
+      const data = (await response.json()) as { success?: boolean; machineName?: string; error?: string; code?: string };
+      if (response.status===403 && data.code==="authenticator_required") {
+        setFactor(""); setFactorMessage(data.error ?? "Enter your authenticator code.");
+        setPhase({kind:"ready",machineName,expiresAt:null}); return;
+      }
+      if (response.status === 401 || (response.status === 403 && data.code === "email_verification_required")) {
+        const query = new URLSearchParams({ next: `/desktop-link?code=${encodeURIComponent(code)}` });
+        if (response.status === 403) query.set("verify", "1");
+        window.location.assign(`/signin?${query}`); return;
+      }
       if (!response.ok || !data.success) {
         setPhase({ kind: "error", message: data.error ?? "Approval failed. Start again from the desktop app." });
         return;
@@ -141,16 +151,18 @@ export default function DesktopLinkClient() {
               Vantage desktop app in as <strong>you</strong>. If you didn&apos;t request this, close this page —
               the code expires on its own.
             </p>
-            <div className="desktop-link-actions">
+            <form className="desktop-link-actions" onSubmit={event=>{event.preventDefault();if(phase.kind==="ready")void approve(phase.machineName);}}>
+              {factorMessage && <label>Authenticator or recovery code
+                <input autoComplete="one-time-code" autoFocus maxLength={14} required value={factor} onChange={event=>setFactor(event.target.value)} />
+                <small role="status">{factorMessage}</small></label>}
               <button
-                type="button"
+                type="submit"
                 className="signin-submit"
                 disabled={phase.kind === "approving"}
-                onClick={() => void approve(phase.machineName)}
               >
                 {phase.kind === "approving" ? "Approving…" : "Approve sign-in"}
               </button>
-            </div>
+            </form>
           </>
         )}
 

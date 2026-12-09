@@ -35,7 +35,11 @@ export function forgetEntryTraces(): void {
 }
 
 /** Better Auth client sign-out — clears session cookies then hard-navigates away. */
+export async function desktopCleanupWindow(begin:boolean) {
+  try {await (window as Window & {vantageDesktop?:{sessionCleanup?:(begin:boolean)=>Promise<void>}}).vantageDesktop?.sessionCleanup?.(begin);} catch { /* Older shells navigate from the cookie event. */ }
+}
 export async function signOutAndRedirect(redirectTo = "/") {
+  await desktopCleanupWindow(true);
   try {
     const response = await fetch("/api/auth/sign-out", {
       method: "POST",
@@ -46,6 +50,7 @@ export async function signOutAndRedirect(redirectTo = "/") {
     });
     if (!response.ok) throw new Error("Sign-out failed");
   } catch {
+    await desktopCleanupWindow(false);
     window.alert("Could not sign out. Check your connection and try again.");
     return false;
   }
@@ -60,6 +65,7 @@ export async function signOutAndRedirect(redirectTo = "/") {
   if (snapshots.status === "rejected") {
     window.alert("You are signed out, but downloaded views could not be cleared. Clear this site's browser storage before sharing this device.");
   }
+  await desktopCleanupWindow(false);
   window.location.assign(safeAppPath(redirectTo, "/"));
   return true;
 }

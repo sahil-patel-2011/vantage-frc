@@ -4,7 +4,8 @@ import { useId, useState, type ReactNode } from "react";
 import { Button, Modal } from "../../../components/ui";
 import { forgetOfflineIdentity } from "../../../lib/offline/identity";
 import { clearFeatureSnapshotsOnSignOut } from "../../../lib/offline/feature-cache";
-import { signOutAndRedirect } from "../../../lib/sign-out";
+import { desktopCleanupWindow, forgetEntryTraces, signOutAndRedirect } from "../../../lib/sign-out";
+import { forgetDeletedAccountDrafts } from "../../../lib/chat/composer-draft";
 import { withOrgHref } from "../../../lib/nav/product-nav";
 import {
   ACCOUNT_DELETION_KEEPS,
@@ -17,7 +18,7 @@ import {
 } from "../../../lib/team-lifecycle/model";
 import "./team-lifecycle.css";
 
-type Outcome = { ok: true; next?: string } | { ok: false; error: string; reason?: LifecycleRefusal };
+type Outcome = { ok: true; next?: string; deletedUserId?:string } | { ok: false; error: string; reason?: LifecycleRefusal };
 
 async function send(url: string, method: string, body: unknown, fallback: string): Promise<Outcome> {
   try {
@@ -26,9 +27,9 @@ async function send(url: string, method: string, body: unknown, fallback: string
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     });
-    const data = (await response.json().catch(() => ({}))) as { error?: string; reason?: LifecycleRefusal; next?: string };
+    const data = (await response.json().catch(() => ({}))) as { error?: string; reason?: LifecycleRefusal; next?: string; deletedUserId?:string };
     if (!response.ok) return { ok: false, error: data.error ?? fallback, reason: data.reason };
-    return { ok: true, next: data.next };
+    return { ok: true, next: data.next, deletedUserId:data.deletedUserId };
   } catch {
     return { ok: false, error: `${fallback} Check your connection.` };
   }
@@ -211,8 +212,10 @@ export function AccountDeleteDialog({ email, onClose }: { email: string; onClose
   async function confirm(typed: string) {
     setBusy(true);
     setError("");
+    await desktopCleanupWindow(true);
     const outcome = await send("/api/account/delete", "POST", { confirm: typed.trim() }, "Your account wasn't deleted.");
     if (!outcome.ok) {
+      await desktopCleanupWindow(false);
       setBusy(false);
       setError(outcome.error);
       setReason(outcome.reason);
@@ -220,6 +223,8 @@ export function AccountDeleteDialog({ email, onClose }: { email: string; onClose
     }
     // The same tidy-up as signing out: nothing of this account stays on the device.
     forgetOfflineIdentity();
+    forgetEntryTraces();
+    try { if(outcome.deletedUserId)forgetDeletedAccountDrafts(outcome.deletedUserId,localStorage); } catch { /* Storage may be disabled. */ }
     await Promise.allSettled([
       clearFeatureSnapshotsOnSignOut(),
       typeof caches === "undefined"
@@ -227,6 +232,7 @@ export function AccountDeleteDialog({ email, onClose }: { email: string; onClose
         : caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith("vantage-shell-")).map((key) => caches.delete(key)))),
     ]);
     setBusy(false);
+    await desktopCleanupWindow(false);
     setDone("Your account is deleted. Taking you to the Vantage home page…");
     window.setTimeout(() => window.location.assign(outcome.next ?? "/"), 1500);
   }

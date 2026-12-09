@@ -1,4 +1,8 @@
 /** Device-only. Nothing typed here is sent to a model or copied into team memory. */
+export function forgetDeletedAccountDrafts(userId:string,storage:Storage) {
+  const prefix=`vantage.chat.v1:${encodeURIComponent(userId)}:`;
+  for(let i=storage.length-1;i>=0;i--){const key=storage.key(i);if(key?.startsWith(prefix))storage.removeItem(key);}
+}
 export function composerStore(userId: string, orgId: string, storage: Pick<Storage, "getItem" | "setItem" | "removeItem">) {
   const prefix = `vantage.chat.v1:${encodeURIComponent(userId)}:${encodeURIComponent(orgId)}:`;
   const read = (key: string) => { try { return storage.getItem(prefix + key); } catch { return null; } };

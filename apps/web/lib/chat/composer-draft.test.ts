@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { composerStore } from "./composer-draft";
+import { composerStore, forgetDeletedAccountDrafts } from "./composer-draft";
 
 it("keeps a prompt out of other accounts, teams and conversations, including retry IDs", () => {
   const data = new Map<string,string>();
@@ -18,4 +18,15 @@ it("keeps a prompt out of other accounts, teams and conversations, including ret
   expect(a.turn("private","Keep typing")).toBe(newer);
   a.save("private","");
   expect(restored.read("private")).toBeNull();
+});
+
+it("account deletion removes only that person's draft and retry keys across teams",()=>{
+  const rows=new Map<string,string>();
+  const store:Storage={get length(){return rows.size;},key:i=>[...rows.keys()][i]??null,getItem:k=>rows.get(k)??null,
+    setItem:(k,v)=>void rows.set(k,v),removeItem:k=>void rows.delete(k),clear:()=>rows.clear()};
+  for(const [id,org] of [["a","one"],["a","two"],["ab","one"]] as const){
+    const c=composerStore(id,org,store);c.save("new:private","kept");c.creation("new:private");c.select("new:private");}
+  forgetDeletedAccountDrafts("a",store);
+  expect([...rows.keys()].every(k=>k.startsWith("vantage.chat.v1:ab:"))).toBe(true);
+  expect(composerStore("ab","one",store).read("new:private")).toBe("kept");
 });

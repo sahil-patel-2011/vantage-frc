@@ -22,6 +22,7 @@ export function TeamAdminPeople({
   onAccess,
   onPasswordReset,
   onRemove,
+  onGraduate,
   onStepDown,
 }: {
   members: Member[];
@@ -31,6 +32,7 @@ export function TeamAdminPeople({
   onAccess: (member: Member) => void;
   onPasswordReset: (member: Member) => void;
   onRemove: (member: Member) => void;
+  onGraduate: (member: Member) => void;
   onStepDown: () => void;
 }) {
   const [query, setQuery] = useState("");
@@ -80,7 +82,7 @@ export function TeamAdminPeople({
           // change and remove students and parents or guests.
           const canManage =
             !self &&
-            (actorRole === "owner" || (member.role !== "owner" && member.role !== "admin"));
+            (actorRole === "owner" || (actorRole === "admin" && member.role !== "owner" && member.role !== "admin"));
           const who = member.name || member.email;
           return (
             <article key={member.userId}>
@@ -135,6 +137,7 @@ export function TeamAdminPeople({
                           ]),
                       ...(canManage
                         ? [
+                            { id: "graduate", label: "Move to alumni", onClick: () => onGraduate(member) },
                             {
                               id: "remove",
                               label: "Remove from team",

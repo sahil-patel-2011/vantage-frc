@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { MarketingDesktopWebLink } from "../../components/marketing/site-header";
 
-type Platform = "mac" | "windows" | "other";
+type Platform = "mac" | "windows" | "ios" | "other";
 type MacChip = "arm64" | "x64";
 
 export type MacDownloads = {
@@ -16,7 +16,8 @@ export type MacDownloads = {
 function detectPlatform(): Platform {
   const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
   const hint = `${nav.userAgentData?.platform ?? ""} ${navigator.platform ?? ""} ${navigator.userAgent}`.toLowerCase();
-  if (/mac|iphone|ipad/.test(hint)) return "mac";
+  if (/iphone|ipad|ipod/.test(hint) || (/mac/.test(hint) && navigator.maxTouchPoints>1)) return "ios";
+  if (/mac/.test(hint)) return "mac";
   if (/win/.test(hint)) return "windows";
   return "other";
 }
@@ -68,6 +69,10 @@ export function DesktopDownloads({ windowsUrl, mac }: { windowsUrl: string | nul
   ].filter((button): button is Button => Boolean(button));
   const ordered = [...buttons].sort((a, b) => Number(b.key === platform) - Number(a.key === platform));
   const primary = ordered.find((button) => button.key === platform) ?? null;
+  if (platform === "ios") return <section aria-label="Vantage on iPhone and iPad"><h2>Add Vantage to your Home Screen</h2>
+    <p>In Safari, tap Share → Add to Home Screen. Turn on Open as Web App if offered, then tap Add.</p>
+    <MarketingDesktopWebLink primary />
+    <details><summary>Download for a computer</summary>{ordered.map(b=><p key={b.key}><a href={b.href} download>{b.label}</a></p>)}</details></section>;
   return (
     <>
       <div className="actions">

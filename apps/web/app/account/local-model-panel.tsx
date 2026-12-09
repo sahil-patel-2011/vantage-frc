@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "../../components/ui";
+import { desktopDevice } from "../../lib/desktop/device";
 import { LOCAL_MODELS, humanSize } from "../../lib/local-model/catalog";
 import {
   consentCopy,
@@ -33,9 +34,11 @@ export function LocalModelPanel() {
   const [consented, setConsented] = useState(false);
   const [device, setDevice] = useState<DeviceProfile | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [desktop,setDesktop]=useState(false);
 
   useEffect(() => {
     let cancelled = false;
+    if(desktopDevice()){setDesktop(true);return;}
     setEnabled(localModelEnabled());
     setConsented(localModelConsented());
     void probeDevice().then((profile) => {
@@ -71,6 +74,10 @@ export function LocalModelPanel() {
 
   const blocked: (Eligibility & { ok: false }) | null = decision?.blocked ?? null;
 
+  if(desktop)return <details className="appearance-more appearance-more--card lm-panel"><summary data-disclosure><h2>Local AI</h2></summary>
+    <p>Use a model you have loaded in LM Studio. With hardware acceleration on, Vantage checks memory and disk before it runs work here.
+      A short prompt idea can be generated while Ask AI is idle on AC power. Your unfinished question is never used for this.</p>
+    <Button variant="secondary" onClick={()=>void (window as Window & {vantageDesktop?:{localAi?:{open:()=>Promise<void>}}}).vantageDesktop?.localAi?.open()}>Open Local AI settings</Button></details>;
   return (
     <details className="appearance-more appearance-more--card lm-panel">
       <summary data-disclosure><h2>Run a model on this computer</h2></summary>

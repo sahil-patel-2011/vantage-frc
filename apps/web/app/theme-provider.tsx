@@ -9,6 +9,7 @@ import { ConfirmProvider } from "../components/ui/confirm-dialog";
 import AppearanceRuntime from "../lib/branding/appearance-runtime";
 import { pathnameIsMarketingPage } from "../lib/marketing/public-theme";
 import { pathnameIsEntryScreen, pathnameUsesAppShell } from "../lib/nav/product-route";
+import { desktopDevice } from "../lib/desktop/device";
 
 const AppShell = dynamic(() => import("../components/app-shell"), { ssr: true });
 
@@ -119,6 +120,7 @@ export function deviceThemePreference(): ThemePreference {
  */
 export function applyThemeChoice(pref: ThemePreference) {
   applyPreference(pref);
+  void desktopDevice()?.save({ theme: pref }).catch(() => undefined);
 }
 
 /** Paint the document in `theme` without saving anything as a choice. */
@@ -164,7 +166,7 @@ export function ThemeToggle({ expanded = false }: { expanded?: boolean }) {
 
   async function choose(next: ThemePreference) {
     setPreference(next);
-    applyPreference(next);
+    applyThemeChoice(next);
     if (next === "system") return;
     try {
       await fetch("/api/theme", {
@@ -251,6 +253,12 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
     if (!productRoute) return;
     let cancelled = false;
     const markReady = () => document.documentElement.classList.add("theme-ready");
+    const device = desktopDevice();
+    if (device) {
+      void device.read().then(state => { if (!cancelled && state) applyPreference(state.theme); })
+        .catch(() => undefined).finally(() => { if (!cancelled) markReady(); });
+      return () => { cancelled = true; };
+    }
 
     // `null` means this browser has never picked a theme. Anything we write for
     // it would be the *default*, not a choice.

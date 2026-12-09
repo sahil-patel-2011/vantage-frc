@@ -1,6 +1,7 @@
 "use client";
 
 import { anySignal } from "../lib/abort/any-signal";
+import { desktopDevice } from "../lib/desktop/device";
 import "../app/product-styles";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -156,6 +157,23 @@ export default function AppShell() {
   const navigate = useCallback((href: string) => {
     pushAppNavigation((path) => router.push(path), href);
   }, [router]);
+
+  // Warm the signed-in desktop's two next destinations in the router's memory.
+  // No authenticated HTML/API response is written to a shared disk cache.
+  useEffect(() => {
+    const device = desktopDevice();
+    if (!device || !me.userId || !orgId || entryScreen || !online || !window.requestIdleCallback) return;
+    let active = true;
+    const handle = window.requestIdleCallback(() => {
+      void device.read().then(state => {
+        const net=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection;
+        if (!active || document.hidden || !state?.acceleration || !state.accelerationActive || net?.saveData || /2g/.test(net?.effectiveType ?? "")) return;
+        const destinations=pinHrefs.filter(path=>/^\/(?:dashboard|competition|team|build|business)(?:\?|$)/.test(path) && path.split("?")[0]!==window.location.pathname);
+        for(const href of [...new Set(destinations)].slice(0,2)) router.prefetch(withOrgHref(href,orgId));
+      }).catch(()=>undefined);
+    });
+    return ()=>{active=false;window.cancelIdleCallback(handle);};
+  },[entryScreen,me.userId,orgId,online,pinHrefs,router]);
 
   // Plain in-app links navigate without reloading the app (lib/nav/soft-navigation.ts).
   // On document, bubble phase: runs after React's handlers, so next/link clicks it

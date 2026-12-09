@@ -5,6 +5,7 @@ import { aiConnectionHref } from "../../lib/ai/connection";
 import { ChatConnectDialog } from "./chat-connect-dialog";
 import { ChatSettingsDialog, type ChatMemory, type ChatMemorySettings } from "./chat-settings-dialog";
 import { ChatStatusPrimary } from "./chat-status-action";
+import { useLocalStarter } from "./use-local-starter";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AiActionProposals } from "../../components/ai-action-proposals";
@@ -561,6 +562,7 @@ export default function ChatClient({
   const connectionBlocksSend = Boolean(orgId && aiConnection?.configured !== true);
   const hasSide = threads.length > 0 || bg.runs.length > 0;
   const conversationEmpty = !thread && !bg.selected;
+  const localStarter = useLocalStarter(!blocked && conversationEmpty && !text && !background && !pinned);
   const lastUserQuestion = useMemo(
     () => [...messages].reverse().find((item) => item.role === "user")?.content ?? "",
     [messages],
@@ -870,7 +872,7 @@ export default function ChatClient({
                   ? "Give it a goal, e.g. Summarize the bumper rules from the official manual"
                   : aiSkillById(shownSkillId)?.starters[0]
                     ? `Ask anything — e.g. ${aiSkillById(shownSkillId)!.starters[0]}`
-                    : "Ask anything about your team, a match, sponsors, the robot…"
+                    : localStarter ? `For example: ${localStarter}` : "Ask anything about your team, a match, sponsors, the robot…"
               }
             />
             <div className="ch-composer-foot">
