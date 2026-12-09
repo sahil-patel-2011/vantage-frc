@@ -224,6 +224,7 @@ export async function runLinkFlow(deps: LinkFlowDeps): Promise<LinkState> {
   }
 
   const expiresAt = now() + start.expiresIn * 1000;
+  if (cancelled()) return finish({phase:"cancelled"});
   deps.onState({ phase: "waiting", userCode: start.userCode, verificationUri: start.verificationUri, expiresAt });
   await deps.openExternal(start.verificationUri);
 
@@ -263,6 +264,7 @@ export async function runLinkFlow(deps: LinkFlowDeps): Promise<LinkState> {
   } catch {
     // A transient/invalid exchange is handled by the null check below.
   }
+  if (cancelled()) return finish({phase:"cancelled"});
   if (!exchange) {
     return finish({ phase: "error", message: "Sign-in could not be completed. Start again." });
   }

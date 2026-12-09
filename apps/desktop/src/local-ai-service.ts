@@ -52,6 +52,7 @@ export type LocalAiDeps = {
   readConfig: () => Promise<Partial<LocalAiConfig> | null>;
   writeConfig: (config: LocalAiConfig) => Promise<void>;
   system: () => Promise<{ totalMemBytes: number; freeDiskBytes: number | null }>;
+  allowed?: () => boolean;
   openApproval: (url: string) => void;
   onStatus: (status: LocalAiStatus) => void;
   sleep?: (ms: number) => Promise<void>;
@@ -90,6 +91,8 @@ export class LocalAiService {
   private lastError: string | null = null;
   private loop: Promise<void> | null = null;
   private current: AbortController | null = null;
+  private suggestion: AbortController | null = null;
+  private lastSuggestion = 0;
   private readonly sleep: (ms: number) => Promise<void>;
 
   constructor(private readonly deps: LocalAiDeps) {
@@ -100,15 +103,16 @@ export class LocalAiService {
     const saved = await this.deps.readConfig().catch(() => null);
     this.config = { ...EMPTY, ...(saved ?? {}), baseUrl: sanitizeLocalModelUrl(saved?.baseUrl) };
     this.requirements = checkLocalAiRequirements(await this.deps.system());
-    await this.refreshModels();
-    if (this.config.enabled) this.ensureLoop();
+    if (this.config.enabled && this.canAnswer()) { await this.refreshModels(); this.ensureLoop(); }
     this.emit();
   }
+
+  private canAnswer() { return this.requirements.ok && (this.deps.allowed?.() ?? true); }
 
   status(): LocalAiStatus {
     return {
       requirements: this.requirements,
-      enabled: this.config.enabled,
+      enabled: this.config.enabled && this.canAnswer(),
       baseUrl: this.config.baseUrl,
       reachable: this.reachable,
       models: this.models,
@@ -124,8 +128,12 @@ export class LocalAiService {
 
   /** Ask LM Studio which models are loaded; keeps the saved choice when it is still there. */
   async refreshModels() {
+    if (this.deps.allowed?.() === false) {
+      this.reachable = false; this.models = []; this.lastError = "Turn on hardware acceleration in Appearance and reopen Vantage to use Local AI.";
+      this.emit(); return this.status();
+    }
     try {
-      const response = await this.deps.fetcher(`${this.config.baseUrl}/models`, { signal: AbortSignal.timeout(2_500) });
+      const response = await this.deps.fetcher(`${this.config.baseUrl}/models`, { redirect:"error", signal: AbortSignal.timeout(2_500) });
       this.models = response.ok ? parseModelList(await response.json()) : [];
       this.reachable = response.ok;
     } catch {
@@ -157,15 +165,15 @@ export class LocalAiService {
 
   /** Switch answering on or off. On needs the machine to meet the bar and a pairing. */
   async setEnabled(enabled: boolean) {
-    if (enabled && !this.requirements.ok) {
-      this.lastError = this.requirements.problems[0] ?? "This computer doesn't meet the Local AI requirements.";
+    if (enabled && !this.canAnswer()) {
+      this.lastError = this.requirements.problems[0] ?? "Turn on hardware acceleration in Appearance and reopen Vantage to use Local AI.";
       this.emit();
       return this.status();
     }
     this.config.enabled = enabled;
     this.lastError = null;
     await this.save();
-    if (enabled) this.ensureLoop();
+    if (enabled) { await this.refreshModels(); this.ensureLoop(); }
     else this.stopLoop();
     this.emit();
     return this.status();
@@ -184,7 +192,7 @@ export class LocalAiService {
       if (!start.ok || !started.userCode || !started.pollToken || !started.verificationUri) {
         throw new Error(started.error || "Pairing couldn't start. Try again in a moment.");
       }
-      if (!started.verificationUri.startsWith(this.deps.origin)) throw new Error("Pairing answered with an unexpected address.");
+      if (new URL(started.verificationUri).origin !== new URL(this.deps.origin).origin) throw new Error("Pairing answered with an unexpected address.");
       this.pairing = { userCode: started.userCode, verificationUri: started.verificationUri };
       this.emit();
       this.deps.openApproval(started.verificationUri);
@@ -225,6 +233,7 @@ export class LocalAiService {
 
   /** Forget this computer's pairing (revoke it on /team/ai-bridge too). */
   async unpair() {
+    this.cancelPairing();
     this.stopLoop();
     this.config = { ...this.config, enabled: false, deviceToken: null, deviceId: null, orgId: null, userId: null };
     await this.save();
@@ -233,11 +242,27 @@ export class LocalAiService {
   }
 
   stop() {
+    this.cancelPairing();
     this.stopLoop();
   }
 
+  /** No arbitrary prompt, conversation or team data is accepted from a renderer. */
+  async starterIdea(): Promise<string | null> {
+    if (!this.config.enabled || !this.canAnswer() || !this.reachable || !this.config.model ||
+        this.current || this.suggestion || Date.now()-this.lastSuggestion<60_000) return null;
+    this.lastSuggestion=Date.now();
+    const control=new AbortController(); this.suggestion=control;
+    try {
+      const reply=await localChat({fetcher:this.deps.fetcher,baseUrl:this.config.baseUrl,model:this.config.model,
+        prompt:"Write one useful question for an FRC pit crew, in five words or fewer. Return only the question, no team names or numbers.",
+        maxOutputTokens:20,timeoutMs:3500,signal:control.signal});
+      const text=reply.ok ? reply.text.trim() : "";
+      return !control.signal.aborted && this.canAnswer() && this.config.enabled && /^[\p{L}][\p{L} ’'-]{1,60}\?$/u.test(text) && text.split(/\s+/).length<=5 ? text : null;
+    } finally { this.suggestion=null; }
+  }
+
   private ensureLoop() {
-    if (!this.config.deviceToken) return;
+    if (!this.config.deviceToken || !this.canAnswer()) return;
     // Cleared even when a loop exists: switching off and straight back on while the old loop is
     // sleeping keeps that loop going instead of letting it exit with nothing to replace it.
     this.stopRequested = false;
@@ -254,6 +279,7 @@ export class LocalAiService {
   private stopLoop() {
     this.stopRequested = true;
     this.current?.abort();
+    this.suggestion?.abort();
   }
 
   private async runLoop() {
@@ -261,7 +287,7 @@ export class LocalAiService {
     this.emit();
     let lastHeartbeat = 0;
     let lastModelCheck = 0;
-    while (!this.stopRequested && this.config.enabled && this.config.deviceToken) {
+    while (!this.stopRequested && this.config.enabled && this.config.deviceToken && this.canAnswer()) {
       const now = Date.now();
       if (now - lastModelCheck >= MODEL_CHECK_MS) {
         await this.refreshModels();
@@ -291,7 +317,7 @@ export class LocalAiService {
         await this.sleep(CLAIM_MS);
         continue;
       }
-      await this.serve(job);
+      if (!this.stopRequested && this.canAnswer() && this.config.enabled) { this.suggestion?.abort(); await this.serve(job); }
     }
   }
 

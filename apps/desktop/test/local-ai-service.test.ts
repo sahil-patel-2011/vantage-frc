@@ -6,7 +6,7 @@ const GiB = 1024 ** 3;
 
 type Route = (url: string, init: RequestInit) => Response | Promise<Response>;
 
-function harness(routes: Record<string, Route>, options: { saved?: Partial<LocalAiConfig>; memGb?: number } = {}) {
+function harness(routes: Record<string, Route>, options: { saved?: Partial<LocalAiConfig>; memGb?: number; allowed?:()=>boolean } = {}) {
   const calls: Array<{ url: string; init: RequestInit }> = [];
   const fetcher = vi.fn(async (input: string | URL, init: RequestInit = {}) => {
     const url = String(input);
@@ -25,6 +25,7 @@ function harness(routes: Record<string, Route>, options: { saved?: Partial<Local
     bridgeVersion: "desktop-local-test",
     fetcher: fetcher as unknown as typeof fetch,
     readConfig: async () => options.saved ?? null,
+    allowed: options.allowed,
     writeConfig: async (config) => {
       saved = config;
     },
@@ -40,13 +41,29 @@ function harness(routes: Record<string, Route>, options: { saved?: Partial<Local
 const models = () => Response.json({ data: [{ id: "qwen3-8b" }] });
 
 describe("LocalAiService", () => {
-  it("finds LM Studio's Qwen model and reports the machine's capacity", async () => {
-    const { service } = harness({ "GET /v1/models": models });
+  it("checks LM Studio on demand without making a model request at ordinary startup", async () => {
+    const { service,calls } = harness({ "GET /v1/models": models });
     await service.start();
-    const status = service.status();
+    expect(calls).toHaveLength(0);
+    const status = await service.refreshModels();
     expect(status.reachable).toBe(true);
     expect(status.model).toBe("qwen3-8b");
     expect(status.requirements.ok).toBe(true);
+  });
+
+  it("never contacts a model with acceleration off, including a previously opted-in computer",async()=>{
+    const {service,calls}=harness({}, {allowed:()=>false,saved:{enabled:true,deviceToken:"paired"}});
+    await service.start(); await service.refreshModels();
+    expect((await service.setEnabled(true)).enabled).toBe(false);expect(await service.starterIdea()).toBeNull();
+    expect(calls).toHaveLength(0);
+  });
+  it("only generates one bounded, five-word local idea per minute",async()=>{
+    const {service,calls}=harness({"GET /v1/models":models,"POST /v1/chat/completions":()=>Response.json({choices:[{message:{content:"Which bumper color next?"}}]})});
+    await service.start();await service.setEnabled(true);
+    expect(await service.starterIdea()).toBe("Which bumper color next?");expect(await service.starterIdea()).toBeNull();
+    const request=calls.find(c=>c.url.endsWith("/completions"))!;
+    expect(JSON.parse(String(request.init.body)).max_tokens).toBe(20);
+    expect(request.url).toMatch(/^http:\/\/127\.0\.0\.1/);
   });
 
   it("won't switch on below 16 GB of memory, and says why", async () => {

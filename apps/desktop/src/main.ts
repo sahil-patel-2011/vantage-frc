@@ -1,8 +1,11 @@
 import {
   app,
   BrowserWindow,
+  dialog,
   ipcMain,
   Menu,
+  nativeTheme,
+  powerMonitor,
   safeStorage,
   screen,
   session,
@@ -14,6 +17,7 @@ import {
 import { promises as fs } from "node:fs";
 import { hostname, totalmem } from "node:os";
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { runLinkFlow, type LinkState } from "./link";
 import {
   cookieMatchesHost,
@@ -37,11 +41,19 @@ import { NET_ERR, offlineReasonFromLoadError, shellWaitlistUrl } from "./shell-c
 import { UpdateService, type UpdateStatus } from "./update-service";
 import { LocalAiService, type LocalAiConfig, type LocalAiStatus } from "./local-ai-service";
 import { sealLocalAiConfig, unsealLocalAiConfig } from "./local-ai";
+import { isDesktopTheme, readDevicePreferences, saveDevicePreferences } from "./device-preferences";
+import { piNetworkProfile } from "./pi-network";
 
 const PARTITION = "persist:vantage";
 const DEEP_LINK_SCHEME = "vantage-frc";
 const startOrigin = sanitizeAppOrigin(process.env.VANTAGE_URL);
 const appHost = new URL(startOrigin).hostname;
+app.setName("Vantage");
+const preferencesDir = app.getPath("userData");
+let devicePrefs = readDevicePreferences(preferencesDir);
+const acceleratedAtLaunch = devicePrefs.acceleration;
+if (!acceleratedAtLaunch) app.disableHardwareAcceleration();
+const mayUseLocalAi = () => acceleratedAtLaunch && devicePrefs.acceleration && app.isHardwareAccelerationEnabled();
 
 const updates = new UpdateService(startOrigin);
 
@@ -112,6 +124,7 @@ const localAi = new LocalAiService({
   readConfig: readLocalAiConfig,
   writeConfig: writeLocalAiConfig,
   system: systemCapacity,
+  allowed: mayUseLocalAi,
   openApproval: openLocalAiApproval,
   onStatus: (status: LocalAiStatus) => {
     if (localAiWindow && !localAiWindow.isDestroyed()) localAiWindow.webContents.send("desktop-local-ai:state", status);
@@ -148,6 +161,8 @@ function openLocalAiWindow() {
 
 /** Cached session state; refreshed from the cookie jar on every change event. */
 let signedIn = false;
+let signoutGrace: NodeJS.Timeout | null = null;
+let productWindow: BrowserWindow | null = null;
 /** Deep-link path waiting for sign-in (or for the window to exist). */
 let pendingDeepLinkPath: string | null = null;
 
@@ -156,7 +171,7 @@ function asWindow(win: unknown): BrowserWindow | undefined {
 }
 
 function mainWindow(): BrowserWindow | undefined {
-  return BrowserWindow.getAllWindows()[0];
+  return productWindow && !productWindow.isDestroyed() ? productWindow : undefined;
 }
 
 function appSession(): Session {
@@ -176,7 +191,7 @@ async function hasSessionCookie(): Promise<boolean> {
 
 function loadShellPage(
   window: BrowserWindow,
-  page: "gate.html" | "offline.html" | "update.html",
+  page: "gate.html" | "offline.html" | "update.html" | "welcome.html",
   extra?: Record<string, string>,
 ) {
   void window.loadFile(join(__dirname, "..", page), {
@@ -205,6 +220,7 @@ function applyGate(window: BrowserWindow) {
     loadShellPage(window, "update.html");
     return;
   }
+  if (!devicePrefs.setupDone) { loadShellPage(window, "welcome.html"); return; }
   if (signedIn) {
     const path = pendingDeepLinkPath ?? "/";
     pendingDeepLinkPath = null;
@@ -272,8 +288,9 @@ let linkRunCounter = 0;
 /** The link IPC is for the bundled shell pages only — never the hosted app. */
 function senderIsShellPage(event: IpcMainInvokeEvent): boolean {
   try {
-    const url = event.senderFrame?.url ?? event.sender.getURL();
-    return typeof url === "string" && url.startsWith("file:");
+    if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) return false;
+    const file = fileURLToPath(event.senderFrame.url);
+    return ["welcome.html","gate.html","offline.html","update.html","local-ai.html"].some(page => resolve(file)===resolve(__dirname,"..",page));
   } catch {
     return false;
   }
@@ -340,7 +357,8 @@ function startLinkFlow(window: BrowserWindow) {
 function senderIsAppOrShell(event: IpcMainInvokeEvent): boolean {
   if (senderIsShellPage(event)) return true;
   try {
-    const url = event.senderFrame?.url ?? event.sender.getURL();
+    if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) return false;
+    const url = event.senderFrame.url;
     return typeof url === "string" && new URL(url).origin === new URL(startOrigin).origin;
   } catch {
     return false;
@@ -348,6 +366,10 @@ function senderIsAppOrShell(event: IpcMainInvokeEvent): boolean {
 }
 
 function installLocalAiIpc() {
+  ipcMain.handle("desktop-local-ai:starter", event => {
+    if (!signedIn || !senderIsAppOrShell(event) || mainWindow()?.webContents !== event.sender || !mainWindow()?.isFocused() || powerMonitor.isOnBatteryPower()) return null;
+    return localAi.starterIdea();
+  });
   ipcMain.handle("desktop-local-ai:open", (event) => {
     if (!senderIsAppOrShell(event)) return;
     openLocalAiWindow();
@@ -366,6 +388,54 @@ function installLocalAiIpc() {
 }
 
 function installShellIpc() {
+  ipcMain.handle("desktop-session:cleanup", (event, begin:unknown) => {
+    if (!senderIsAppOrShell(event) || event.sender!==mainWindow()?.webContents) return;
+    if(signoutGrace)clearTimeout(signoutGrace);
+    signoutGrace=null;
+    if(begin===true && signedIn) {
+      signoutGrace=setTimeout(()=>{signoutGrace=null;const win=mainWindow();if(win && !signedIn)applyGate(win);},10_000);
+    }else if(!signedIn && mainWindow())applyGate(mainWindow()!);
+  });
+  let piWindow:BrowserWindow|null=null;
+  const openPi=()=>{
+    if(piWindow && !piWindow.isDestroyed()){piWindow.focus();return;}
+    piWindow=new BrowserWindow({width:620,height:740,title:"Pit TV connection",autoHideMenuBar:true,
+      webPreferences:{preload:join(__dirname,"preload.js"),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+    piWindow.on("closed",()=>{piWindow=null;});
+    void piWindow.loadFile(join(__dirname,"..","pi-setup.html"));
+  };
+  ipcMain.handle("desktop-pi:open",event=>{if(senderIsShellPage(event) || (senderIsAppOrShell(event) && event.sender===mainWindow()?.webContents))openPi();});
+  ipcMain.handle("desktop-pi:export",async(event,ssid:unknown,password:unknown,open:unknown)=>{
+    if(!piWindow || event.senderFrame!==piWindow.webContents.mainFrame || event.sender!==piWindow.webContents ||
+        fileURLToPath(event.senderFrame.url)!==resolve(__dirname,"..","pi-setup.html"))return {saved:false,message:"Open Pit TV connection in the desktop app."};
+    let profile:string;
+    try {profile=piNetworkProfile(ssid,password,open);}catch(error){return {saved:false,message:error instanceof Error?error.message:"Check the Wi-Fi details."};}
+    const result=await dialog.showSaveDialog(piWindow,{title:"Save the Wi-Fi profile to your USB drive",defaultPath:"vantage-pit.nmconnection",filters:[{name:"NetworkManager profile",extensions:["nmconnection"]}]});
+    if(result.canceled || !result.filePath)return {saved:false,message:"Nothing saved."};
+    try {await fs.writeFile(result.filePath,profile,{encoding:"utf8",mode:0o600,flag:"wx"});}
+    catch{return {saved:false,message:"Choose a new file on a writable drive. An existing profile was not overwritten."};}
+    return {saved:true,message:"Profile saved. Follow the steps below on the Pi."};
+  });
+  const status = () => ({ ...devicePrefs, accelerationActive: app.isHardwareAccelerationEnabled(), restartNeeded: devicePrefs.acceleration !== acceleratedAtLaunch });
+  ipcMain.handle("desktop-device:read", event => senderIsAppOrShell(event) ? status() : null);
+  ipcMain.handle("desktop-device:save", (event, patch: unknown) => {
+    if (!senderIsAppOrShell(event) || !patch || typeof patch !== "object") return null;
+    const next = { ...devicePrefs };
+    if ("theme" in patch && isDesktopTheme(patch.theme)) next.theme = patch.theme;
+    if ("acceleration" in patch && typeof patch.acceleration === "boolean") next.acceleration = patch.acceleration;
+    if ("setupDone" in patch && patch.setupDone === true && senderIsShellPage(event)) next.setupDone = true;
+    saveDevicePreferences(preferencesDir, next);
+    devicePrefs = next;
+    nativeTheme.themeSource = next.theme;
+    if (!next.acceleration) localAi.stop();
+    return status();
+  });
+  ipcMain.handle("desktop-device:continue", event => {
+    if (!senderIsShellPage(event) || !devicePrefs.setupDone) return;
+    const win=BrowserWindow.fromWebContents(event.sender);
+    if(win && win===mainWindow()) applyGate(win);
+    else win?.close();
+  });
   ipcMain.handle("desktop-shell:retry", (event) => {
     if (!senderIsShellPage(event)) return;
     const window = asWindow(BrowserWindow.fromWebContents(event.sender)) ?? mainWindow();
@@ -513,7 +583,7 @@ async function createWindow() {
     minWidth: MIN_WINDOW_WIDTH,
     minHeight: MIN_WINDOW_HEIGHT,
     title: "Vantage",
-    backgroundColor: "#f7f6f2",
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#111113" : "#f5f5f7",
     // No menu bar: Vantage is an application, not a browser. Alt must not reveal one.
     autoHideMenuBar: true,
     webPreferences: {
@@ -525,6 +595,8 @@ async function createWindow() {
       spellcheck: true,
     },
   });
+  productWindow = window;
+  window.on("closed", () => { if (productWindow === window) productWindow = null; });
   if (state.maximized) window.maximize();
   window.setMenuBarVisibility(false);
   installShortcuts(window);
@@ -576,9 +648,9 @@ function reloadCurrent(win: unknown, ignoreCache = false) {
 }
 
 function openPath(window: BrowserWindow, path: string) {
-  if (!signedIn) {
+  if (!signedIn || !devicePrefs.setupDone) {
     pendingDeepLinkPath = path;
-    loadShellPage(window, "gate.html");
+    applyGate(window);
     return;
   }
   loadApp(window, path);
@@ -614,6 +686,12 @@ function installShortcuts(window: BrowserWindow) {
     const handled = () => event.preventDefault();
 
     if (mod && !input.alt) {
+      if (key === "," && devicePrefs.setupDone) {
+        handled();
+        const prefs=new BrowserWindow({parent:window,modal:true,width:520,height:560,autoHideMenuBar:true,
+          webPreferences:{preload:join(__dirname,"preload.js"),sandbox:true,contextIsolation:true,nodeIntegration:false}});
+        loadShellPage(prefs,"welcome.html",{settings:"1"});return;
+      }
       if (process.platform === "darwin") {
         // Clipboard + undo: these are the ones that silently break on macOS
         // once the application menu is gone.
@@ -711,7 +789,7 @@ if (!gotLock) {
 
   app.whenReady().then(async () => {
     app.setAppUserModelId("app.vantage.frc");
-    app.setName("Vantage");
+    nativeTheme.themeSource = devicePrefs.theme;
     registerDeepLinkScheme();
 
     const ses = appSession();
@@ -737,7 +815,12 @@ if (!gotLock) {
         // Signed in while sitting on the local gate → enter the app.
         if (!wasSignedIn && present && current.startsWith("file:")) applyGate(window);
         // Signed out (cookie cleared) while inside the app → back to the gate.
-        if (wasSignedIn && !present && !isAllowedWhileSignedOut(current, startOrigin)) applyGate(window);
+        if (wasSignedIn && !present) {
+          pendingDeepLinkPath = null;
+          if (linkRun) linkRun.cancelled = true;
+          void localAi.unpair().catch(() => localAi.stop());
+          if (!signoutGrace) applyGate(window);
+        }
       });
     });
 
@@ -758,7 +841,7 @@ if (!gotLock) {
 
     await createWindow();
     app.on("activate", () => {
-      if (BrowserWindow.getAllWindows().length === 0) void createWindow();
+      if (!mainWindow()) void createWindow();
     });
   });
 

@@ -87,6 +87,7 @@ export async function localChat(options: {
   model: string;
   prompt: string;
   timeoutMs: number;
+  maxOutputTokens?: number;
   signal?: AbortSignal;
 }): Promise<LocalChatResult> {
   const timeout = AbortSignal.timeout(options.timeoutMs);
@@ -94,12 +95,14 @@ export async function localChat(options: {
   try {
     const response = await options.fetcher(`${options.baseUrl}/chat/completions`, {
       method: "POST",
+      redirect: "error",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         model: options.model,
         messages: [{ role: "user", content: options.prompt }],
         temperature: 0.4,
         stream: false,
+        ...(options.maxOutputTokens ? {max_tokens:options.maxOutputTokens} : {}),
       }),
       signal,
     });
