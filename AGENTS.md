@@ -2,9 +2,8 @@
 
 The user explicitly prohibits starting a local database on their laptop. Never start
 PostgreSQL, Docker database services, or another local database for this repository
-on the laptop. Do not run local tests, builds, development servers, browser test
-runners, or other background workloads either. Only edit/inspect code, use
-lightweight Git operations, and view hosted pages through the browser.
+on the laptop. On December 9 the owner authorized database-free local tests,
+builds, dev servers, and browser checks, including the Cursor browser.
 Database-backed verification requires an explicitly authorized remote test environment. The Base44
 microVM setup notes below are environment documentation, not authorization to run a
 laptop database.
@@ -16,11 +15,9 @@ database charges. Do not access its console, run queries/migrations against it,
 provision a replacement paid database, or delete existing data. The user will
 connect their NAS later; Google Sheets remains the requested interim destination.
 
-GitHub is for code storage/integration. Actions is disabled for the entire
-repository; both saved workflows are disabled and manual-only. Never enable or
-dispatch them without fresh authorization and a
-verified free allowance. The former authorization for isolated GitHub Actions
-tests does not authorize more runs after the user's October 6 cost restriction.
+GitHub is for code storage/integration and desktop releases. The owner authorized
+the manual desktop packaging workflow on standard free runners in this public
+repository on December 9. Web Actions remain disabled. Do not run paid runners.
 
 Vercel is for website hosting. Automatic Git builds and repository cron schedules
 are disabled, so a release is still one deliberate production deployment of a
@@ -72,7 +69,7 @@ Verify: `curl -s -o /dev/null -w '%{http_code}' localhost:3000/` → 200.
 - PostgreSQL remains the app's database. No Base44 database migration has been
   performed: native Base44 database provisioning/access is unavailable in this
   imported-app environment. A second PostgreSQL connection is not configured.
-- Regression check sources (do not run them on this laptop):
+- Database-free regression check sources:
   `apps/web/lib/media-availability.test.ts`,
   `apps/web/lib/dashboard/grid-drag.test.ts`,
   `apps/web/lib/dashboard/catalog.test.ts`.

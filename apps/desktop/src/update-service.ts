@@ -95,6 +95,8 @@ export class UpdateService {
   private webReleaseLoaded: string | null = null;
   private webReleaseDismissed: { id: string; until: number } | null = null;
   private webReleasePromptOpen = false;
+  private binaryPromptOpen = false;
+  private checking = false;
   private webReleaseLoadSeq = 0;
   private webReleaseLoadPending = false;
 
@@ -114,6 +116,7 @@ export class UpdateService {
     // The install window is a *moment*, not an event — poll for it rather than
     // hoping a blur or an idle timer lines up with the deadline.
     this.timers.push(setInterval(() => void this.maybeInstall(), 60_000));
+    this.timers.push(setInterval(() => void this.offerBinaryUpdate(), 60_000));
     this.timers.push(setInterval(() => this.maybeReloadWeb(), 60_000));
     this.timers.push(setTimeout(() => void this.checkWebRelease(), 15_000));
     this.timers.push(setInterval(() => void this.checkWebRelease(), WEB_RELEASE_CHECK_MS));
@@ -283,7 +286,35 @@ export class UpdateService {
    * shell still updates when the app origin cannot see GitHub.
    */
   async check(): Promise<void> {
-    if (this.installing) return;
+    if (this.installing || this.checking) return;
+    this.checking = true;
+    try { await this.checkSources(); } finally { this.checking = false; }
+  }
+
+  private async offerBinaryUpdate() {
+    const manifest = this.manifest;
+    const window = BrowserWindow.getFocusedWindow();
+    if (!app.isPackaged || !manifest || !window || window.isDestroyed() || this.installing ||
+        this.binaryPromptOpen || this.webReleasePromptOpen || this.plan().kind === "none" ||
+        (!isPortableBuild() && !this.downloadedPath) ||
+        (this.state.deferredVersion === manifest.version && (this.state.deferredUntil ?? 0) > Date.now())) return;
+    const page = window.webContents.getURL();
+    if (!page.startsWith(`${this.origin}/`) || isLiveOpsUrl(page)) return;
+    this.binaryPromptOpen = true;
+    try {
+      const { response } = await dialog.showMessageBox(window, {
+        type: "info", message: `Vantage ${manifest.version} is ready`,
+        detail: manifest.releaseNotes?.headline || "A new desktop version is available.",
+        buttons: [isPortableBuild() ? "Download update" : "Update and restart", "Later"], cancelId: 1, defaultId: 0,
+      });
+      if (this.manifest?.version !== manifest.version) return;
+      if (response === 1) await this.defer();
+      else if (isPortableBuild()) { await this.openDownloadPage(); await this.defer(); }
+      else await this.maybeInstall(true);
+    } finally { this.binaryPromptOpen = false; }
+  }
+
+  private async checkSources(): Promise<void> {
     const sources = [`${this.origin}/api/desktop/release`, manifestUrlForRepo(REPO)];
     for (const source of sources) {
       try {
@@ -293,6 +324,7 @@ export class UpdateService {
         this.lastError = null;
         this.emit();
         await this.maybeDownload();
+        await this.offerBinaryUpdate();
         await this.maybeInstall();
         return;
       } catch (error) {
@@ -307,7 +339,7 @@ export class UpdateService {
     this.manifest = manifest;
     if (changed) {
       // A new version resets both the two-day clock and any stale download.
-      this.state = { firstSeenAt: Date.now() };
+      if (this.state.version !== manifest.version) this.state = { version: manifest.version, firstSeenAt: Date.now() };
       this.downloadedPath = null;
       void this.writeState();
     } else if (!this.state.firstSeenAt) {
@@ -560,6 +592,7 @@ export class UpdateService {
       const raw = JSON.parse(await fs.readFile(this.stateFile(), "utf8")) as Record<string, unknown>;
       const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
       return {
+        version: typeof raw.version === "string" ? raw.version : undefined,
         firstSeenAt: num(raw.firstSeenAt),
         deferredVersion: typeof raw.deferredVersion === "string" ? raw.deferredVersion : undefined,
         deferredUntil: num(raw.deferredUntil),

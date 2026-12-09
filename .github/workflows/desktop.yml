@@ -1,150 +1,93 @@
 name: Desktop packages
-
-on:
-  # Packaging consumes runner minutes, especially on macOS. Never start it
-  # automatically when code or a release tag is pushed.
-  workflow_dispatch:
-
+on: workflow_dispatch
 permissions:
-  contents: write
-
+  contents: read
+concurrency: desktop-release
 env:
   CSC_IDENTITY_AUTO_DISCOVERY: "false"
 
 jobs:
-  windows:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-      - run: npm ci
-      - run: npm run typecheck --workspace=@vantage/desktop
-      - run: npm test --workspace=@vantage/desktop
-      - run: npm run dist --workspace=@vantage/desktop
-      - uses: actions/upload-artifact@v4
-        with:
-          name: vantage-desktop-windows
-          path: |
-            apps/desktop/release/*.exe
-            apps/desktop/release/*.msi
-
-  macos:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-      - run: npm ci
-      - run: npm run typecheck --workspace=@vantage/desktop
-      - run: npm test --workspace=@vantage/desktop
-      - run: npm run dist:mac --workspace=@vantage/desktop
-        env:
-          # Optional repository secrets. Present: the app is signed with the Developer ID and
-          # notarized by Apple. Absent: an unsigned build that the release step leaves out.
-          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.MAC_CSC_LINK != '' && 'true' || 'false' }}
-          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      - name: Keep only a notarized DMG
-        run: |
-          for dmg in apps/desktop/release/*.dmg; do
-            [ -e "$dmg" ] || continue
-            xcrun stapler validate "$dmg" || { echo "Not notarized, not publishing: $dmg"; rm -f "$dmg" apps/desktop/release/*mac*.zip; }
-          done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: vantage-desktop-macos
-          path: |
-            apps/desktop/release/*.dmg
-            apps/desktop/release/*.zip
-
-  release:
-    needs: [windows, macos]
-    if: always() && startsWith(github.ref, 'refs/tags/') && needs.windows.result == 'success'
+  draft:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.prepare.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist
-      - name: Build latest.json and publish
+      - id: prepare
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          MINIMUM_SHELL_VERSION: "0.0.0"
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p out
-          find dist -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.zip' \) -exec cp {} out/ \;
-          nsis="$(ls out/*-setup.exe 2>/dev/null | head -n1 || true)"
-          msi="$(ls out/*.msi 2>/dev/null | head -n1 || true)"
-          dmg="$(ls out/*.dmg 2>/dev/null | head -n1 || true)"
-          if [ -z "$nsis" ]; then
-            echo "Windows NSIS installer missing"
-            exit 1
-          fi
-          export V="$(node -p "require('./apps/desktop/package.json').version")"
-          export D="$(sha256sum "$nsis" | cut -d' ' -f1)"
-          export NSIS_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/$(basename "$nsis")"
-          export MSI_URL=""
-          export DMG_URL=""
-          # A digest belongs to the file it was taken from. Publishing one
-          # top-level hash meant a Mac downloaded the DMG and checked it
-          # against the Windows installer's hash, so every Mac install failed.
-          export MSI_SHA=""
-          export DMG_SHA=""
-          if [ -n "$msi" ]; then
-            export MSI_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/$(basename "$msi")"
-            export MSI_SHA="$(sha256sum "$msi" | cut -d' ' -f1)"
-          fi
-          if [ -n "$dmg" ]; then
-            export DMG_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/$(basename "$dmg")"
-            export DMG_SHA="$(sha256sum "$dmg" | cut -d' ' -f1)"
-          fi
-          node -e '
-            const fs = require("fs");
-            const version = process.env.V;
-            const downloads = { win_nsis: process.env.NSIS_URL, win_msi: process.env.MSI_URL || null, mac_dmg: process.env.DMG_URL || null };
-            const sha256ByDownload = { win_nsis: process.env.D, win_msi: process.env.MSI_SHA || null, mac_dmg: process.env.DMG_SHA || null };
-
-            // Notes are written by hand in the repo and reviewed like code.
-            // A release without an entry ships without notes rather than with
-            // an autogenerated commit list nobody can read.
-            let releaseNotes = null;
-            try {
-              const all = JSON.parse(fs.readFileSync("apps/desktop/release-notes.json", "utf8"));
-              const entry = all[version];
-              if (entry && typeof entry.headline === "string") releaseNotes = entry;
-            } catch {}
-            if (!releaseNotes) console.log(`no release notes for ${version} — publishing without them`);
-
-            fs.writeFileSync("out/latest.json", JSON.stringify({
-              version,
-              minimumVersion: process.env.MINIMUM_SHELL_VERSION,
-              minimumSupported: process.env.MINIMUM_SHELL_VERSION,
-              url: process.env.NSIS_URL,
-              // Stays a plain string: shells already installed read it that
-              // way, and publishing an object here would make every one of
-              // them reject the manifest and silently stop updating forever.
-              sha256: process.env.D,
-              sha256ByDownload,
-              downloads,
-              notes: "Unsigned. SmartScreen and Gatekeeper will warn until signing credentials exist. The window loads the hosted Vantage web app.",
-              ...(releaseNotes ? { releaseNotes } : {}),
-            }, null, 2) + "\n");
-          '
-          files=(out/*)
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+          version=$(node -p "require('./apps/desktop/package.json').version")
+          tag="desktop-v$version"
+          if gh release view "$tag" --json isDraft >/dev/null 2>&1; then
+            test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
+            test "$(gh release view "$tag" --json targetCommitish --jq .targetCommitish)" = "$GITHUB_SHA"
           else
-            gh release create "$GITHUB_REF_NAME" "${files[@]}" \
-              --title "Vantage desktop $GITHUB_REF_NAME" \
-              --notes "Unsigned Windows NSIS + MSI and macOS DMG (when the macOS job succeeded). SmartScreen/Gatekeeper will warn until Authenticode and Apple notarization credentials exist. The window loads https://vantagefrc.vercel.app — the same invite-only product as the web app."
+            gh release create "$tag" --target "$GITHUB_SHA" --draft --title "Vantage desktop $version" --notes "Windows installer and portable app; universal macOS download for Apple silicon and Intel."
           fi
-          gh release edit "$GITHUB_REF_NAME" --latest
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  package:
+    needs: draft
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci --workspace=@vantage/desktop --include-workspace-root=false
+      - run: npm run typecheck --workspace=@vantage/desktop
+      - run: npm test --workspace=@vantage/desktop
+      - if: runner.os == 'Windows'
+        run: npm run dist --workspace=@vantage/desktop -- --publish never
+      - if: runner.os == 'macOS'
+        run: |
+          npm run dist:mac:free --workspace=@vantage/desktop -- --publish never
+          codesign --verify --deep --strict apps/desktop/release/mac-universal/Vantage.app
+      - name: Stage installers on the unpublished release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.draft.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            gh release upload "$TAG" apps/desktop/release/*.exe apps/desktop/release/*.msi --clobber
+          else
+            gh release upload "$TAG" apps/desktop/release/*.dmg --clobber
+          fi
+
+  publish:
+    needs: [draft, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.draft.outputs.tag }}
+        run: |
+          set -euo pipefail
+          dir=apps/desktop/release
+          gh release download "$TAG" --pattern '*.exe' --pattern '*.msi' --pattern '*.dmg' --dir "$dir"
+          test -f "$dir/Vantage-${TAG#desktop-v}-mac-universal.dmg"
+          node scripts/desktop/publish-release.mjs
+          gh release upload "$TAG" "$dir/latest.json" --clobber
+          gh release edit "$TAG" --draft=false --latest
