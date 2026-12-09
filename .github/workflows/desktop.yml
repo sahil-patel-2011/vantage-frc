@@ -25,7 +25,8 @@ jobs:
           tag="desktop-v$version"
           if gh release view "$tag" --json isDraft >/dev/null 2>&1; then
             test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
-            test "$(gh release view "$tag" --json targetCommitish --jq .targetCommitish)" = "$GITHUB_SHA"
+            # A failed draft is recoverable: rebuild both platforms at the corrected commit.
+            gh release edit "$tag" --target "$GITHUB_SHA"
           else
             gh release create "$tag" --target "$GITHUB_SHA" --draft --title "Vantage desktop $version" --notes "Windows installer and portable app; universal macOS download for Apple silicon and Intel."
           fi
@@ -55,7 +56,7 @@ jobs:
         run: npm run dist --workspace=@vantage/desktop -- --publish never
       - if: runner.os == 'macOS'
         run: |
-          npm run dist:mac:free --workspace=@vantage/desktop -- --publish never
+          npm run dist:mac:free --workspace=@vantage/desktop -- --universal --publish never
           codesign --verify --deep --strict apps/desktop/release/mac-universal/Vantage.app
       - name: Stage installers on the unpublished release
         env:
