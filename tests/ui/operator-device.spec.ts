@@ -1,7 +1,7 @@
 import { build } from "esbuild";
 import { expect, test } from "@playwright/test";
 import { resolve } from "node:path";
-import { accessible, orgId, isolateUi } from "./fixture";
+import { accessible, orgId, userId, isolateUi } from "./fixture";
 
 // Use the actual protected components, offline fixtures and a browser-only entry point.
 // The production admin layout/auth gate is never replaced or weakened.
@@ -16,6 +16,9 @@ test.beforeAll(async () => {
     import Credits from './apps/web/app/admin/ai-credits/ai-credits-client';
     import Teams from './apps/web/app/admin/admin-client';
     import Members from './apps/web/app/team/team-admin-client';
+    import Alumni from './apps/web/app/team/alumni/alumni-client';
+    import Network from './apps/web/app/alumni-network/alumni-network-client';
+    import {AccountDeleteDialog} from './apps/web/app/account/teams/lifecycle-dialogs';
     import {ConfirmProvider} from './apps/web/components/ui/confirm-dialog';
     import {ScoutingSharing} from './apps/web/app/scouting/scouting-sharing';
     import {SharedScoutObservations} from './apps/web/app/intel/shared-scout-observations';
@@ -24,6 +27,8 @@ test.beforeAll(async () => {
     const root=createRoot(document.getElementById('root'));
     const id=${JSON.stringify(orgId)};
     root.render(<ConfirmProvider>{location.pathname.includes('audience')?<ScoutingSharing orgId={id} platform/>:
+      location.pathname.includes('alumni-network')?<Network orgHint=""/>:location.pathname.includes('alumni-directory')?<Alumni orgId={id}/>:
+      location.pathname.includes('delete-account')?<AccountDeleteDialog email="fixture@example.test" onClose={()=>{}}/>:
       location.pathname.includes('shared-pit')?<SharedScoutObservations orgId={id} teamKey="frc254" eventKey="2027test"/>:
       location.pathname.includes('members')?<Members orgId={id}/>:location.pathname.includes('teams')?<Teams/>:
       location.pathname.includes('grades')?<PredictionEvaluation orgId={id}/>:<Credits/>}</ConfirmProvider>);`,
@@ -71,6 +76,41 @@ test("permitted pit visits render their own fields without inventing match keys"
   const visits=page.getByRole("region",{name:"Shared pit observations"});
   await visits.locator("summary").click();await expect(visits.getByText("Has an elevator")).toBeVisible();
   await expect(visits.getByText("Yes",{exact:true})).toBeVisible();
+});
+for(const status of [401,403])test(`an alumni ${status} removes contacts and their default-team alias before an offline reopen`,async({page})=>{
+  let state:"live"|"denied"|"unreachable"="live";
+  await page.route("**/api/**",route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path==="/api/me")return route.fulfill({json:{userId,orgId,role:"scout"}});
+    if(path==="/api/team/discord")return route.fulfill({status:403,json:{error:"Owner only."}});
+    if(state==="denied")return route.fulfill({status,json:{error:"Directory access ended."}});
+    if(state==="unreachable")return route.fulfill({status:503,json:{error:"Unavailable."}});
+    if(path==="/api/alumni-network")return route.fulfill({json:{status:"live",orgId,viewerId:userId,teamNumber:6925,profiles:[],mentorSlots:[],teamDirectory:[],
+      summary:{totalAlumni:0,activeAlumni:0,mentorsAvailable:0,openMentorSlots:0,byFocusArea:[],byDecade:[]},computedAt:new Date().toISOString()}});
+    return route.fulfill({json:{alumni:[{id:"fixture",fullName:"Fixture Graduate",email:"private@example.test",addedBy:userId,isMentor:false}],viewerId:userId}});
+  });
+  const keys=()=>page.evaluate(async()=>{
+    if(!(await indexedDB.databases()).some(db=>db.name==="vantage-feature-cache"))return [];
+    return new Promise<string[]>((resolve,reject)=>{
+      const req=indexedDB.open("vantage-feature-cache");
+      req.onerror=()=>reject(req.error);req.onsuccess=()=>{
+        const db=req.result;const read=db.transaction("snapshots").objectStore("snapshots").getAllKeys();
+        read.onsuccess=()=>{db.close();resolve(read.result.map(String));};read.onerror=()=>{db.close();reject(read.error);};
+      };
+    });
+  });
+  await page.goto("/__operator/alumni-network");await page.addScriptTag({content:bundle});
+  await expect.poll(keys).toContain(`${userId}:alumni-network:_`);
+  await page.goto("/__operator/alumni-directory");await page.addScriptTag({content:bundle});
+  await expect(page.getByText("private@example.test")).toBeVisible();
+  await expect.poll(keys).toContain(`${userId}:alumni:${orgId}`);
+  state="unreachable";await page.reload();await page.addScriptTag({content:bundle});
+  await expect(page.getByText("private@example.test")).toBeVisible();
+  state="denied";await page.evaluate(()=>window.dispatchEvent(new Event("online")));
+  await expect(page.getByText("Directory access ended.")).toBeVisible();await expect(page.getByText("private@example.test")).toHaveCount(0);
+  await expect.poll(keys).toHaveLength(0);
+  state="unreachable";await page.reload();await page.addScriptTag({content:bundle});
+  await expect(page.getByText("Unavailable.",{exact:true})).toBeVisible();await expect(page.getByText("private@example.test")).toHaveCount(0);
 });
 test("the operator can pin a gift to one key and retry a failed confirmation without issuing another gift", async ({
   page,
@@ -268,6 +308,51 @@ test("team rename, cancellation and typed team deletion target only the selected
   await confirm.getByRole("button", { name: "Delete team" }).click();
   await expect(page.getByText(/Renamed team \(#6925\) is deleted/)).toBeVisible();
   expect(writes).toEqual(["PATCH", "DELETE"]);
+});
+test("an unnumbered team uses its name for deletion confirmation",async({page})=>{
+  let deleted=false;
+  await page.route("**/api/admin/**",route=>{
+    if(route.request().url().includes("/organizations")){
+      if(route.request().method()==="DELETE"){expect(route.request().postDataJSON()).toEqual({orgId,confirm:"Volunteer Crew"});deleted=true;}
+      return route.fulfill({json:{organizations:deleted?[]:[{id:orgId,name:"Volunteer Crew",teamNumber:null,memberCount:1,ownerEmail:"fixture@example.test",slug:"fixture"}]}});
+    }
+    return route.fulfill({json:{gifts:[],families:[],canManage:false,audience:"private",enabled:false}});
+  });
+  await page.goto(`/__operator/teams?team=${orgId}`);await page.addScriptTag({content:bundle});
+  await page.getByRole("button",{name:/Delete team/}).click();
+  const confirm=page.getByRole("dialog",{name:"Delete Volunteer Crew?"});
+  await confirm.getByRole("textbox").fill("null");await expect(confirm.getByRole("button",{name:"Delete team"})).toBeDisabled();
+  await confirm.getByRole("textbox").fill("Volunteer Crew");await confirm.getByRole("button",{name:"Delete team"}).click();
+  await expect(page.getByText("Volunteer Crew is deleted.")).toBeVisible();
+});
+test("account deletion only clears the confirmed account's drafts and never sends another sign-out",async({page})=>{
+  let confirms=0,signouts=0;
+  await page.route("**/api/auth/sign-out",r=>{signouts++;return r.fulfill({json:{}});});
+  await page.route("**/api/account/delete",r=>{
+    confirms++;expect(r.request().postDataJSON()).toEqual({confirm:"fixture@example.test"});
+    return confirms===1?r.fulfill({status:200,body:"",contentType:"text/html"}):r.fulfill({json:{deleted:true,deletedUserId:userId}});
+  });
+  await page.goto("/__operator/delete-account");
+  await page.evaluate(id=>{for(const owner of [id,"another-scout"])localStorage.setItem(`vantage.chat.v1:${owner}:team:draft:new:private`,"unsent");},userId);
+  await page.addScriptTag({content:bundle});
+  const dialog=page.getByRole("dialog");await dialog.getByRole("textbox").fill("fixture@example.test");
+  const remove=dialog.getByRole("button",{name:"Delete my account"});await remove.click();await expect(dialog.getByRole("alert")).toContainText("Couldn’t confirm");
+  const draft=(id:string)=>page.evaluate(id=>localStorage.getItem(`vantage.chat.v1:${id}:team:draft:new:private`),id);
+  expect(await draft(userId)).toBe("unsent");await remove.click();
+  await expect(dialog.getByRole("status")).toContainText("Your account is deleted");
+  expect(await draft(userId)).toBeNull();expect(await draft("another-scout")).toBe("unsent");expect(signouts).toBe(0);
+});
+test("a local cleanup failure reports the account as deleted and does not offer to delete it twice",async({page})=>{
+  let deletions=0;
+  await page.addInitScript(()=>Object.defineProperty(window,"caches",{configurable:true,value:{keys:async()=>{throw new Error("Cache unavailable");}}}));
+  await page.route("**/api/account/delete",route=>{deletions++;return route.fulfill({json:{deleted:true,deletedUserId:userId,next:"/__operator/signed-out"}});});
+  await page.goto("/__operator/delete-account");await page.addScriptTag({content:bundle});
+  const dialog=page.getByRole("dialog");await dialog.getByRole("textbox").fill("fixture@example.test");
+  await dialog.getByRole("button",{name:"Delete my account"}).click();
+  await expect(dialog.getByRole("status")).toContainText("Your account is deleted, but some downloaded data could not be cleared");
+  await expect(dialog.getByRole("button",{name:"Delete my account"})).toHaveCount(0);
+  await dialog.getByRole("button",{name:"Continue signed out"}).click();await expect(page).toHaveURL(/\/__operator\/signed-out$/);
+  expect(deletions).toBe(1);
 });
 test("moving a member to alumni requires confirmation and leaves the rest of the roster intact", async ({
   page,

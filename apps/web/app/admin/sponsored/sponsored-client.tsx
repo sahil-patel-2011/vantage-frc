@@ -79,8 +79,8 @@ export default function SponsoredClient() {
   async function setEnabled(enabled: boolean) {
     const confirmed = await askConfirm(
       enabled
-        ? { title: "Turn on sponsored AI for every team?", body: "Free-tier teams start getting sponsored AI calls.", confirmLabel: "Turn on sponsored AI", tone: "neutral" }
-        : { title: "Turn off sponsored AI now?", body: "Free-tier teams stop getting sponsored AI calls.", confirmLabel: "Turn off sponsored AI", tone: "destructive" },
+        ? { title: "Mark the saved sponsored policy enabled?", body: "This updates the policy record. It does not fund teams or change which provider answers Ask AI.", confirmLabel: "Save as enabled", tone: "neutral" }
+        : { title: "Mark the saved sponsored policy disabled?", body: "This does not stop live gifts or other AI connections. Manage operator-funded gifts in AI credits.", confirmLabel: "Save as disabled", tone: "neutral" },
     );
     if (!confirmed) return;
     const response = await fetch("/api/admin/sponsored", {
@@ -92,7 +92,7 @@ export default function SponsoredClient() {
     setOk(response.ok);
     setMessage(
       response.ok
-        ? `Sponsored AI ${enabled ? "enabled" : "disabled"} and audited.`
+        ? `Policy saved as ${enabled ? "enabled" : "disabled"}.`
         : data.error ?? "Update failed",
     );
     if (response.ok) await load();
@@ -103,13 +103,13 @@ export default function SponsoredClient() {
       <header className="intel-header">
         <div>
           <span className="eyebrow">VANTAGE / SPONSORED AI GOVERNANCE</span>
-          <h1>Free-tier AI economics &amp; abuse controls</h1>
+          <h1>Sponsored policy and usage history</h1>
           <p className="app-muted">
-            What the platform spends sponsoring free-tier AI, the guardrails on it, and every recent sponsored
-            call — including denied and failed ones and why.
+            This page shows the saved sponsorship policy and usage recorded against it. Ask AI does not use this flag
+            as a global spending switch. To give or stop a capped grant on an operator key, open AI credits.
           </p>
         </div>
-        <a href="/admin/models">Model routing →</a>
+        <a href="/admin/ai-credits">Manage AI credits</a>
       </header>
 
       {message && <p className={`telemetry-status${ok ? " success" : ""}`}>{message}</p>}
@@ -168,19 +168,18 @@ export default function SponsoredClient() {
             </p>
             <div className="intel-actions" style={{ marginTop: "1rem" }}>
               {policy.enabled ? (
-                <button type="button" className="danger-action" onClick={() => void setEnabled(false)}>
-                  Pause sponsored AI
+                <button type="button" onClick={() => void setEnabled(false)}>
+                  Save policy as disabled
                 </button>
               ) : (
-                <button type="button" onClick={() => void setEnabled(true)}>
-                  Enable sponsored AI
+                <button type="button" disabled={!policy.sponsoredModelId} onClick={() => void setEnabled(true)}>
+                  Save policy as enabled
                 </button>
               )}
             </div>
             {!policy.sponsoredModelId && (
               <p className="app-muted" style={{ marginTop: "0.5rem" }}>
-                Configure a sponsored model and allowance on the{" "}
-                <a href="/admin/models">Models</a> page before enabling.
+                No sponsored model is assigned to this policy.
               </p>
             )}
           </section>

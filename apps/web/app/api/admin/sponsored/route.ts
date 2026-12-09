@@ -5,9 +5,9 @@ import { publicErrorMessage } from "../../../../lib/security/public-error";
 
 // Platform governance for sponsored / free-tier AI: the economics roll-up
 // (free_ai_economics), recent sponsored calls including denied/failed rows with
-// their reason (sponsored_ai_usage_events), and the platform_free_ai_policy that
-// gates it. All three are platform-admin-only by RLS. The one write is a kill
-// switch — enabling requires a fully-configured policy, which the DB CHECK
+// their reason (sponsored_ai_usage_events), and the stored platform_free_ai_policy.
+// All three are platform-admin-only by RLS. This is not a global router kill
+// switch. Enabling the policy record requires valid configuration, which the DB CHECK
 // constraint enforces (an invalid enable is surfaced as an error). Every toggle
 // is audited to admin_actions.
 

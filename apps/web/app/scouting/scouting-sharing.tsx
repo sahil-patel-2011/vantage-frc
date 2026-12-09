@@ -82,8 +82,9 @@ function SharingForm({ orgId, headingLevel = 3, platform }: { orgId: string; hea
           <summary data-disclosure>What is shared?</summary>
           <p className="app-muted">
             Past and new match observations are available to other signed-in
-            Vantage teams in the selected audience while sharing is on. Scout identities, free text,
-            private notes, photos and action histories stay with your team. Pit visits are included only if selected. Owners, admins,
+            Vantage teams in the selected audience while sharing is on. Recipients see your team number, shared question labels,
+            and the selected options or values. Do not put personal information in those labels or options.
+            Scout account details, free-text answers, private notes, photos and action histories are excluded. Pit visits are included only if selected. Owners, admins,
             designated scouting leads and platform admins can change this setting.
           </p>
         </details>

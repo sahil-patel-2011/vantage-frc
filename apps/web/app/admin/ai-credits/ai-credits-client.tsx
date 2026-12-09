@@ -132,7 +132,7 @@ function GivePanel({
       open={open}
       onClose={onClose}
       title="Give AI credit"
-      description="The team's Ask AI uses it automatically, paid from your keys below. It stops at the amount, so the team is never billed."
+      description="Your funding key pays for eligible calls up to this amount. The team isn't billed for those calls. Its own AI connections have separate budgets."
     >
       <form className="ac-form" onSubmit={submit}>
         <label>

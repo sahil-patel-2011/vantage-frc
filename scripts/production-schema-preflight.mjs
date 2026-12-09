@@ -54,6 +54,8 @@ export const REQUIRED_PRODUCTION_MIGRATIONS = [
   "0746_match_score_history.sql",
   "0747_desktop_second_factor.sql",
   "0748_forecast_capture_integrity.sql",
+  "0749_account_departure_and_alumni_scope.sql",
+  "0750_shared_form_contact_fields.sql",
 ];
 
 export const BACKUP_MODE_BUILD_NOTE =
