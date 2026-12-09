@@ -14,13 +14,13 @@ BEGIN
      'recipientNumber',o.team_number,'enabled',p.enabled,'includePit',p.include_pit)
     INTO choice FROM public.org_scouting_sharing p LEFT JOIN public.organizations o ON o.id=p.recipient_org_id WHERE p.org_id=source_org;
   RETURN coalesce(choice,'{"audience":"private","enabled":false}'::jsonb) ||
-    jsonb_build_object('canManage',public.is_platform_admin() OR public.has_org_capability(source_org,'manage_scouting'::public.org_capability));
+    jsonb_build_object('canManage',public.is_platform_admin() OR (NOT public.is_org_viewer(source_org) AND public.has_org_capability(source_org,'manage_scouting'::public.org_capability)));
 END $$;
 CREATE FUNCTION public.set_scout_audience(source_org uuid,choice text,recipient_number integer,share_pit boolean DEFAULT false) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE actor uuid:=public.current_app_user_id(); recipient uuid;
 BEGIN
-  IF actor IS NULL OR NOT (public.is_platform_admin() OR public.has_org_capability(source_org,'manage_scouting'::public.org_capability))
+  IF actor IS NULL OR NOT (public.is_platform_admin() OR (NOT public.is_org_viewer(source_org) AND public.has_org_capability(source_org,'manage_scouting'::public.org_capability)))
     THEN RAISE EXCEPTION 'Forbidden' USING ERRCODE='42501'; END IF;
   IF choice IS NULL OR choice NOT IN ('private','team','network') THEN RAISE EXCEPTION 'Choose an audience'; END IF;
   IF choice='team' THEN

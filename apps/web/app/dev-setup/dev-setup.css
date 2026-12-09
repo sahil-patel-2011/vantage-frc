@@ -232,7 +232,8 @@
   line-height: 1.65;
 }
 
-.ds-install li {
+.ds-page .ds-install li {
+  color: var(--ink);
   margin-bottom: 5px;
 }
 
@@ -359,6 +360,7 @@
   background: color-mix(in srgb, var(--accent) 7%, var(--surface));
   color: var(--ink);
   font-weight: 600;
+  transition: border-color .15s ease;
 }
 
 .ds-page .ds-link-primary:hover {

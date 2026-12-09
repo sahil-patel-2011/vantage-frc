@@ -279,6 +279,9 @@ export function creditGiftUsable(gift: Pick<ActiveCreditGift, "amountUsd" | "spe
  * non-members and leaves revoked and expired gifts out.
  */
 export async function loadActiveCreditGift(client: PoolClient, orgId: string): Promise<ActiveCreditGift | null> {
+  return (await loadActiveCreditGifts(client,orgId))[0] ?? null;
+}
+export async function loadActiveCreditGifts(client: PoolClient, orgId: string): Promise<ActiveCreditGift[]> {
   const result = await client.query<{
     giftId: string;
     family: string;
@@ -291,15 +294,13 @@ export async function loadActiveCreditGift(client: PoolClient, orgId: string): P
        FROM ai_credit_gift_for_org($1::uuid)`,
     [orgId],
   );
-  const row = result.rows[0];
-  if (!row || !isCreditGiftFamily(row.family)) return null;
-  return {
+  return result.rows.flatMap(row=>isCreditGiftFamily(row.family) ? [{
     giftId: row.giftId,
     family: row.family,
     amountUsd: Number(row.amountUsd),
     spentUsd: Number(row.spentUsd),
     expiresAt: row.expiresAt,
-  };
+  }] : []);
 }
 
 export type PoolKeyEnvelope = {

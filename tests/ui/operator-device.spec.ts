@@ -18,11 +18,13 @@ test.beforeAll(async () => {
     import Members from './apps/web/app/team/team-admin-client';
     import {ConfirmProvider} from './apps/web/components/ui/confirm-dialog';
     import {ScoutingSharing} from './apps/web/app/scouting/scouting-sharing';
+    import {SharedScoutObservations} from './apps/web/app/intel/shared-scout-observations';
     import {PredictionEvaluation} from './apps/web/app/strategy/prediction-evaluation';
     import './apps/web/app/system.css';
     const root=createRoot(document.getElementById('root'));
     const id=${JSON.stringify(orgId)};
     root.render(<ConfirmProvider>{location.pathname.includes('audience')?<ScoutingSharing orgId={id} platform/>:
+      location.pathname.includes('shared-pit')?<SharedScoutObservations orgId={id} teamKey="frc254" eventKey="2027test"/>:
       location.pathname.includes('members')?<Members orgId={id}/>:location.pathname.includes('teams')?<Teams/>:
       location.pathname.includes('grades')?<PredictionEvaluation orgId={id}/>:<Credits/>}</ConfirmProvider>);`,
     },
@@ -60,6 +62,15 @@ test.beforeEach(async ({ page }) => {
       body: "<!doctype html><meta name='viewport' content='width=device-width'><div id='root'></div>",
     }),
   );
+});
+test("permitted pit visits render their own fields without inventing match keys",async({page})=>{
+  await page.route("**/api/scouting/shared?**",r=>r.fulfill({json:{rows:[],pitRows:[{sourceOrgId:orgId,sourceTeamNumber:971,
+    schemaId:"pit",schemaVersion:2,eventKey:"2027test",confidence:"normal",payload:{elevator:true},fields:[{key:"elevator",label:"Has an elevator",type:"boolean"}]}]}}));
+  await page.goto("/__operator/shared-pit");await page.addScriptTag({content:bundle});
+  await page.getByText("Shared scouting from other teams",{exact:true}).click();
+  const visits=page.getByRole("region",{name:"Shared pit observations"});
+  await visits.locator("summary").click();await expect(visits.getByText("Has an elevator")).toBeVisible();
+  await expect(visits.getByText("Yes",{exact:true})).toBeVisible();
 });
 test("the operator can pin a gift to one key and retry a failed confirmation without issuing another gift", async ({
   page,
@@ -311,10 +322,15 @@ test("iPhone is offered Home Screen installation rather than a Mac installer", a
   }
 });
 
-test("installation links in the programming guide stay readable at phone size",async({page,context})=>{
-  await isolateUi(page,context);await page.setViewportSize({width:390,height:900});
+for (const [width,theme] of [[390,"light"],[1440,"dark"]] as const) test(`programming steps and links stay readable at ${width}px ${theme}`,async({page,context})=>{
+  await isolateUi(page,context,theme);await page.setViewportSize({width,height:900});
   await page.goto(`/team?tab=dev-setup&orgId=${orgId}`);
   const link=page.getByRole("link",{name:/brew\.sh/i}).first();
   await expect(link).toBeVisible({timeout:25_000});
+  await accessible(page);
+  await link.scrollIntoViewIfNeeded();
+  await test.info().attach("guide-contrast",{contentType:"application/json",body:JSON.stringify(await link.evaluate(el=>{
+    const out=[];for(let n:Element|null=el;n;n=n.parentElement){const s=getComputedStyle(n);out.push([n.tagName,n.className,s.color,s.opacity,s.backgroundColor,s.filter,s.animationName]);}return out;
+  }))});
   await accessible(page,".ds-page");
 });

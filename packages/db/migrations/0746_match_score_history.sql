@@ -51,6 +51,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE r integer:=(NEW.red_alliance->>'score')::int; b integer:=(NEW.blue_alliance->>'score')::int;
   start_time timestamptz:=NEW.actual_time; red_teams jsonb; blue_teams jsonb;
 BEGIN
+  IF NEW.placeholder THEN RETURN NEW; END IF;
   IF TG_OP='UPDATE' AND (OLD.red_alliance,OLD.blue_alliance,OLD.winning_alliance,OLD.actual_time) IS NOT DISTINCT FROM
     (NEW.red_alliance,NEW.blue_alliance,NEW.winning_alliance,NEW.actual_time) THEN RETURN NEW; END IF;
   IF r IS NULL OR r<0 OR b IS NULL OR b<0 THEN start_time:=NULL; END IF;

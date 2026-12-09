@@ -138,7 +138,7 @@
   list-style: none;
   counter-reset: disp-step;
   font-size: 13px;
-  color: var(--muted);
+  color: color-mix(in srgb, var(--muted) 75%, var(--ink));
 }
 .disp-progress li { counter-increment: disp-step; display: flex; align-items: center; gap: 6px; }
 .disp-progress li::before {

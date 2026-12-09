@@ -470,6 +470,10 @@ export default function DisplaySetup({ orgId }: { orgId: string }) {
             </Button>
           ) : null}
         </EmptyState>
+      ) : loading && !boards.length ? (
+        <div className="display-empty" role="status" aria-busy="true">
+          <span className="sr-only">Loading boards</span><TextBlockSkeleton lines={3} />
+        </div>
       ) : (
         <div className="disp-stack">
           {/* Once a TV link is live the three ticks greeted people who had done nothing yet, as if
@@ -498,13 +502,7 @@ export default function DisplaySetup({ orgId }: { orgId: string }) {
             </EmptyState>
           ) : null}
 
-          {loading && !boards.length ? (
-            <div className="display-empty" role="status" aria-busy="true">
-              <span className="sr-only">Loading boards</span>
-              <TextBlockSkeleton lines={3} />
-            </div>
-          ) : (
-            <EventBoardCard
+          <EventBoardCard
               orgId={orgId}
               boardId={eventCarrier?.id ?? null}
               previewSeed={previewSeed?.orgId === orgId ? previewSeed.data : null}
@@ -512,8 +510,7 @@ export default function DisplaySetup({ orgId }: { orgId: string }) {
               busy={busy}
               onCreate={() => void turnOnEventBoard()}
               onGetTvLink={(boardId) => void getEventTvLink(boardId)}
-            />
-          )}
+          />
 
           {/* Folded under the recommended event board: the whole editor used to sit open right
               below it. It opens while a board is being edited. */}

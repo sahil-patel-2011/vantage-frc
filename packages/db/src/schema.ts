@@ -499,6 +499,7 @@ export type MatchAlliance = {
 export const teamsRef = pgTable(
   "teams_ref",
   {
+    placeholder: boolean("placeholder").notNull().default(false),
     teamKey: text("team_key").primaryKey(),
     teamNumber: integer("team_number").notNull().unique(),
     nickname: text("nickname"),
@@ -552,6 +553,7 @@ export const eventsRef = pgTable(
 export const matchesRef = pgTable(
   "matches_ref",
   {
+    placeholder: boolean("placeholder").notNull().default(false),
     matchKey: text("match_key").primaryKey(),
     eventKey: text("event_key")
       .notNull()

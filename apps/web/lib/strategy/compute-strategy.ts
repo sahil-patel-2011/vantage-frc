@@ -1012,14 +1012,14 @@ export async function computeStrategyView(
   await withSavepoint(
     client,
     async () => {
-      await client.query(
+      const saved = await client.query(
         `INSERT INTO predictions (
            org_id, match_key, model_version, p_red, p_blue,
            confidence_low, confidence_high, effective_sample_size,
            key_factors, features, caveats, created_by, scored_at
-         ) VALUES (
-           $1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11::jsonb, $12, $13::timestamptz
-         )
+         ) SELECT $1::uuid, $2::text, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11::jsonb, $12, $13::timestamptz
+           FROM matches_ref m WHERE m.match_key=$2::text AND NOT m.placeholder AND m.actual_time IS NULL AND m.post_result_time IS NULL
+           AND m.winning_alliance IS NULL AND coalesce((m.red_alliance->>'score')::int,-1)<0 AND coalesce((m.blue_alliance->>'score')::int,-1)<0
          ON CONFLICT (org_id, match_key, model_version) DO UPDATE SET
            p_red = EXCLUDED.p_red,
            p_blue = EXCLUDED.p_blue,
@@ -1047,6 +1047,7 @@ export async function computeStrategyView(
         ],
       );
 
+      if (!saved.rowCount) return; // Reading a finished match cannot overwrite its original call or plan.
       const predictionId = await client.query<{ id: string }>(
         `SELECT id FROM predictions WHERE org_id = $1 AND match_key = $2 AND model_version = $3`,
         [row.orgId, upcoming.matchKey, prediction.modelVersion],

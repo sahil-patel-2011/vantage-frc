@@ -16,3 +16,15 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.end_departed_member_access() FROM PUBLIC;
 CREATE TRIGGER end_removed_member_access AFTER DELETE ON public.memberships FOR EACH ROW EXECUTE FUNCTION public.end_departed_member_access();
+
+-- delete_my_account anonymizes users in place (0720), not via DELETE/FK.
+CREATE FUNCTION public.erase_graduation_on_account_deletion() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+BEGIN
+  DELETE FROM public.team_alumni WHERE former_user_id=NEW.id;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.erase_graduation_on_account_deletion() FROM PUBLIC;
+CREATE TRIGGER erase_graduation_on_account_deletion AFTER UPDATE OF email ON public.users
+FOR EACH ROW WHEN(NEW.name='Former member' AND NEW.email='deleted-'||NEW.id::text||'@deleted.invalid' AND OLD.email IS DISTINCT FROM NEW.email)
+EXECUTE FUNCTION public.erase_graduation_on_account_deletion();

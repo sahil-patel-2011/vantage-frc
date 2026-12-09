@@ -18,9 +18,12 @@ for (const width of [320, 390, 768, 1440]) for (const theme of ["light", "dark"]
   const errors: string[] = [];
   const visited: string[] = [];
   const actionSurfaces: Array<{ route: string } & Awaited<ReturnType<typeof inspectActionSurfaces>>> = [];
-  const census = process.env.PRODUCT_UI_FULL === "1" ? [...new Set([...routes,
+  const registered = process.env.PRODUCT_UI_FULL === "1" ? [...new Set([...routes,
     ...PRODUCT_HUBS.filter(hub => hub.id !== "media").flatMap(hub => hub.tabs.map(tab => hubHref(hub.href, tab.id))),
   ])] : routes;
+  const requested=process.env.PRODUCT_UI_ROUTES?.split(",").filter(Boolean);
+  if(requested?.some(route=>!registered.includes(route)))throw new Error("Requested route is not in this audit.");
+  const census=requested?.length ? registered.filter(route=>requested.includes(route)) : registered;
   for (const route of census) {
     // A redirect on the preceding page must not cancel navigation on the next.
     const page = await context.newPage();

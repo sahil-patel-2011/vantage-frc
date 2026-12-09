@@ -57,7 +57,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
     WHERE public.is_org_member(p_org) AND g.org_id=p_org AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at>now())
       AND EXISTS(SELECT 1 FROM public.platform_provider_keys k WHERE k.disabled_at IS NULL
         AND lower(k.provider)=public.ai_credit_family_provider(g.family) AND (g.funding_key_id IS NULL OR k.id=g.funding_key_id))
-    ORDER BY (g.amount_usd-s.spent>=0.05) DESC,(g.amount_usd>s.spent) DESC,g.expires_at ASC NULLS LAST,g.granted_at LIMIT 1
+    ORDER BY (g.amount_usd-s.spent>=0.05) DESC,(g.amount_usd>s.spent) DESC,g.expires_at ASC NULLS LAST,g.granted_at,g.id
 $$;
 CREATE OR REPLACE FUNCTION public.ai_credit_gift_alert_due(p_gift uuid)
 RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$

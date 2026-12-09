@@ -26,6 +26,7 @@ export function scoreGrades(rows: GradedCall[]) {
       error: number;
       wins: number;
       decided: number;
+      picks: number;
       brier: number;
     }
   >();
@@ -47,6 +48,7 @@ export function scoreGrades(rows: GradedCall[]) {
       error: 0,
       wins: 0,
       decided: 0,
+      picks: 0,
       brier: 0,
     };
     const exact = r.red === r.actualRed && r.blue === r.actualBlue;
@@ -59,7 +61,10 @@ export function scoreGrades(rows: GradedCall[]) {
     if (truth !== null) {
       g.brier += (r.pRed - truth) ** 2;
       g.decided++;
-      g.wins += correct === null ? 0.5 : Number(correct);
+      if (correct !== null) {
+        g.picks++;
+        g.wins += Number(correct);
+      }
     }
     groups.set(key, g);
     if (recent.length < 12) recent.push({ ...r, exact, correct, error });
@@ -72,7 +77,7 @@ export function scoreGrades(rows: GradedCall[]) {
       exact: g.exact,
       mae: g.error / g.matches,
       brier: g.decided ? g.brier / g.decided : null,
-      accuracy: g.decided ? g.wins / g.decided : null,
+      accuracy: g.picks ? g.wins / g.picks : null,
     })),
     recent,
   };

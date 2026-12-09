@@ -7,7 +7,7 @@ import {
   creditGiftModelFor,
   creditGiftUsable,
   giftCallCeilingUsd,
-  loadActiveCreditGift,
+  loadActiveCreditGifts,
   loadCreditGiftKeys,
   resolvePoolKeySecret,
   sendCreditGiftAlertEmail,
@@ -17,7 +17,12 @@ import {
   type PoolKeyEnvelope,
 } from "@vantage/billing";
 import type { ChatAdapter, ChatMessage, ChatToolDefinition, ContextItem } from "./index";
-import { chatCompletionMaxTokens, HttpChatAdapter, pricesForPrompt, ProviderRateLimitError } from "./http-chat-adapter";
+import {
+  chatCompletionMaxTokens,
+  HttpChatAdapter,
+  pricesForPrompt,
+  ProviderRateLimitError,
+} from "./http-chat-adapter";
 import { KeyFailoverChatAdapter, type FailoverKey } from "./key-failover-adapter";
 
 /**
@@ -33,7 +38,6 @@ import { KeyFailoverChatAdapter, type FailoverKey } from "./key-failover-adapter
  */
 
 const GOOGLE_OPENAI_COMPAT_BASE = "https://generativelanguage.googleapis.com/v1beta/openai";
-
 
 /**
  * A call the provider answered with an error status was not billed, so its hold is released.
@@ -110,7 +114,13 @@ export class CreditGiftChatAdapter implements ChatAdapter {
       // was billed. Anything else may have been.
       const released = providerDidNotBill(error);
       await ledger
-        .settle({ holdId: hold.holdId, costUsd: released ? 0 : ceilingUsd, promptTokens: 0, completionTokens: 0, released })
+        .settle({
+          holdId: hold.holdId,
+          costUsd: released ? 0 : ceilingUsd,
+          promptTokens: 0,
+          completionTokens: 0,
+          released,
+        })
         .catch(() => null);
       throw error;
     }
@@ -125,7 +135,12 @@ export class CreditGiftChatAdapter implements ChatAdapter {
         keyId: inner.servedKey?.id ?? null,
       });
       if (alert) {
-        await sendCreditGiftAlertEmail({ orgId: this.options.orgId, userId: this.options.userId, giftId, alert });
+        await sendCreditGiftAlertEmail({
+          orgId: this.options.orgId,
+          userId: this.options.userId,
+          giftId,
+          alert,
+        });
       }
     } catch {
       // The answer already exists and is returned. The hold stays at its reserved worst case,
@@ -162,51 +177,61 @@ export async function resolveCreditGiftAdapter(
   },
 ): Promise<CreditGiftRouting | null> {
   if (!input.userId) return null;
-  const gift = await loadActiveCreditGift(client, input.orgId);
-  if (!gift) return null;
-  if (input.usableOnly && !creditGiftUsable(gift)) return null;
+  for (const gift of await loadActiveCreditGifts(client, input.orgId)) {
+    if (input.usableOnly && !creditGiftUsable(gift)) continue;
+    const family = CREDIT_GIFT_FAMILIES[gift.family];
+    const giftModel = creditGiftModelFor(gift.family, input.difficulty);
+    const capability = input.feature ?? "chat";
+    const keys: FailoverKey[] = [];
+    for (const key of await loadCreditGiftKeys(client, gift.giftId)) {
+      const apiKey = await resolvePoolKeySecret(gift.family, key, input.decryptVault, input.env);
+      if (!apiKey) continue;
+      keys.push({
+        id: key.keyId,
+        label: key.label,
+        scope: "platform",
+        adapter: new HttpChatAdapter({
+          provider:
+            family.provider === "anthropic"
+              ? "anthropic"
+              : family.provider === "openai"
+                ? "openai"
+                : "openai-compatible",
+          model: giftModel.modelId,
+          apiKey,
+          baseUrl: family.provider === "google" ? GOOGLE_OPENAI_COMPAT_BASE : undefined,
+          promptCachingEnabled: input.promptCachingEnabled,
+          prices: giftModel.prices,
+          fetchImpl: input.fetchImpl,
+          providerLabel: family.provider,
+          capability,
+          effort: giftModel.effort,
+          // OpenAI-shaped calls get the same output room Anthropic chat calls carry.
+          maxOutputTokens: chatCompletionMaxTokens(capability, giftModel.modelId),
+        }),
+      });
+    }
+    if (!keys.length) continue;
 
-  const family = CREDIT_GIFT_FAMILIES[gift.family];
-  const giftModel = creditGiftModelFor(gift.family, input.difficulty);
-  const capability = input.feature ?? "chat";
-  const keys: FailoverKey[] = [];
-  for (const key of await loadCreditGiftKeys(client, gift.giftId)) {
-    const apiKey = await resolvePoolKeySecret(gift.family, key, input.decryptVault, input.env);
-    if (!apiKey) continue;
-    keys.push({
-      id: key.keyId,
-      label: key.label,
-      scope: "platform",
-      adapter: new HttpChatAdapter({
-        provider: family.provider === "anthropic" ? "anthropic" : family.provider === "openai" ? "openai" : "openai-compatible",
-        model: giftModel.modelId,
-        apiKey,
-        baseUrl: family.provider === "google" ? GOOGLE_OPENAI_COMPAT_BASE : undefined,
-        promptCachingEnabled: input.promptCachingEnabled,
-        prices: giftModel.prices,
-        fetchImpl: input.fetchImpl,
-        providerLabel: family.provider,
-        capability,
-        effort: giftModel.effort,
-        // OpenAI-shaped calls get the same output room Anthropic chat calls carry.
-        maxOutputTokens: chatCompletionMaxTokens(capability, giftModel.modelId),
-      }),
+    const ledger = input.ledger ?? createCreditGiftLedger({ userId: input.userId, orgId: input.orgId });
+    const inner = new KeyFailoverChatAdapter(keys as [FailoverKey, ...FailoverKey[]], async (result) => {
+      if (!result.ok)
+        await ledger.noteKeyFailure({
+          giftId: gift.giftId,
+          keyId: result.key.id,
+          reason: result.reason ?? "Request failed",
+        });
     });
+    const adapter = new CreditGiftChatAdapter({
+      inner,
+      giftModel,
+      giftId: gift.giftId,
+      orgId: input.orgId,
+      userId: input.userId,
+      feature: capability,
+      ledger,
+    });
+    return { gift, adapter };
   }
-  if (!keys.length) return null;
-
-  const ledger = input.ledger ?? createCreditGiftLedger({ userId: input.userId, orgId: input.orgId });
-  const inner = new KeyFailoverChatAdapter(keys as [FailoverKey, ...FailoverKey[]], async (result) => {
-    if (!result.ok) await ledger.noteKeyFailure({ giftId: gift.giftId, keyId: result.key.id, reason: result.reason ?? "Request failed" });
-  });
-  const adapter = new CreditGiftChatAdapter({
-    inner,
-    giftModel,
-    giftId: gift.giftId,
-    orgId: input.orgId,
-    userId: input.userId,
-    feature: capability,
-    ledger,
-  });
-  return { gift, adapter };
+  return null;
 }

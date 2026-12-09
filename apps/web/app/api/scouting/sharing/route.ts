@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     return response(
       await withIntelRequest(body.orgId, async (client) => {
         const permission = await client.query<{ allowed: boolean }>(
-          "SELECT has_org_capability($1, 'manage_scouting'::org_capability) AS allowed",
+          "SELECT NOT is_org_viewer($1::uuid) AND has_org_capability($1, 'manage_scouting'::org_capability) AS allowed",
           [body.orgId],
         );
         if (!permission.rows[0]?.allowed)
