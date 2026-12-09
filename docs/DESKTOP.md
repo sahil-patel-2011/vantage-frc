@@ -117,7 +117,12 @@ never restarted, because there is no installer to run in place.
 
 ## Releasing for Windows and Mac (a simple download that opens)
 
-Repository Actions stay off (no runner minutes), so a release is cut from a laptop. The
+Run the manual **Desktop packages** workflow on `main` after bumping the desktop version.
+It packages Windows and universal macOS on standard public runners. Installers
+stay on a draft GitHub release until both jobs succeed and the SHA-256 manifest
+is present. No Actions artifact storage is used. A published version is immutable.
+On an ordinary focused screen the shell offers **Update and restart** for
+installed Windows builds or **Download update** for Mac and portable builds. The
 `/desktop` page and every installed copy read the newest GitHub release's `latest.json`, so
 publishing the release is the whole launch: there is nothing else to deploy.
 
@@ -175,8 +180,8 @@ A universal `.dmg` serves both chips with one button. Without one, the page offe
 the visitor's chip (Chrome and Edge report it; Safari falls back to Apple silicon) with the other
 chip as a link underneath. On Windows, `npm run desktop:dist` also builds the MSI.
 
-`.github/workflows/desktop.yml` does the same on `windows-latest` and `macos-latest` when run by hand
-(`workflow_dispatch`). Add the variables above as repository secrets before using it.
+The public packaging workflow uses the free ad-hoc Mac path. The credentialed,
+notarized manual build remains available separately.
 
 ## Run
 

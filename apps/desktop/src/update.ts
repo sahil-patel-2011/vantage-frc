@@ -45,6 +45,9 @@ export const FIRST_CHECK_DELAY_MS = 45 * 1000;
  * overdue — the page is the only reason the laptop is open.
  */
 const LIVE_PATHS = [
+  "/competition",
+  "/scout",
+  "/ai",
   "/matches",
   "/scouting",
   "/pit",
@@ -178,6 +181,7 @@ function parseReleaseNotes(raw: unknown): ReleaseNotes | undefined {
 }
 
 export type UpdateState = {
+  version?: string;
   /** When this shell first saw this version offered (ms epoch). */
   firstSeenAt?: number;
   /** Version the user pushed off, and until when. */
@@ -244,7 +248,7 @@ export function parseManifest(
   if (!raw || typeof raw !== "object") return null;
   const row = raw as Record<string, unknown>;
   const version = typeof row.version === "string" ? row.version.trim() : "";
-  if (!parseVersion(version)) return null;
+  if (!/^(?:desktop-v|v)?\d+(?:\.\d+){1,3}$/.test(version)) return null;
 
   const downloads =
     row.downloads && typeof row.downloads === "object" ? (row.downloads as Record<string, unknown>) : {};

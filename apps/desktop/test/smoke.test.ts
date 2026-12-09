@@ -30,9 +30,11 @@ describe("unsigned Windows desktop path", () => {
     expect(pack.build.nsis.license).toBe("build/UNSIGNED.txt");
     expect(workflow).toMatch(/CSC_IDENTITY_AUTO_DISCOVERY:\s*"false"/);
     // Only the macOS job may receive a certificate (for notarization); Windows packages without one.
-    const windowsJob = workflow.slice(workflow.indexOf("  windows:"), workflow.indexOf("  macos:"));
-    expect(windowsJob).not.toMatch(/CSC_LINK:/);
-    expect(workflow).toMatch(/xcrun stapler validate/);
+    expect(workflow).toContain("github.event.repository.private == false");
+    expect(workflow).toContain("[windows-latest, macos-latest]");
+    expect(workflow).toContain("codesign --verify --deep --strict");
+    expect(workflow).toContain("needs: [draft, package]");
+    expect(workflow).not.toMatch(/upload-artifact|CSC_LINK:|--publish always/);
   });
 
   it("tells the installer and the docs that the build is unsigned", () => {
