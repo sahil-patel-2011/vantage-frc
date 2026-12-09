@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 import type { LinkState } from "./link";
 import type { UpdateStatus } from "./update-service";
 import type { LocalAiStatus } from "./local-ai-service";
+import type { DevicePreferences } from "./device-preferences";
 
 /**
  * Bridge for the local shell pages (gate.html). The browser-link IPC handlers
@@ -12,6 +13,13 @@ import type { LocalAiStatus } from "./local-ai-service";
 contextBridge.exposeInMainWorld("vantageDesktop", {
   isDesktop: true,
   platform: process.platform,
+  sessionCleanup:(begin:boolean)=>ipcRenderer.invoke("desktop-session:cleanup",begin),
+  pi: { open:()=>ipcRenderer.invoke("desktop-pi:open"),exportWifi:(ssid:string,password:string,open:boolean)=>ipcRenderer.invoke("desktop-pi:export",ssid,password,open) },
+  device: {
+    read: () => ipcRenderer.invoke("desktop-device:read"),
+    save: (patch: Partial<DevicePreferences>) => ipcRenderer.invoke("desktop-device:save", patch),
+    continue: () => ipcRenderer.invoke("desktop-device:continue"),
+  },
   /** Bundled file:// pages only: try the app again. Main refuses this from the website. */
   retry: (): Promise<void> => ipcRenderer.invoke("desktop-shell:retry"),
   link: {
@@ -59,6 +67,7 @@ contextBridge.exposeInMainWorld("vantageDesktop", {
    * bundled file:// page.
    */
   localAi: {
+    starter: (): Promise<string|null> => ipcRenderer.invoke("desktop-local-ai:starter"),
     open: (): Promise<void> => ipcRenderer.invoke("desktop-local-ai:open"),
     status: (): Promise<LocalAiStatus | null> => ipcRenderer.invoke("desktop-local-ai:status"),
     refresh: (): Promise<LocalAiStatus | null> => ipcRenderer.invoke("desktop-local-ai:refresh"),

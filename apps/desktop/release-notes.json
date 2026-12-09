@@ -1,5 +1,12 @@
 {
   "$comment": "What each desktop release changed, written for the person deciding whether to press Update — not a changelog. The release workflow reads the entry matching apps/desktop/package.json version and publishes it in latest.json, which is what the update window renders. Keep every line in plain words: no selector names, no hook names, no file paths. If a line would not mean anything to a student in a pit, it does not belong here.",
+  "0.2.1": {
+    "headline": "Choose your desktop appearance and bring an offline pit TV onto Wi-Fi.",
+    "added": ["Choose Light, Dark or Follow system before browser sign-in. Press Command-comma or Control-comma to change it later.",
+      "Desktop settings include hardware acceleration and a Wi-Fi profile you can take to a Raspberry Pi on a USB drive."],
+    "fixed": ["Signing out returns to the sign-in screen even from Home.", "Local AI stays idle with hardware acceleration off."],
+    "next": []
+  },
   "0.2.0": {
     "headline": "Local AI (experimental): answer your AI requests with a model on this computer.",
     "added": [

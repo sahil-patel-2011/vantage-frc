@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'">
+<title>Set up Vantage</title>
+<style>
+:root{color-scheme:light dark;font:100%/1.5 system-ui,sans-serif;background:Canvas;color:CanvasText}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:1.5rem}
+main{width:min(100%,26rem)}h1{font-size:clamp(2rem,5vw,3rem);line-height:1.04;letter-spacing:-.045em;margin:.4rem 0 1rem}
+p{margin:0 0 1.5rem}.brand{font-weight:650;font-size:.95rem}fieldset{border:0;padding:0;margin:0 0 1.75rem}
+legend{font-weight:620;padding:0;margin-bottom:.5rem}.choices{display:flex;gap:.35rem}label{flex:1;cursor:pointer;position:relative}
+label span{min-height:46px;display:grid;place-items:center;border:1px solid GrayText;border-radius:.7rem}
+input{position:absolute;opacity:0}input:checked+span{outline:2px solid Highlight;outline-offset:-2px;font-weight:650}
+input:focus-visible+span,button:focus-visible{outline:3px solid Highlight;outline-offset:3px}
+.hardware{display:block;margin-bottom:1.5rem}.hardware input{position:static;opacity:1}.hardware small{display:block}
+button{width:100%;min-height:46px;border:0;border-radius:.7rem;background:Highlight;color:HighlightText;font:inherit;font-weight:650;cursor:pointer}
+button:active{opacity:.82}button:disabled{opacity:.55}[role=alert]:empty{display:none}
+</style></head>
+<body><main><span class="brand">Vantage Desktop</span><h1>Make it yours.</h1>
+<p>Choose how Vantage looks on this computer. You can change this later in Appearance.</p>
+<form><fieldset><legend>Appearance</legend><div class="choices">
+<label><input type="radio" name="theme" value="system" checked><span>Follow system</span></label>
+<label><input type="radio" name="theme" value="light"><span>Light</span></label>
+<label><input type="radio" name="theme" value="dark"><span>Dark</span></label></div></fieldset>
+<div id="hardware" hidden><label class="hardware"><input type="checkbox" name="acceleration" checked> Hardware acceleration
+<small>Uses the graphics hardware when available. Quit and reopen after changing this setting. Turning it off pauses Local AI immediately.</small></label></div>
+<button type="submit">Continue</button><p role="alert"></p></form>
+<details hidden id="pit"><summary>Pit TV connection</summary><p>Connect an offline Raspberry Pi with a USB Wi-Fi profile.</p><button id="open-pi" type="button">Set up a pit TV</button></details>
+</main><script src="welcome.js"></script></body></html>
