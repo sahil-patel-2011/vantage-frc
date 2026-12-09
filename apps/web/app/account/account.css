@@ -186,14 +186,13 @@
 .appearance-group textarea{width:100%;min-height:72px;resize:vertical}
 
 /* Account -> the model that runs on your own computer. */
-.lm-panel {
-  display: grid;
-  gap: 14px;
-  margin-top: 14px;
+.lm-panel[open] > :not(summary) {
+  margin: 14px 0 0;
 }
 
-.lm-panel > h2 {
+.lm-panel > summary h2 {
   margin: 0;
+  font: inherit;
 }
 
 .lm-panel > .app-muted {

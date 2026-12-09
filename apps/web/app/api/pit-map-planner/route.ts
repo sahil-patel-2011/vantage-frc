@@ -139,6 +139,7 @@ export async function POST(request: Request) {
           if (!itemId) throw new Error("itemId is required");
           await updateItemPosition(client, {
             orgId,
+            seasonYear,
             itemId,
             xFt: numberOrZero(body.xFt),
             yFt: numberOrZero(body.yFt),
@@ -148,7 +149,7 @@ export async function POST(request: Request) {
         case "delete-item": {
           const itemId = trimmedOrNull(body.itemId, 64);
           if (!itemId) throw new Error("itemId is required");
-          await deleteItem(client, { orgId, itemId });
+          await deleteItem(client, { orgId, itemId, seasonYear });
           break;
         }
         default:

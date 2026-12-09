@@ -2,23 +2,30 @@
 
 import { Button, EmptyState, PageHeader } from "../../components/ui";
 import { OfflineBanner } from "../../components/offline-banner";
-import { BuildHubRelated } from "../../components/build-hub-related";
-import { TeamHubRelated } from "../../components/team-hub-related";
-import {
-  BATTERIES_BUILD_RELATED_INCLUDE,
-  BATTERIES_TEAM_RELATED_INCLUDE,
-  type BatteryNextAction,
-} from "../../lib/battery/battery-related";
+import { hubHref } from "../../lib/nav/hubs";
+import { withOrgHref } from "../../lib/nav/product-nav";
 import type { LoadFailureCopy } from "../../lib/ui/load-failure";
 import { batteryCrumbs, type HubEmbed, type ReadyView } from "./batteries-model";
 import { teamProseLabel } from "../../components/app-shell-model";
 
-export function BatteriesRelated({ orgId }: { orgId: string }) {
+export function BatteryTools({ orgId, embed }: { orgId: string; embed: HubEmbed | null }) {
   return (
-    <div className="batt-related">
-      <TeamHubRelated orgId={orgId} active="batteries" include={[...BATTERIES_TEAM_RELATED_INCLUDE]} />
-      <BuildHubRelated orgId={orgId} active="batteries" include={[...BATTERIES_BUILD_RELATED_INCLUDE]} />
-    </div>
+    <details className="batt-tools">
+      <summary data-disclosure>Related tools</summary>
+      <nav aria-label="Related battery tools">
+        <a href={withOrgHref("/battery-rotation", orgId)}>Charge plan</a>
+        <a href={withOrgHref("/pit", orgId)}>Robot status</a>
+        <a href={hubHref(embed === "team" ? "/team" : "/build", "fmea", orgId)}>Failure log</a>
+        <a href={withOrgHref("/battery-health-forecast", orgId)}>Battery health forecast</a>
+        {!embed ? <>
+          <a href={hubHref("/team", "practice", orgId)}>Practice</a>
+          <a href={hubHref("/team", "messages", orgId)}>Chat</a>
+          <a href={hubHref("/team", "knowledge", orgId)}>Playbook</a>
+          <a href={hubHref("/build", "kickoff", orgId)}>Kickoff</a>
+          <a href={hubHref("/competition", "command", orgId)}>Event day</a>
+        </> : null}
+      </nav>
+    </details>
   );
 }
 
@@ -88,37 +95,6 @@ export function BatteriesSetupShell({
   );
 }
 
-export function BatteriesNextActions({
-  actions,
-  ready = false,
-}: {
-  actions: BatteryNextAction[];
-  ready?: boolean;
-}) {
-  return (
-    <section className="batt-next-actions app-card soft-panel" aria-label="Next actions">
-      {ready ? (
-        <header>
-          <h2>Next actions</h2>
-          <p>Prioritized from your fleet — empty until packs and measurements exist.</p>
-        </header>
-      ) : (
-        <h2>Next actions</h2>
-      )}
-      <ol>
-        {actions.map((action) => (
-          <li key={action.id} className={action.primary ? "primary" : undefined}>
-            <a className="edc-next-action" href={action.href}>
-              <strong>{action.label}</strong>
-              <span>{action.detail}</span>
-            </a>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
 export function BatteriesReadyHeader({
   embed,
   view,
@@ -126,7 +102,6 @@ export function BatteriesReadyHeader({
   cachedAt,
   error,
   okMessage,
-  orgId,
 }: {
   embed: HubEmbed | null;
   view: ReadyView;
@@ -134,7 +109,6 @@ export function BatteriesReadyHeader({
   cachedAt: string | null;
   error: string;
   okMessage: string;
-  orgId: string;
 }) {
   return (
     <>
@@ -146,13 +120,7 @@ export function BatteriesReadyHeader({
             Charge cycles, assignment, and event readiness for {teamProseLabel(view.context.teamNumber, view.context.orgName) ?? "your team"}. Internal resistance and cycle counts come from the charges your team logs.
           </>
         }
-      >
-        {!embed ? (
-          <div className="batt-header-actions">
-            <BatteriesRelated orgId={orgId} />
-          </div>
-        ) : null}
-      </PageHeader>
+      />
       <OfflineBanner feature="Batteries" fromCache={fromCache} cachedAt={cachedAt} />
       {error ? (
         <p className="batt-alert" role="alert">

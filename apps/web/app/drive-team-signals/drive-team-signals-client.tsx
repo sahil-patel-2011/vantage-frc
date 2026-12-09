@@ -137,7 +137,7 @@ function SignalsShell({
       </PageHeader>
       {children}
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading drive-team signals">
+        <div role="status" aria-busy="true" aria-label="Loading drive-team signals">
           <SoftBlockSkeleton lines={4} />
         </div>
       ) : shell === "error" ? (

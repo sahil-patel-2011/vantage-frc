@@ -40,7 +40,7 @@ Object.assign(env, {
   NODE_ENV: mode === "dev" ? "development" : "production",
   CI: "true",
   E2E_AUTH_FIXTURE: mode === "dev" ? "1" : "",
-  VANTAGE_BROWSER_DIST_DIR: databaseFree ? mode === "dev" ? ".next/ui-audit" : ".next/ui-build" : ".next/browser-tests/9-20260929-1",
+  VANTAGE_BROWSER_DIST_DIR: databaseFree ? mode === "dev" ? `.next/browser-tests/${target.port}-0-1` : ".next/ui-build" : ".next/browser-tests/9-20260929-1",
   NODE_OPTIONS: "--max-old-space-size=4096",
   NEXT_TELEMETRY_DISABLED: "1",
   DATABASE_DRIVER: "pg",

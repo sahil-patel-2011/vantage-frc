@@ -3,9 +3,10 @@ import { staleCopyNotice, staleCopyProps } from "../../lib/ui/stale-copy";
 import { Button, askConfirm } from "../../components/ui";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { TeamHubRelated } from "../../components/team-hub-related";
 import { OfflineBanner } from "../../components/offline-banner";
 import { hubHref } from "../../lib/nav/hubs";
+import { pathAllowedByHubAccess, type ClientHubAccessRow } from "../../lib/nav/hub-access-filter";
+import { useClientAccessProfile } from "../../lib/nav/use-client-access";
 import { FEATURE_API_TIMEOUT_MS } from "../../lib/nav/resolve-org";
 import { getFeatureSnapshot, putFeatureSnapshot } from "../../lib/offline/feature-cache";
 import { classifyLoadFailure, loadFailureCopy } from "../../lib/ui/load-failure";
@@ -22,11 +23,10 @@ import {
   type LinkableBuildTask,
 } from "../../lib/driver-practice";
 import {
-  PRACTICE_TEAM_RELATED_INCLUDE,
   attendanceRollCallHref,
   formatAttendanceOption,
   formatSessionEvidence,
-  practiceNextActions,
+  practiceRelatedLinks,
 } from "../../lib/practice/practice-related";
 import "./practice.css";
 import { LoadingLines } from "../../components/ui/skeleton";
@@ -71,28 +71,6 @@ function driverLabel(session: DriverSession, membersById: Map<string, DriverPrac
 
 function teamTab(tab: string, orgId: string) {
   return hubHref("/team", tab, orgId);
-}
-
-function PracticeNextActions({ actions }: { actions: ReturnType<typeof practiceNextActions> }) {
-  if (actions.length === 0) return null;
-  return (
-    <section className="practice-next-actions" aria-label="Next actions">
-      <header>
-        <h2>Next actions</h2>
-        <p>Each one opens the page where you finish the work.</p>
-      </header>
-      <ol>
-        {actions.map((action) => (
-          <li key={action.id} className={action.primary ? "primary" : undefined}>
-            <a className="edc-next-action" href={action.href}>
-              <strong>{action.label}</strong>
-              <span>{action.detail}</span>
-            </a>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
 }
 
 function Stopwatch({ onStop, disabled }: { onStop: (seconds: number) => void; disabled?: boolean }) {
@@ -177,12 +155,12 @@ function CycleLogger({
 }
 
 function CycleList({
-  cycles, orgId, busy, run,
+  cycles, orgId, busy, canEdit, run,
 }: {
-  cycles: DriverCycle[]; orgId: string; busy: boolean;
+  cycles: DriverCycle[]; orgId: string; busy: boolean; canEdit: boolean;
   run: (body: ActionBody, key: string) => Promise<void>;
 }) {
-  if (cycles.length === 0) return <p className="practice-muted">No reps yet — log the first cycle above. Success rate stays blank until then.</p>;
+  if (cycles.length === 0) return <p className="practice-muted">No reps logged yet.</p>;
   return (
     <ul className="practice-cycles">
       {[...cycles].reverse().map((cycle) => (
@@ -193,10 +171,14 @@ function CycleList({
             {cycle.note ? <small className="practice-muted"> · {cycle.note}</small> : null}
           </span>
           <b className="practice-cycle-secs">{fmtSeconds(cycle.seconds)}</b>
-          <button type="button" className={cycle.success ? "practice-toggle ok sm" : "practice-toggle miss sm"} disabled={busy} onClick={() => void run({ action: "update_cycle", orgId, id: cycle.id, success: !cycle.success }, `cycle:${cycle.id}`)}>
-            {cycle.success ? "✓" : "✗"}
-          </button>
-          <button type="button" className="practice-text-btn danger" aria-label="Delete rep" disabled={busy} onClick={() => void run({ action: "delete_cycle", orgId, id: cycle.id }, `cycle:${cycle.id}`)}>✕</button>
+          {canEdit ? (
+            <>
+              <button type="button" className={cycle.success ? "practice-toggle ok sm" : "practice-toggle miss sm"} disabled={busy} onClick={() => void run({ action: "update_cycle", orgId, id: cycle.id, success: !cycle.success }, `cycle:${cycle.id}`)}>
+                {cycle.success ? "Made" : "Miss"}
+              </button>
+              <button type="button" className="practice-text-btn danger" aria-label="Delete rep" disabled={busy} onClick={() => void run({ action: "delete_cycle", orgId, id: cycle.id }, `cycle:${cycle.id}`)}>✕</button>
+            </>
+          ) : <span>{cycle.success ? "Made" : "Miss"}</span>}
         </li>
       ))}
     </ul>
@@ -204,7 +186,7 @@ function CycleList({
 }
 
 function SessionDetail({
-  session, membersById, orgId, attendanceEvents, buildTasks, busyKey, canDelete, run,
+  session, membersById, orgId, attendanceEvents, buildTasks, busyKey, canEdit, canDelete, hubAccess, run,
 }: {
   session: DriverSession;
   membersById: Map<string, DriverPracticeMember>;
@@ -212,7 +194,9 @@ function SessionDetail({
   attendanceEvents: LinkableAttendance[];
   buildTasks: LinkableBuildTask[];
   busyKey: string | null;
+  canEdit: boolean;
   canDelete: boolean;
+  hubAccess: ClientHubAccessRow[] | null;
   run: (body: ActionBody, key: string) => Promise<void>;
 }) {
   const stats = useMemo(() => sessionStats(session.cycles), [session.cycles]);
@@ -225,6 +209,7 @@ function SessionDetail({
   const rollHref = session.attendanceEventId
     ? attendanceRollCallHref(orgId, { eventId: session.attendanceEventId, occurredOn: rollOccurredOn })
     : teamTab("attendance", orgId);
+  const tasksHref = teamTab("todos", orgId);
 
   return (
     <section className="practice-panel practice-detail">
@@ -236,7 +221,7 @@ function SessionDetail({
             {session.location ? ` · ${session.location}` : ""}
           </p>
           {session.goal ? <p className="practice-goal">{session.goal}</p> : (
-            <p className="practice-muted">No session goal yet — add one so the drive team knows the target for the day.</p>
+            <p className="practice-muted">No goal recorded for this session.</p>
           )}
         </div>
         {canDelete ? (
@@ -256,10 +241,13 @@ function SessionDetail({
       </header>
 
       <div className="practice-links-row">
-        <label className="practice-link-card">
-          <span>Attendance roll call</span>
-          {attendanceEvents.length > 0 ? (
+        <div className="practice-link-card">
+          <span>{canEdit && attendanceEvents.length ? <label htmlFor="practice-roll">Attendance roll call</label> : "Attendance roll call"}</span>
+          {!canEdit ? (
+            <p className="practice-muted">{session.attendanceEventTitle ?? (session.attendanceEventId ? "Linked roll call" : "Not linked")}</p>
+          ) : attendanceEvents.length > 0 ? (
             <select
+              id="practice-roll"
               value={session.attendanceEventId ?? ""}
               disabled={busy}
               onChange={(e) => void run({ action: "update_session", orgId, id: session.id, attendanceEventId: e.target.value || null }, `link:${session.id}`)}
@@ -274,19 +262,19 @@ function SessionDetail({
           ) : (
             <p className="practice-muted">No attendance events yet — create one with an occurred_on date.</p>
           )}
-          {session.attendanceEventId ? (
+          {pathAllowedByHubAccess(rollHref, hubAccess) ? (
             <a href={rollHref}>
-              Open roll call
-              {rollOccurredOn ? ` · ${fmtDate(rollOccurredOn)}` : ""} →
+              {session.attendanceEventId ? `Open roll call${rollOccurredOn ? ` · ${fmtDate(rollOccurredOn)}` : ""}` : "Open Attendance"} →
             </a>
-          ) : (
-            <a href={teamTab("attendance", orgId)}>Open Attendance →</a>
-          )}
-        </label>
-        <label className="practice-link-card">
-          <span>Build task</span>
-          {buildTasks.length > 0 ? (
+          ) : null}
+        </div>
+        <div className="practice-link-card">
+          <span>{canEdit && buildTasks.length ? <label htmlFor="practice-task">Build task</label> : "Build task"}</span>
+          {!canEdit ? (
+            <p className="practice-muted">{session.buildTaskTitle ?? (session.buildTaskId ? "Linked task" : "Not linked")}</p>
+          ) : buildTasks.length > 0 ? (
             <select
+              id="practice-task"
               value={session.buildTaskId ?? ""}
               disabled={busy}
               onChange={(e) => void run({ action: "update_session", orgId, id: session.id, buildTaskId: e.target.value || null }, `link:${session.id}`)}
@@ -299,12 +287,10 @@ function SessionDetail({
           ) : (
             <p className="practice-muted">No open build tasks — optional shop-work link.</p>
           )}
-          {session.buildTaskId ? (
-            <a href={teamTab("todos", orgId)}>Open task board →</a>
-          ) : (
-            <a href={teamTab("batteries", orgId)}>Batteries for practice packs →</a>
-          )}
-        </label>
+          {session.buildTaskId && pathAllowedByHubAccess(tasksHref, hubAccess) ? (
+            <a href={tasksHref}>Open task board →</a>
+          ) : null}
+        </div>
       </div>
 
       <div className="practice-stats">
@@ -314,7 +300,7 @@ function SessionDetail({
         <div className="practice-stat"><strong>{fmtSeconds(stats.bestSeconds)}</strong><span>Best</span></div>
       </div>
 
-      <CycleLogger sessionId={session.id} orgId={orgId} busy={busyKey === `log:${session.id}`} run={run} />
+      {canEdit ? <CycleLogger sessionId={session.id} orgId={orgId} busy={busyKey === `log:${session.id}`} run={run} /> : null}
 
       {breakdown.length > 1 ? (
         <div className="practice-breakdown">
@@ -332,13 +318,13 @@ function SessionDetail({
         </div>
       ) : null}
 
-      <CycleList cycles={session.cycles} orgId={orgId} busy={busy} run={run} />
+      <CycleList cycles={session.cycles} orgId={orgId} busy={busy} canEdit={canEdit} run={run} />
     </section>
   );
 }
 
 function NewSessionForm({
-  orgId, members, attendanceEvents, buildTasks, busy, onCreate, onClose,
+  orgId, members, attendanceEvents, buildTasks, busy, onCreate,
 }: {
   orgId: string;
   members: ReadyView["members"];
@@ -346,7 +332,6 @@ function NewSessionForm({
   buildTasks: LinkableBuildTask[];
   busy: boolean;
   onCreate: (body: ActionBody) => void;
-  onClose: () => void;
 }) {
   const [title, setTitle] = useState("");
   const [driverUserId, setDriverUserId] = useState("");
@@ -357,6 +342,7 @@ function NewSessionForm({
 
   return (
     <form
+      id="practice-new-session"
       className="practice-panel practice-new"
       onSubmit={(event) => {
         event.preventDefault();
@@ -370,7 +356,6 @@ function NewSessionForm({
     >
       <header>
         <h2>New practice session</h2>
-        <button type="button" className="practice-text-btn" onClick={onClose}>Cancel</button>
       </header>
       <div className="practice-new-grid">
         <label className="practice-field grow">
@@ -422,6 +407,7 @@ function NewSessionForm({
 
 export default function PracticeClient({ embedded = false }: { embedded?: boolean } = {}) {
   const Root = embedded ? "section" : "main";
+  const { hubAccess } = useClientAccessProfile();
   const [view, setView] = useState<DriverPracticeView | null>(null);
   const [error, setError] = useState("");
   const [fetchFailed, setFetchFailed] = useState(false);
@@ -594,19 +580,11 @@ export default function PracticeClient({ embedded = false }: { embedded?: boolea
   const overall = sessionStats(sessions.flatMap((session) => session.cycles));
   const withGoals = sessions.filter((session) => session.goal.trim()).length;
   const withRollCalls = sessions.filter((session) => session.attendanceEventId).length;
-  const nextActions = practiceNextActions({
-    orgId,
-    sessions,
-    attendanceEventCount: attendanceEvents.length,
-  });
+  const canEdit = Boolean(orgId) && context.role !== "viewer";
+  const relatedLinks = practiceRelatedLinks(orgId, selected, hubAccess);
 
   return (
     <Root className={`practice-page${embedded ? " is-embedded" : ""}`}>
-      {!embedded ? (
-        <>
-          <TeamHubRelated orgId={orgId} active="practice" include={[...PRACTICE_TEAM_RELATED_INCLUDE]} />
-        </>
-      ) : null}
       <OfflineBanner feature="Practice" fromCache={fromCache} cachedAt={cachedAt} />
       <header className="practice-hero">
         <div>
@@ -615,29 +593,38 @@ export default function PracticeClient({ embedded = false }: { embedded?: boolea
           ) : null}
           {!embedded ? <h1>Practice</h1> : null}
           <p>
-            Schedule drive sessions, write the goal for the day, time every cycle, and link roll calls by occurred_on
-            for {context.orgName ?? "your team"}
+            Plan drive sessions, time reps, and link attendance for {context.orgName ?? "your team"}.
           </p>
-          {!embedded ? (
-            <div className="practice-hero-links">
-              <a href={teamTab("calendar", orgId)}>Calendar</a>
-              <a href={teamTab("attendance", orgId)}>Attendance</a>
-              <a href={teamTab("batteries", orgId)}>Batteries</a>
-              <a href={teamTab("todos", orgId)}>Todos</a>
-              <a href={teamTab("messages", orgId)}>Messages</a>
-            </div>
-          ) : null}
         </div>
         <div className="practice-hero-score">
           <strong>{overall.reps > 0 ? overall.reps : "—"}</strong>
           <span>{overall.reps > 0 ? "reps logged this season" : "no reps logged yet"}</span>
-          <button type="button" onClick={() => setShowNew((value) => !value)}>{showNew ? "Close form" : "New session"}</button>
+          {canEdit ? (
+            <button
+              type="button"
+              aria-expanded={showNew}
+              aria-controls={showNew ? "practice-new-session" : undefined}
+              disabled={busyKey === "create-session"}
+              onClick={() => setShowNew((value) => !value)}
+            >
+              {showNew ? "Cancel" : sessions.length ? "New session" : "Start your first session"}
+            </button>
+          ) : null}
         </div>
       </header>
 
       {error ? <p {...staleCopyProps(error, "practice-alert error")}>{error}</p> : null}
 
-      <PracticeNextActions actions={nextActions} />
+      {canEdit && showNew ? (
+        <NewSessionForm
+          orgId={orgId}
+          members={members}
+          attendanceEvents={attendanceEvents}
+          buildTasks={buildTasks}
+          busy={busyKey === "create-session"}
+          onCreate={(body) => void run(body, "create-session")}
+        />
+      ) : null}
 
       <section className="practice-kpis">
         <article><span>Sessions</span><strong>{sessions.length}</strong></article>
@@ -653,31 +640,17 @@ export default function PracticeClient({ embedded = false }: { embedded?: boolea
         </article>
       </section>
 
-      {showNew ? (
-        <NewSessionForm
-          orgId={orgId}
-          members={members}
-          attendanceEvents={attendanceEvents}
-          buildTasks={buildTasks}
-          busy={busyKey === "create-session"}
-          onCreate={(body) => void run(body, "create-session")}
-          onClose={() => setShowNew(false)}
-        />
-      ) : null}
-
-      {sessions.length === 0 ? (
+      {sessions.length === 0 && !(canEdit && showNew) ? (
         <div className="practice-panel practice-empty center">
           <strong>No practice sessions yet</strong>
           <p className="practice-muted">
-            Start a session with a clear goal, link that day&rsquo;s attendance roll call when ready, then log each
-            scoring rep with the stopwatch. Totals stay empty until you log real work.
+            {canEdit
+              ? "Start a session with a goal, link its roll call, then time each scoring rep."
+              : "Sessions and logged reps appear here once your team adds them."}
           </p>
-          {/* One action. Calendar, Attendance and Batteries are tabs of this same hub. */}
-          <div className="practice-empty-actions">
-            <Button variant="primary" type="button" onClick={() => setShowNew(true)}>Start your first session</Button>
-          </div>
         </div>
-      ) : (
+      ) : null}
+      {sessions.length > 0 ? (
         <div className="practice-layout">
           <aside className="practice-list" aria-label="Practice sessions">
             <header className="practice-list-head">
@@ -725,7 +698,9 @@ export default function PracticeClient({ embedded = false }: { embedded?: boolea
               attendanceEvents={attendanceEvents}
               buildTasks={buildTasks}
               busyKey={busyKey}
-              canDelete={canDeleteDriverSession({
+              canEdit={canEdit}
+              hubAccess={hubAccess}
+              canDelete={canEdit && canDeleteDriverSession({
                 role: context.role,
                 userId: context.userId,
                 authorId: selected.createdBy,
@@ -734,7 +709,17 @@ export default function PracticeClient({ embedded = false }: { embedded?: boolea
             />
           ) : null}
         </div>
-      )}
+      ) : null}
+      {relatedLinks.length > 0 ? (
+        <details>
+          <summary data-disclosure>Related team tools</summary>
+          <nav className="soft-btn-row" aria-label="Related practice tools">
+            {relatedLinks.map((link) => (
+              <Button key={link.id} as="a" variant="secondary" href={link.href}>{link.label}</Button>
+            ))}
+          </nav>
+        </details>
+      ) : null}
     </Root>
   );
 }

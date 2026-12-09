@@ -62,8 +62,8 @@ export const TOOLBAR_AUDITS: readonly ToolbarAudit[] = [
       { id: "export", intent: "secondary" },
       { id: "team-data", intent: "secondary" },
     ],
-    overflow: ["export", "team-data"],
-    note: "Export and Team data move under More. Recompute stays the one filled action.",
+    overflow: ["share", "print", "draft", "export", "team-data"],
+    note: "Recompute stays visible. Sharing, printing, drafts, exports and team data are in More.",
   },
   {
     route: "schedule",
@@ -84,11 +84,11 @@ export const TOOLBAR_AUDITS: readonly ToolbarAudit[] = [
     before: 3,
     actions: [
       { id: "refresh", intent: "secondary" },
-      { id: "plan", intent: "secondary" },
-      { id: "share", intent: "chrome" },
+      { id: "events", intent: "secondary" },
+      { id: "share", intent: "secondary" },
     ],
-    overflow: [],
-    note: "Refresh, Plan events, and the Share disclosure. Share is one control, not a second menu of actions.",
+    overflow: ["events", "share"],
+    note: "The ready header shows the refresh timestamp and More. More contains the role-appropriate event picker and Copy share link. When an ended event offers its picker on the card, the header does not repeat it.",
   },
   {
     route: "match-sim",
@@ -106,8 +106,8 @@ export const TOOLBAR_AUDITS: readonly ToolbarAudit[] = [
       { id: "clear", intent: "secondary" },
       { id: "ours", intent: "secondary" },
     ],
-    overflow: [],
-    note: "Planner worst case: Show best path, Apply, Clear, and Only our matches. That is the cap, so nothing moves. Open rankings stays a quiet link on the summary panel above the planner.",
+    overflow: ["apply", "clear", "ours"],
+    note: "Show best path stays visible; related planner actions are in More.",
   },
   {
     route: "intel",
@@ -210,8 +210,8 @@ export const TOOLBAR_AUDITS: readonly ToolbarAudit[] = [
       { id: "export", intent: "secondary" },
       { id: "end", intent: "destructive" },
     ],
-    overflow: ["end"],
-    note: "When a queue is waiting, an admin can export, and people are clocked in: Sync, Export CSV, and End meeting. End meeting moves under More. The clock card keeps its own filled action.",
+    overflow: ["export", "end"],
+    note: "Sync stays visible; Export CSV and End meeting are in More. The clock card keeps its filled action.",
   },
   {
     route: "pit",
@@ -241,8 +241,8 @@ export const TOOLBAR_AUDITS: readonly ToolbarAudit[] = [
       { id: "ask", intent: "secondary" },
       { id: "cad", intent: "secondary" },
     ],
-    overflow: ["ask", "cad"],
-    note: "Ask AI and CAD agent move under More. Scout now stays filled.",
+    overflow: ["pit", "intel", "dossier", "ask", "cad"],
+    note: "Scout now plus More: two visible controls, down from five under the previous toolbar model.",
   },
 ];
 

@@ -7,6 +7,7 @@ export const SUPPORT_RELATED_LINKS = [
   { id: "help", label: "App manual", path: "/docs" },
   { id: "workspace", label: "Your team", path: "/workspace" },
   { id: "notifications", label: "Notifications", path: "/notifications" },
+  { id: "preferences", label: "Notification settings", path: "/notifications/preferences" },
 ] as const;
 
 export type SupportRelatedId = (typeof SUPPORT_RELATED_LINKS)[number]["id"];
@@ -17,13 +18,7 @@ export type SupportRelatedLink = {
   href: string;
 };
 
-/**
- * Focused Soft-UI strip on `/support`.
- * Includes Help docs hub — tickets stay on this page.
- */
-export const SUPPORT_RELATED_INCLUDE: SupportRelatedId[] = ["account", "help", "workspace", "notifications"];
-
-/** Cross-links for Support Soft-UI — Account / Help / Workspace when included. Never DEMO tickets. */
+/** Account and manual links below the ticket form. */
 export function supportRelatedLinks(
   orgId?: string | null,
   options?: { active?: SupportRelatedId; include?: SupportRelatedId[] },
@@ -39,14 +34,6 @@ export function supportRelatedLinks(
     href: withOrgHref(link.path, orgId),
   }));
 }
-
-export type SupportNextAction = {
-  id: string;
-  label: string;
-  detail: string;
-  href: string;
-  primary?: boolean;
-};
 
 export type SupportTicketSummary = {
   total: number;
@@ -90,95 +77,4 @@ export function supportStatusTone(status: SupportTicketStatus): "good" | "setup"
   if (status === "resolved") return "good";
   if (status === "open" || status === "in_progress") return "setup";
   return "";
-}
-
-/**
- * Next actions for a ready Support board.
- * Setup shells keep one EmptyState primary instead of this panel.
- */
-export function supportNextActions(input: {
-  orgId?: string | null;
-  ticketCount?: number;
-  awaitingReply?: number;
-}): SupportNextAction[] {
-  const orgId = input.orgId ?? null;
-
-  if (!orgId) {
-    return [
-      {
-        id: "workspace",
-        label: "Choose your team",
-        detail: "Support tickets are saved to your active team — choose your team.",
-        href: "/workspace",
-        primary: true,
-      },
-      {
-        id: "account",
-        label: "Open Account",
-        detail: "Profile and notification prefs live under Account.",
-        href: "/account",
-      },
-      {
-        id: "help",
-        label: "Open app manual",
-        detail: "topics (island, Home, scouting, your own keys) — separate from tickets.",
-        href: "/docs",
-      },
-    ];
-  }
-
-  const ticketCount = input.ticketCount ?? 0;
-  const awaiting = input.awaitingReply ?? 0;
-  const actions: SupportNextAction[] = [];
-
-  if (ticketCount === 0) {
-    actions.push({
-      id: "submit",
-      label: "Submit your first ticket",
-      detail: "Describe what broke — the list stays empty until you send something.",
-      href: "#support-new-ticket",
-      primary: true,
-    });
-  } else if (awaiting > 0) {
-    actions.push({
-      id: "review",
-      label: "Review tickets awaiting reply",
-      detail: `${awaiting} open thread${awaiting === 1 ? "" : "s"} waiting on a platform response — only real submissions appear here.`,
-      href: "#support-ticket-list",
-      primary: true,
-    });
-  } else {
-    actions.push({
-      id: "submit-another",
-      label: "Open a new ticket",
-      detail: "Earlier tickets are resolved or closed. Submit again only when something new needs platform attention.",
-      href: "#support-new-ticket",
-      primary: true,
-    });
-  }
-
-  actions.push(
-    {
-      id: "help",
-      label: "App manual",
-      detail: "topics — island, Edit Home, scouting, your own keys, Event Day, credits.",
-      href: "/docs",
-      primary: false,
-    },
-    {
-      id: "account",
-      label: "Account settings",
-      detail: "Update your profile and sign-in details — separate from platform triage.",
-      href: withOrgHref("/account", orgId),
-      primary: false,
-    },
-    {
-      id: "notifications",
-      label: "Notification prefs",
-      detail: "Inbox and email opt-ins for product notes — ticket replies still show on this page.",
-      href: withOrgHref("/account", orgId) + "?tab=notifications",
-    },
-  );
-
-  return actions.slice(0, 5);
 }

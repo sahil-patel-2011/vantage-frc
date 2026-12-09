@@ -260,7 +260,7 @@ export default function EventReadinessClient() {
       return (
         <Shell orgId={null}>
           <OfflineBanner feature="Event readiness" fromCache={fromCache} cachedAt={cachedAt} />
-          <div aria-busy="true" aria-label="Loading event readiness">
+          <div role="status" aria-busy="true" aria-label="Loading event readiness">
             <SoftBlockSkeleton lines={4} />
           </div>
         </Shell>

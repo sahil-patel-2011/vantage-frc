@@ -1,7 +1,7 @@
 "use client";
 
 import { staleCopyNotice } from "../../lib/ui/stale-copy";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { OfflineBanner } from "../../components/offline-banner";
 import { EmptyState, PageHeader, Button } from "../../components/ui";
 import { FEATURE_API_TIMEOUT_MS } from "../../lib/nav/resolve-org";
@@ -29,14 +29,19 @@ type Release = {
   featureFlags: Record<string, boolean>;
 };
 
-function WhatsNewRelated() {
+function ReleaseResources({ hasReleases }: { hasReleases: boolean }) {
   const links = whatsNewRelatedLinks({ include: [...WHATS_NEW_RELATED_INCLUDE] });
-  return (
-    <nav className="product-hub-related whats-new-related" aria-label="Related account tools">
+  const resources = (
+    <nav className="whats-new-resources" aria-label="Help and release links">
       {links.map((link) => (
         <a key={link.href} href={link.href}>{link.label}</a>
       ))}
     </nav>
+  );
+  return hasReleases ? (
+    <footer><h2 className="whats-new-resources-title">Next actions</h2>{resources}</footer>
+  ) : (
+    <details className="whats-new-resource-options"><summary data-disclosure>Help and release links</summary>{resources}</details>
   );
 }
 
@@ -134,28 +139,6 @@ function BetaProgramCard() {
   );
 }
 
-function NextActions({ releaseCount, unreadCount }: { releaseCount: number; unreadCount: number }) {
-  const actions = whatsNewNextActions({ releaseCount, unreadCount });
-  return (
-    <section className="whats-new-next-actions app-card soft-panel" aria-label="Next actions">
-      <header>
-        <h2>Next actions</h2>
-        <p>From published product releases for your plan only — history stays blank until a real note ships.</p>
-      </header>
-      <ol>
-        {actions.map((action) => (
-          <li key={action.id} className={action.primary ? "primary" : undefined}>
-            <a className="edc-next-action" href={action.href}>
-              <strong>{action.label}</strong>
-              <span>{action.detail}</span>
-            </a>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
 function ReleaseCard({
   release,
   onMarkSeen,
@@ -168,7 +151,7 @@ function ReleaseCard({
   const version = release.versionLabel?.trim() ? `v${release.versionLabel.trim()}` : null;
 
   return (
-    <article className="app-card soft-panel whats-new-card" id={release.slug}>
+    <article className="app-card soft-panel whats-new-card" id={release.slug} tabIndex={-1}>
       <div className="whats-new-card-top">
         <div>
           <div className="whats-new-card-meta">
@@ -314,17 +297,30 @@ export default function WhatsNewClient() {
   }, [load]);
 
   async function markSeen(releaseId: string) {
-    await fetch("/api/whats-new", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ releaseId }),
-    });
+    try {
+      const response = await fetch("/api/whats-new", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ releaseId }),
+        signal: AbortSignal.timeout(FEATURE_API_TIMEOUT_MS),
+      });
+      if (!response.ok) throw new Error();
+    } catch {
+      setMessage("Couldn't mark that release as read. Try again.");
+      return;
+    }
+    setMessage("");
     setReleases((prev) =>
       prev.map((r) => (r.id === releaseId ? { ...r, seenAt: new Date().toISOString() } : r)),
     );
   }
 
-  const unreadCount = useMemo(() => releases.filter((r) => !r.seenAt).length, [releases]);
+  const unread = releases.filter((release) => !release.seenAt);
+  const [unreadJump] = whatsNewNextActions({
+    releaseCount: releases.length,
+    unreadCount: unread.length,
+    firstUnreadSlug: unread[0]?.slug,
+  });
 
   const failure = fetchFailed
     ? loadFailureCopy(
@@ -349,16 +345,16 @@ export default function WhatsNewClient() {
       <PageHeader
         breadcrumbs="Account / What’s new"
         title="What’s new"
-        description="Published product releases for your team’s plan. The feed stays empty until a real note ships."
+        description="Release notes for your team."
       >
+        {!loading && !failure && unreadJump ? <Button as="a" variant="ghost" href={unreadJump.href}>{unreadJump.label}</Button> : null}
       </PageHeader>
 
-      <WhatsNewRelated />
       <OfflineBanner feature="What’s new" fromCache={fromCache} cachedAt={cachedAt} />
 
       <BetaProgramCard />
 
-      {message && !failure ? <p className="admin-plans-message">{message}</p> : null}
+      {message && !failure ? <p className="admin-plans-message" role="status">{message}</p> : null}
 
       {loading ? (
         <EmptyState soft title="Loading releases…" description="Checking published notes for your plan." aria-busy />
@@ -381,24 +377,20 @@ export default function WhatsNewClient() {
           ) : null}
         </EmptyState>
       ) : releases.length === 0 ? (
-        <>
-          <EmptyState
-            soft
-            title="No releases for your plan yet"
-            description="When a release that targets your plan is published, it shows up here and in your inbox."
-            badge="Empty"
-          />
-        </>
+        <EmptyState
+          soft
+          title="No releases for your plan yet"
+          description="When a release that targets your plan is published, it shows up here and in your inbox."
+          badge="Empty"
+        />
       ) : (
-        <>
-          <NextActions releaseCount={releases.length} unreadCount={unreadCount} />
-          <section className="whats-new-list" aria-label="Published releases">
-            {releases.map((release) => (
-              <ReleaseCard key={release.id} release={release} onMarkSeen={(id) => void markSeen(id)} />
-            ))}
-          </section>
-        </>
+        <section className="whats-new-list" aria-label="Published releases">
+          {releases.map((release) => (
+            <ReleaseCard key={release.id} release={release} onMarkSeen={(id) => void markSeen(id)} />
+          ))}
+        </section>
       )}
+      <ReleaseResources hasReleases={!failure && !loading && releases.length > 0} />
     </main>
   );
 }

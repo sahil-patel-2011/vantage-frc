@@ -128,7 +128,7 @@ function CardsShell({
       </PageHeader>
       {children}
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading match strategy cards">
+        <div role="status" aria-busy="true" aria-label="Loading match strategy cards">
           <SoftBlockSkeleton lines={4} />
         </div>
       ) : shell === "error" ? (

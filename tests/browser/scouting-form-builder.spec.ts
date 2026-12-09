@@ -14,7 +14,7 @@ test("ordinary scouts can preview published forms without admin controls or misl
   expect(schemas.ok()).toBe(true);
   expect((await schemas.json()).canManageSchemas).toBe(false);
   await expect(builder.getByLabel("Form title", { exact: true })).toBeDisabled();
-  await expect(builder.getByRole("button", { name: "Add question", exact: true })).toBeDisabled();
+  await expect(builder.getByLabel("Add to this form", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Scouting forms", exact: true })).toHaveCount(1);
   await expect(builder.getByRole("heading", { name: "Scouting forms", exact: true })).toHaveCount(0);
   await expect(builder.getByRole("heading", { name: "Choose your team", exact: true })).toHaveCount(0);
@@ -52,6 +52,7 @@ for (const width of [1280, 390]) {
       for (const type of ["match", "pit"]) {
         const response = await context.request.post("/api/scouting/schemas", { data: {
           orgId, year: initialData.year, type,
+          baseSchemaId: initialData.schemas.find((schema: { type: string }) => schema.type === type)?.id ?? null,
           definition: { title: `${marker} ${type} starter`, fields: [{ key: "notes", label: "Notes", type: "text", widget: "short", required: false }] },
         } });
         expect(response.status()).toBe(201);
@@ -60,18 +61,20 @@ for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`/competition?tab=forms&orgId=${orgId}`);
       const builder = page.locator(".sfb-page");
-      await expect(builder.getByLabel("Form title", { exact: true })).toHaveValue(`${marker} pit starter`);
+      await expect(builder.getByLabel("Form title", { exact: true })).toHaveValue(`${marker} match starter`);
       const types = builder.getByRole("combobox", { name: "Form type", exact: true });
-      await builder.getByRole("button", { name: "Expand all questions", exact: true }).click();
-      await types.selectOption("match");
       await builder.getByLabel("Form title", { exact: true }).fill(`${marker} Match`);
       await builder.locator(".sfb-question").first().getByLabel("Label", { exact: true }).fill("Cycle notes");
       await builder.getByRole("button", { name: "Add question", exact: true }).click();
       const question = builder.locator(".sfb-question").last();
+      const outlineRow = builder.locator(".sfb-question").first();
+      await expect(outlineRow.getByRole("button")).toHaveCount(1);
+      await expect(question.getByRole("button", { name: /^Move question 2:/ })).toBeVisible();
       await question.getByLabel("Label", { exact: true }).fill("Drive preference");
       await question.getByLabel(/^Answer type/).selectOption("dropdown");
       await question.getByLabel("Option 1", { exact: true }).fill("Swerve");
       await question.getByLabel("Option 2", { exact: true }).fill("Tank");
+      await builder.getByRole("button", { name: "Expand all questions", exact: true }).click();
       await expect(question.getByRole("button", { name: "Duplicate", exact: true })).toHaveCount(0);
       await question.getByRole("button", { name: "Question 2 actions: More", exact: true }).click();
       await page.getByRole("menuitem", { name: /^Duplicate/ }).click();
@@ -94,6 +97,10 @@ for (const width of [1280, 390]) {
       await types.selectOption("pit");
       await builder.getByLabel("Form title", { exact: true }).fill(`${marker} Pit`);
       await builder.locator(".sfb-question").first().getByLabel("Label", { exact: true }).fill("Robot detail");
+      await builder.getByLabel("Add to this form", { exact: true }).selectOption("placement");
+      await expect(builder.locator(".sfb-question")).toHaveCount(1);
+      await builder.getByRole("button", { name: "Add 4 questions", exact: true }).click();
+      await expect(builder.locator(".sfb-question")).toHaveCount(5);
       await types.selectOption("match");
       await expect(builder.getByLabel("Form title", { exact: true })).toHaveValue(`${marker} Match`);
       await expect(builder.locator(".sfb-question")).toHaveCount(2);
@@ -116,33 +123,32 @@ for (const width of [1280, 390]) {
       await expect(builder.getByLabel("Form title", { exact: true })).toHaveValue(`${marker} Match`);
       async function publishCurrent() {
         let release!: () => void;
-        let refreshBlocked = false;
-        const refresh = new Promise<void>(resolve => { release = resolve; });
-        const refreshUrl = "**/api/scouting/schemas?*";
-        await page.route(refreshUrl, async route => {
+        let responseBlocked = false;
+        const hold = new Promise<void>(resolve => { release = resolve; });
+        const publishUrl = "**/api/scouting/schemas";
+        await page.route(publishUrl, async route => {
           const response = await route.fetch();
-          refreshBlocked = true;
-          await refresh;
+          responseBlocked = true;
+          await hold;
           await route.fulfill({ response });
         });
         try {
           const responsePromise = page.waitForResponse(r => r.url().endsWith("/api/scouting/schemas") && r.request().method() === "POST");
           await publish.click();
+          await expect.poll(() => responseBlocked).toBe(true);
+          await expect(types).toBeDisabled();
+          release();
           const response = await responsePromise;
           expect(response.status()).toBe(201);
           const result = await response.json();
           schemas.push(result.id);
-          await expect.poll(() => refreshBlocked).toBe(true);
-          await expect(types).toBeDisabled();
-          await expect(builder.locator(".sfb-action-status")).not.toContainText("Published");
-          release();
           await expect(builder.locator(".sfb-action-status")).toContainText("Published");
           await expect(publish).toHaveCount(0);
           await expect(types).toBeEnabled();
           return result.id as string;
         } finally {
           release();
-          await page.unroute(refreshUrl);
+          await page.unroute(publishUrl);
         }
       }
       const matchSchema = await publishCurrent();
@@ -151,13 +157,13 @@ for (const width of [1280, 390]) {
       await expect(builder.locator(".sfb-question").first().getByLabel("Label", { exact: true })).toHaveValue("Robot detail");
       const pitSchema = await publishCurrent();
       await page.reload();
-      await expect(builder.getByLabel("Form title", { exact: true })).toHaveValue(`${marker} Pit`);
-      await types.selectOption("match");
       await expect(builder.getByLabel("Form title", { exact: true })).toHaveValue(`${marker} Match`);
       await expect(builder.locator(".sfb-question").first().getByLabel("Label", { exact: true })).toHaveValue("Drive preference");
       const persisted = await (await context.request.get(`/api/scouting/schemas?orgId=${orgId}`)).json();
       expect(persisted.schemas.find((s: { id: string }) => s.id === matchSchema).definition.fields[0].options).toEqual(["Swerve", "Tank"]);
-      expect(persisted.schemas.find((s: { id: string }) => s.id === pitSchema).definition.fields[0]).toMatchObject({ key: "notes", label: "Robot detail" });
+      const pitFields = persisted.schemas.find((s: { id: string }) => s.id === pitSchema).definition.fields;
+      expect(pitFields[0]).toMatchObject({ key: "notes", label: "Robot detail" });
+      expect(pitFields[1]).toMatchObject({ key: "placement_mechanisms", options: ["Elevator", "Gripper", "Arm", "Other"] });
       await types.selectOption("pit");
       await page.screenshot({ path: testInfo.outputPath(`scouting-builder-${width}.png`), fullPage: true });
       await page.goto(`/competition?tab=scouting&scoutTab=pit&teamKey=${encodeURIComponent(teamKey)}&orgId=${orgId}`);

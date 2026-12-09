@@ -51,11 +51,14 @@ export default function PitMapPlannerClient() {
   const [fromCache, setFromCache] = useState(false);
   const [cachedAt, setCachedAt] = useState<string | null>(null);
   const viewRef = useRef<PitMapPlannerView | null>(null);
+  const loadRevision = useRef(0);
   viewRef.current = view;
 
   const orgId = view && "orgId" in view ? view.orgId : null;
 
   const load = useCallback((seasonOverride?: number) => {
+    const revision = ++loadRevision.current;
+    setBusy(true);
     void (async () => {
       const params = new URLSearchParams(window.location.search);
       const urlOrg = params.get("orgId")?.trim() ?? "";
@@ -70,7 +73,9 @@ export default function PitMapPlannerClient() {
           urlOrg || "_",
           seasonHint,
         );
-        if (!viewRef.current && cached?.data && isPitMapPlannerView(cached.data)) {
+        if (revision !== loadRevision.current) return;
+        if (!viewRef.current && cached?.data && isPitMapPlannerView(cached.data) &&
+          (!urlOrg || cached.data.orgId === urlOrg) && (!seasonQuery || cached.data.seasonYear === seasonQuery)) {
           setView(cached.data);
           setSeason(cached.data.seasonYear);
           setFromCache(true);
@@ -96,6 +101,10 @@ export default function PitMapPlannerClient() {
           },
         );
         const data = (await response.json()) as PitMapPlannerView | { error?: string };
+        if (revision !== loadRevision.current) return;
+        if (response.status === 401 || response.status === 403) {
+          setView(null); setFromCache(false); setFetchFailed(true); setErrorStatus(response.status); return;
+        }
         if (!response.ok || !isPitMapPlannerView(data)) {
           if (hadCache || viewRef.current) {
             setFromCache(true);
@@ -114,6 +123,7 @@ export default function PitMapPlannerClient() {
         setCachedAt(null);
         await persistPitMapSnapshot(urlOrg, seasonHint, data);
       } catch {
+        if (revision !== loadRevision.current) return;
         if (hadCache || viewRef.current) {
           setFromCache(true);
           setError(staleCopyNotice("Pit Map Planner"));
@@ -121,24 +131,26 @@ export default function PitMapPlannerClient() {
         } else {
           setFetchFailed(true);
         }
-      }
+      } finally { if (revision === loadRevision.current) setBusy(false); }
     })();
   }, []);
 
   useEffect(() => {
     load();
+    return () => { loadRevision.current++; };
   }, [load]);
 
   const mutate = useCallback(
     async (payload: Record<string, unknown>) => {
-      if (!orgId || busy) return;
+      if (!orgId || busy || viewRef.current?.status !== "live") return;
+      const loadedYear = viewRef.current.seasonYear;
       setBusy(true);
       setError("");
       try {
         const response = await fetch("/api/pit-map-planner", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ orgId, seasonYear: season ?? undefined, ...payload }),
+          body: JSON.stringify({ ...payload, orgId, seasonYear: loadedYear }),
           signal: AbortSignal.timeout(FEATURE_API_TIMEOUT_MS),
         });
         const data = (await response.json()) as PitMapPlannerView | { error?: string };
@@ -175,9 +187,9 @@ export default function PitMapPlannerClient() {
             Season
             <select
               value={season ?? view.seasonYear}
+              disabled={busy}
               onChange={(event) => {
                 const next = Number(event.target.value);
-                setSeason(next);
                 load(next);
               }}
             >
@@ -242,7 +254,7 @@ export default function PitMapPlannerClient() {
       ) : (
         <div style={{ display: "grid", gap: 16 }} className="print-pit-map">
           <VenueMapPanel orgId={view.orgId} />
-          <LayoutPanel view={view} busy={busy} mutate={mutate} />
+          <LayoutPanel key={`${view.orgId}:${view.seasonYear}`} view={view} busy={busy} mutate={mutate} />
           <PitMapCanvas view={view} />
           <AddItemForm busy={busy} mutate={mutate} />
           <ItemList view={view} busy={busy} mutate={mutate} />

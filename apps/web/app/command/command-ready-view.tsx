@@ -98,6 +98,7 @@ export function CommandReadyView({
   // With no match coming up, every "next match" card below would be empty. Show what is
   // true now (why, the record, what to do) instead of a grid of "No …" cards.
   const quiet = !next;
+  const pickNextEvent = quiet && snap.eventOver && !snap.playoffsAhead && snap.canSetEvent;
   // A student's Event day was ten phone screens: the coverage board, opponent briefs and pit
   // flags are a lead's tools. They fold under one line for everyone else.
   const lead = me.role === "owner" || me.role === "admin";
@@ -162,7 +163,7 @@ export function CommandReadyView({
         loading={loading && !snap}
         computedAt={snap.computedAt ?? null}
         canSetEvent={Boolean(snap.canSetEvent)}
-        onSelectEvent={onSelectEvent}
+        onSelectEvent={pickNextEvent ? undefined : onSelectEvent}
         onRefresh={onRefresh}
       />
       <OfflineBanner feature="Competition" fromCache={fromCache} cachedAt={cachedAt} />
@@ -299,7 +300,7 @@ export function CommandReadyView({
                     Get ready for alliance selection
                   </a>
                 ) : null}
-                {snap.eventOver && !snap.playoffsAhead && snap.canSetEvent ? (
+                {pickNextEvent ? (
                   <button type="button" className="dash-empty-cta" onClick={onSelectEvent}>
                     Set active event
                   </button>

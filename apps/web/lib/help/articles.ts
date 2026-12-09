@@ -249,17 +249,18 @@ export const HELP_ARTICLES: HelpArticle[] = [
       {
         heading: "Five places, everywhere the same",
         body: [
-          "Home, Competition, Team, Build and Business are the whole of Vantage. On a computer they are the sidebar; on a phone they are the bar at the bottom. Every tool lives in one of them, as a tab inside it.",
+          "Home, Competition, Team, Build and Business are the places in the sidebar and the default phone bar.",
+          "To put a widget’s shortcut in the phone bar, drag it from Edit Home onto a slot, or tap Arrange → Put shortcut in bottom bar. Appearance → Edit bottom bar also works. Home stays first; the other four positions can be shortcuts or empty. Save bar changes only your bar on this device and team.",
           "On a computer, the place you are in opens in the sidebar to its sections, with More tools for the rest. On a phone the same sections are the row under the page title.",
-          "Search or ask (⌘K or Ctrl+K, or the magnifier on a phone) finds any tool, team or record. Type a question and choose Ask AI to hand it to the assistant.",
+          "On a phone, open the menu at the top to browse every place your team can use, even if it is not on your bar. Type in the same menu to find a tool or ask AI. ⌘K or Ctrl+K goes straight to typing.",
           "On a keyboard, press / to search, or G and then a number to jump to a place: G 1 is Home, G 2 is the next place in your sidebar, and so on.",
-          `Your pins are shortcuts on top: the Pinned list in the sidebar, and the top of search on a phone. Out of the box they are ${defaultPinLabelList()}.`,
+          `Your pins are separate from the bar: find them in Pinned in the sidebar or Pinned tools in the phone menu. Out of the box they are ${defaultPinLabelList()}.`,
         ],
       },
       {
         heading: "Change them",
         body: [
-          "Click the pencil next to Pinned in the sidebar, or tap Edit next to Pinned in search on a phone. Account → Appearance has the same button.",
+          "Click the pencil next to Pinned in the sidebar, or open Pinned tools → Edit in the phone menu. Account → Appearance has the same button.",
           `Tap the red minus to remove a place, or the plus next to any place below to add it (up to ${PIN_LIMIT}). Drag the handle on the right to change the order, or focus it and use the arrow keys.`,
           "Tap Done to keep your changes, or Cancel to leave everything as it was.",
         ],
@@ -311,9 +312,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
       {
         heading: "Rearrange and remove",
         body: [
-          "On a laptop, drag cards by the grip handle. Resize from a corner when the layout allows it.",
-          "On a phone, tap a widget in the gallery, then tap an empty slot on the board to place it. That is the same idea as adding a widget on an iPhone.",
-          "Tap Remove on a card to take it off the board.",
+          "Drag a card by its Arrange handle. Drop near a neighboring card to snap into place.",
+          "Without dragging, tap Arrange to move a widget earlier or later, change its size, or remove it. A small Calendar shows the next item; larger sizes show more of the agenda.",
         ],
       },
       {
@@ -326,7 +326,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       {
         heading: "Add widgets",
         body: [
-          "Use the Add widgets palette above the board. Drag a tile onto the grid or tap Add. Already-placed widgets stay off the palette.",
+          "Choose Add widget, then tap the widget you want. It joins the board ready to arrange.",
           "Tap Done to save your personal Home. Owners and admins can also Save for team — that does not overwrite anyone else's personal layout.",
           "Reset (under More / board tools) restores default home widgets for the active board.",
         ],
@@ -502,7 +502,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         heading: "Coverage and handoff",
         body: [
           "Coverage shows which robots still need a scout; it stays empty until real entries exist. One entry per robot per match counts as covered.",
-          "No signal for a long time? Scouting → More → QR handoff shows a code. A teammate whose phone has signal scans it, and their phone sends your matches.",
+          "No signal for a long time? Scouting → Tools → QR handoff shows a code. With reports waiting offline, QR handoff also appears next to the sync status. A teammate whose phone has signal scans it and sends your matches.",
         ],
       },
     ],

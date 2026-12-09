@@ -1,15 +1,14 @@
 /**
  * Page toolbar hierarchy — the pure half of `<PageToolbar>`.
  *
- * One filled primary. At most three quiet secondary actions. Everything else,
+ * One obvious next action. Up to two direct actions when both fit; otherwise
+ * keep the primary (or the first quiet action) and one More disclosure. Extras,
  * and every destructive action, goes under a single More menu. A destructive
  * action never sits beside the primary. Nothing is dropped: every input appears
  * once.
  *
  * DOM-free so node-only vitest can lock the rule.
  */
-
-export const PAGE_TOOLBAR_MAX_SECONDARY = 3;
 
 /**
  * Stable marker for a custom toolbar control. Function `.name` is rewritten
@@ -53,9 +52,7 @@ export type PageToolbarLayout = {
  */
 export function layoutPageToolbar(
   actions: readonly PageActionInput[],
-  maxSecondary: number = PAGE_TOOLBAR_MAX_SECONDARY,
 ): PageToolbarLayout {
-  const cap = Math.max(0, maxSecondary);
   const chrome: string[] = [];
   const primaries: string[] = [];
   const secondaries: string[] = [];
@@ -87,6 +84,9 @@ export function layoutPageToolbar(
 
   const primary = primaries[0] ?? null;
   const quiet = [...secondaries, ...primaries.slice(1)];
+  // Don't hide one of two ordinary actions behind a menu just to save zero space.
+  const needsMenu = destructive.length > 0 || quiet.length + Number(!!primary) > 2;
+  const cap = 2 - Number(!!primary) - Number(needsMenu);
   return {
     chrome,
     secondary: quiet.slice(0, cap),

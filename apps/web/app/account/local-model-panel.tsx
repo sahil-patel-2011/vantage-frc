@@ -72,8 +72,8 @@ export function LocalModelPanel() {
   const blocked: (Eligibility & { ok: false }) | null = decision?.blocked ?? null;
 
   return (
-    <section className="app-card soft-panel lm-panel" aria-label="On-device model">
-      <h2>Run a model on this computer</h2>
+    <details className="appearance-more appearance-more--card lm-panel">
+      <summary data-disclosure><h2>Run a model on this computer</h2></summary>
       <p className="app-muted">
         Ranking your saved notes, summarising a match, keeping a long thread tidy
         — small jobs that happen constantly. Doing them here means they are
@@ -145,6 +145,6 @@ export function LocalModelPanel() {
           background.
         </p>
       </details>
-    </section>
+    </details>
   );
 }

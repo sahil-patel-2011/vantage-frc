@@ -151,7 +151,7 @@ function GapShell({
       </PageHeader>
       {children}
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading knowledge-gap scan">
+        <div role="status" aria-busy="true" aria-label="Loading knowledge-gap scan">
           <SoftBlockSkeleton lines={4} />
         </div>
       ) : shell === "error" ? (

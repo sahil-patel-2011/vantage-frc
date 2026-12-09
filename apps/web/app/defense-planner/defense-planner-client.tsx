@@ -151,7 +151,7 @@ function DefenseShell({
       </PageHeader>
       {children}
       {shell === "loading" ? (
-        <div style={{ display: "grid", gap: 16 }} aria-busy="true" aria-label="Loading defense planner">
+        <div style={{ display: "grid", gap: 16 }} role="status" aria-busy="true" aria-label="Loading defense planner">
           <StatRowSkeleton count={3} />
           <TableSkeleton rows={3} cols={3} />
         </div>

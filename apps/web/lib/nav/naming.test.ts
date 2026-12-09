@@ -58,12 +58,13 @@ describe("one name per destination", () => {
 });
 
 describe("five places, no repeats", () => {
-  it("there is no menu drawer: the sidebar and the bottom bar are the five places", () => {
+  it("the phone browses allowed places in the existing search palette without another drawer", () => {
     const shell = read("components/app-shell.tsx");
     expect(shell).not.toMatch(/AppShellNavPanel|setNavOpen/);
     expect(read("components/app-shell-topbar.tsx")).not.toMatch(/soft-menu-btn|Browse all pages/);
     expect(read("components/app-shell-sidebar.tsx")).toMatch(/\{places\.map\(\(place(, index)?\) =>/);
-    expect(read("components/app-shell-island.tsx")).toMatch(/\{places\.map\(\(place\) =>/);
+    expect(read("components/app-shell-island.tsx")).toMatch(/\{places\.map\(\(place, at\) =>/);
+    expect(read("components/app-shell-search-palette.tsx")).toContain('aria-label="All places"');
     expect(shell).toMatch(/const places = useMemo\(\(\) => visiblePlaces\(navHrefAllowed\), \[navHrefAllowed\]\);/);
   });
 

@@ -748,7 +748,7 @@ export default function SignInClient({
       <>
       <div className="signin-step">
         {inviteLoading ? (
-          <div className="signin-invite-loading" aria-busy="true" aria-label="Opening your invitation">
+          <div className="signin-invite-loading" role="status" aria-busy="true" aria-label="Opening your invitation">
             <span />
             <span />
           </div>

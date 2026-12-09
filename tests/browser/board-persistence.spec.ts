@@ -21,10 +21,11 @@ for (const width of [1440, 390]) test(`board create, edit, rename, copy and relo
     const created = await (await create).json();
     expect(created.id).toBeTruthy(); createdIds.push(created.id);
     await expect(page.getByTestId("dash-edit-toolbar")).toBeVisible();
-    await page.getByTestId("dash-size-toggle").first().click();
-    await expect(page.getByTestId("dash-remove-widget").first()).toBeVisible();
+    await page.getByTestId("dash-drag-handle").first().click();
+    const remove = page.getByRole("dialog").getByRole("button", { name: "Remove from board" });
+    await expect(remove).toBeVisible();
     const original = await (await context.request.get(`/api/dashboards?orgId=${orgId}&boardId=${created.id}`)).json();
-    await page.getByTestId("dash-remove-widget").first().click();
+    await remove.click();
     const save = write();
     await page.getByTestId("dash-edit-done").click();
     expect((await save).ok()).toBe(true);

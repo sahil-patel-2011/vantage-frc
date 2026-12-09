@@ -139,7 +139,7 @@ function TeamHealthShell({
       </PageHeader>
       {children}
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading team health">
+        <div role="status" aria-busy="true" aria-label="Loading team health">
           <SoftBlockSkeleton lines={4} />
         </div>
       ) : shell === "error" ? (

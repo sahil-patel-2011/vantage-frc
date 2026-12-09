@@ -4,6 +4,7 @@ import { Pool } from "pg";
 import { randomUUID } from "node:crypto";
 import { signInAs } from "./session";
 import { actionHistory, type SyncEntry } from "@vantage/scouting";
+import { scheduledStationKeys } from "../../apps/web/lib/scouting/scheduled-stations";
 const orgId="6925a000-0000-4000-8000-000000000001";
 test.use({actionTimeout:15000});
 for(const offline of [false,true]) test(`phase scouting, undo, review and ${offline?"offline recovery":"real API save"}`,async({page,context},info)=>{
@@ -16,12 +17,19 @@ for(const offline of [false,true]) test(`phase scouting, undo, review and ${offl
  const marker=`${offline?"Offline":"Online"} workflow ${randomUUID()}`;
  let submitted: { entries: SyncEntry[] } | undefined;
  try {
- const prior=await pool.query("SELECT match_key FROM match_scout_entries WHERE org_id=$1 AND event_key=$2 AND team_key=$3 AND scout_user_id=$4",[orgId,data.eventKey,"frc254",data.scoutIdentity.userId]);
- const match=data.matches.find((candidate:{matchKey:string})=>!prior.rows.some(row=>row.match_key===candidate.matchKey));
- expect(match,"The fixture needs a match without this owner's 254 report").toBeTruthy();
- const bootstrap={...data,assignments:[],recentEntries:[],myEntries:[],scouted:[],matches:[{...match,actualTime:null,postResultTime:null,winningAlliance:null,predictedTime:new Date(Date.now()+600000).toISOString(),redAlliance:{teamKeys:["frc254","frc118","frc6925"]},blueAlliance:{teamKeys:["frc1114","frc2056","frc971"]}}]};
+ const prior=await pool.query("SELECT match_key, team_key FROM match_scout_entries WHERE org_id=$1 AND event_key=$2 AND scout_user_id=$3",[orgId,data.eventKey,data.scoutIdentity.userId]);
+ const targets=data.matches.flatMap((match:{matchKey:string;redAlliance?:unknown;blueAlliance?:unknown})=>
+  [...scheduledStationKeys(match.redAlliance),...scheduledStationKeys(match.blueAlliance)].filter(Boolean).map(teamKey=>({match,teamKey})));
+ const target=targets.find(({match,teamKey}:{match:{matchKey:string};teamKey:string})=>!prior.rows.some(row=>row.match_key===match.matchKey&&row.team_key===teamKey));
+ expect(target,"The fixture needs one published robot this owner has not scouted").toBeTruthy();
+ const {match,teamKey}=target, teamNumber=teamKey.slice(3);
+ const bootstrap={...data,assignments:[],recentEntries:[],myEntries:[],scouted:[],matches:[{...match,actualTime:null,postResultTime:null,winningAlliance:null,predictedTime:new Date(Date.now()+600000).toISOString()}]};
  await page.route("**/api/scouting/bootstrap?**",route=>route.fulfill({json:bootstrap}));
  await page.goto(`/competition?orgId=${orgId}`);
+ await page.getByRole("button",{name:new RegExp(`^Scout team ${teamNumber},`)}).click();
+ const override=page.getByRole("button",{name:"Scout anyway",exact:true});
+ await expect(page.getByLabel("Auto points",{exact:true}).or(override)).toBeVisible({timeout:60000});
+ if(await override.isVisible())await override.click();
  const auto=page.getByLabel("Auto points",{exact:true});await expect(auto).toBeVisible({timeout:60000});
  await page.emulateMedia({reducedMotion:"reduce"});
  await page.clock.install({time:new Date()});
@@ -45,7 +53,7 @@ for(const offline of [false,true]) test(`phase scouting, undo, review and ${offl
  page.on("request",request=>{if(request.method()==="POST"&&new URL(request.url()).pathname==="/api/scouting/sync")submitted=request.postDataJSON();});
  if(offline) await context.setOffline(true);
  await page.locator(".scout-save-button").click();
- await expect(page.locator("#scout-save-confirmation")).toContainText("Saved 254");
+ await expect(page.locator("#scout-save-confirmation")).toContainText(`Saved ${teamNumber}`);
  if(offline){
   await expect(page.locator("#scout-save-confirmation")).toContainText("Kept on this phone");
   await expect(page.locator(".scout-sync-pill")).toContainText("1 queued");

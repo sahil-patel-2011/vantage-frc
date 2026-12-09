@@ -10,7 +10,6 @@ import { isMemberRole, pickFirstWeek } from "../../lib/role-onboarding/first-wee
 import { getFeatureSnapshot, putFeatureSnapshot } from "../../lib/offline/feature-cache";
 import type { RoleOnboardingView, StartTrackView } from "../../lib/role-onboarding";
 import { classifyLoadFailure, loadFailureCopy } from "../../lib/ui/load-failure";
-import { withWaitlistLink } from "../../components/waitlist-link";
 
 function isStartView(value: unknown): value is RoleOnboardingView {
   if (!value || typeof value !== "object") return false;
@@ -203,9 +202,7 @@ export default function StartClient({ orgId: orgIdProp }: { orgId: string | null
   if (!view) {
     return (
       <main className="module-page start-page">
-        <PageHeader navPath="/start" title="Your first week" description={failure?.title ?? "Loading onboarding checklists…"}>
-          <StartRelated orgId={orgId} />
-        </PageHeader>
+        <PageHeader navPath="/start" title="Your first week" />
         <OfflineBanner feature="Your first week" fromCache={fromCache} cachedAt={cachedAt} />
         <EmptyState
           soft
@@ -232,13 +229,7 @@ export default function StartClient({ orgId: orgIdProp }: { orgId: string | null
     case "setup_required":
       return (
         <main className="module-page start-page">
-          <PageHeader
-            navPath="/start"
-            title="Your first week"
-            description={withWaitlistLink(view.message || "Choose your team to open your path, or join the waitlist.")}
-          >
-            <StartRelated orgId={orgId} />
-          </PageHeader>
+          <PageHeader navPath="/start" title="Your first week" />
           <OfflineBanner feature="Your first week" fromCache={fromCache} cachedAt={cachedAt} />
           {error ? (
             <p className="start-warn" role="status">
@@ -250,7 +241,7 @@ export default function StartClient({ orgId: orgIdProp }: { orgId: string | null
             badge="Needs setup"
             badgeTone="setup"
             title="Choose your team"
-            description="Personal checklists are assigned from your team role, primary focus, and the calendar subteams you join. Choose your team, or join the waitlist."
+            description={view.message || "Choose a team to see your personal checklist."}
             className="start-setup"
           >
             <div className="start-setup-actions">

@@ -81,6 +81,7 @@ export function Overview({ view, setTab }: { view: BusinessView; setTab: (tab: T
     : [];
   const grantDeadlines = view.grants.filter((grant) => grant.deadline && !["awarded", "declined"].includes(grant.status)).slice(0, 5);
   const reminders = sponsorsAllowed ? view.sponsorReminders.slice(0, 5) : [];
+  const hasSponsorFollowUps = reminders.length > 0 || followUps.length > 0;
   const progress = view.fundraisingProgress;
   const pulse = view.ordersPulse ?? {
     pendingCount: 0,
@@ -191,7 +192,7 @@ export function Overview({ view, setTab }: { view: BusinessView; setTab: (tab: T
       <FundraisingGlance
         view={view}
         sponsorsAllowed={sponsorsAllowed}
-        onOpenSponsors={() => setTab("sponsors")}
+        onOpenSponsors={!hasSponsorFollowUps && !view.sponsors.length ? () => setTab("sponsors") : undefined}
         onOpenBudget={() => setTab("budget")}
       />
 
@@ -232,13 +233,18 @@ export function Overview({ view, setTab }: { view: BusinessView; setTab: (tab: T
                   <strong>{reminder.sponsorName}</strong>
                   <span>{reminder.message} · due {reminder.dueOn}</span>
                 </div>
-                <button type="button" onClick={() => setTab("sponsors")}>Open</button>
               </li>
             ))}
-            {followUps.slice(0, 3).map((sponsor) => <li key={sponsor.id}><ToneBadge tone={sponsorHealth(sponsor) === "due" ? "danger" : "warn"}>Sponsor</ToneBadge><div><strong>{sponsor.name}</strong><span>{sponsor.nextFollowUpOn ? `Follow-up ${sponsor.nextFollowUpOn}` : "Needs a next step"}</span></div><button type="button" onClick={() => setTab("sponsors")}>Open</button></li>)}
-            {grantDeadlines.map((grant) => <li key={grant.id}><ToneBadge tone="blue">Grant</ToneBadge><div><strong>{grant.title}</strong><span>Due {grant.deadline}</span></div><button type="button" onClick={() => setTab("grants")}>Open</button></li>)}
+            {followUps.slice(0, 3).map((sponsor) => <li key={sponsor.id}><ToneBadge tone={sponsorHealth(sponsor) === "due" ? "danger" : "warn"}>Sponsor</ToneBadge><div><strong>{sponsor.name}</strong><span>{sponsor.nextFollowUpOn ? `Follow-up ${sponsor.nextFollowUpOn}` : "Needs a next step"}</span></div></li>)}
+            {grantDeadlines.map((grant) => <li key={grant.id}><ToneBadge tone="blue">Grant</ToneBadge><div><strong>{grant.title}</strong><span>Due {grant.deadline}</span></div></li>)}
             {!submitted.length && !reminders.length && !followUps.length && !grantDeadlines.length ? <li className="empty"><strong>Nothing waiting.</strong><span>Purchase requests{sponsorsAllowed ? ", sponsor follow-ups" : ""} and grant deadlines show up here.</span></li> : null}
           </ul>
+          {hasSponsorFollowUps || grantDeadlines.length > 0 ? (
+            <div className="soft-btn-row">
+              {hasSponsorFollowUps ? <Button variant="secondary" type="button" onClick={() => setTab("sponsors")}>Review sponsor follow-ups</Button> : null}
+              {grantDeadlines.length > 0 ? <Button variant="secondary" type="button" onClick={() => setTab("grants")}>Review grant deadlines</Button> : null}
+            </div>
+          ) : null}
         </article>
       </section>
 
@@ -247,7 +253,12 @@ export function Overview({ view, setTab }: { view: BusinessView; setTab: (tab: T
           <article className="app-card"><span className="biz-overline">Orders</span><h2>Committed by month</h2><MonthBars rows={view.budget.monthlySpend} /></article>
         ) : null}
         {sponsorsAllowed && view.sponsors.length > 0 ? (
-          <article className="app-card soft-panel"><span className="biz-overline">Sponsors</span><h2>Sponsor contacts</h2><div className="biz-big-stat">{view.interactions.length}</div><p className="app-muted">Calls, emails and meetings logged with sponsors, with next steps.</p><Button variant="secondary" type="button" onClick={() => setTab("sponsors")}>Open sponsors</Button></article>
+          <article className="app-card soft-panel">
+            <span className="biz-overline">Sponsors</span><h2>Sponsor contacts</h2>
+            <div className="biz-big-stat">{view.interactions.length}</div>
+            <p className="app-muted">Calls, emails and meetings logged with sponsors, with next steps.</p>
+            {!hasSponsorFollowUps ? <Button variant="secondary" type="button" onClick={() => setTab("sponsors")}>Open sponsors</Button> : null}
+          </article>
         ) : null}
         {view.impact.activities > 0 ? (
           <article className="app-card soft-panel"><span className="biz-overline">Outreach</span><h2>Community impact</h2><div className="biz-evidence-stats"><b>{view.impact.activities}<small>activities</small></b><b>{view.impact.hours}<small>impact hours</small></b><b>{view.impact.peopleReached.toLocaleString()}<small>people reached</small></b></div><Button variant="secondary" type="button" onClick={() => setTab("evidence")}>Open outreach</Button></article>
@@ -269,9 +280,6 @@ export function Overview({ view, setTab }: { view: BusinessView; setTab: (tab: T
             Record event fees on the <a href={budgetHref}>season budget</a> or in{" "}
             <a href={costsHref}>Season costs</a>. Ask questions about money under <a href={financeAiHref}>Ask AI</a>.
           </p>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-            <Button as="a" variant="secondary" href={costsHref}>Open Season costs</Button>
-          </div>
         </article>
       </section>
 

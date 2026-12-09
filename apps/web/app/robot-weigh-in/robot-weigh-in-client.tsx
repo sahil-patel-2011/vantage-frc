@@ -144,7 +144,7 @@ function WeighShell({
       </PageHeader>
       {children}
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading Robot Weigh-In">
+        <div role="status" aria-busy="true" aria-label="Loading Robot Weigh-In">
           <SoftBlockSkeleton lines={4} />
         </div>
       ) : shell === "error" ? (

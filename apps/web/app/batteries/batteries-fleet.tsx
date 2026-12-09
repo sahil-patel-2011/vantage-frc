@@ -1,6 +1,6 @@
 "use client";
 
-import { ActionMenu, Button, EmptyState } from "../../components/ui";
+import { ActionMenu, EmptyState } from "../../components/ui";
 import {
   batteryBreakInCue,
   batteryOverDischargeCue,
@@ -38,18 +38,6 @@ export function BatteriesFleetColumn({
   onLogIr: (packId: string) => void;
 }) {
   return (
-    <>
-      {view.packs.length === 0 ? (
-        <EmptyState
-          title="No batteries yet"
-          description="Add a pack label to start. Resistance, voltage, and cycles stay blank until someone logs them."
-          soft
-        >
-          <Button as="a" variant="secondary" href="#batt-add-pack">
-            Add a battery
-          </Button>
-        </EmptyState>
-      ) : null}
       <div className="batt-panel">
           {view.packs.some((pack) => pack.cartSlot.kind !== "parked") ? (
             <section className="app-card soft-panel">
@@ -80,7 +68,7 @@ export function BatteriesFleetColumn({
             <EmptyState
               soft
               title="No rotation candidates"
-              description="Active packs need a real IR or voltage log before they can rank for match rotation. Log a Battery Beak test below."
+              description="Log a resistance test or voltage for an active pack to see it in the rotation."
             />
           ) : null}
 
@@ -341,13 +329,7 @@ export function BatteriesFleetColumn({
                 soft
                 title="No activity logged yet"
                 description="Charge, match, practice, and resistance tests show up here. The feed stays empty until someone logs a real event."
-              >
-                {view.packs.length > 0 ? (
-                  <Button variant="secondary" type="button" onClick={() => document.getElementById("batt-log-form")?.scrollIntoView({ behavior: "smooth", block: "start" }) }>
-                    Log an event
-                  </Button>
-                ) : null}
-              </EmptyState>
+              />
             ) : (
               <ul className="batt-log">
                 {view.logs.slice(0, 30).map((log) => (
@@ -369,6 +351,5 @@ export function BatteriesFleetColumn({
             )}
           </section>
       </div>
-    </>
   );
 }

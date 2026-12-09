@@ -151,7 +151,7 @@ function DeskShell({
       <OfflineBanner feature="Alliance selection desk" fromCache={fromCache} cachedAt={cachedAt} />
       {children}
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading alliance selection desk">
+        <div role="status" aria-busy="true" aria-label="Loading alliance selection desk">
           <SoftBlockSkeleton lines={4} />
         </div>
       ) : shell === "error" ? (

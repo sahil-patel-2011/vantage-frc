@@ -128,7 +128,7 @@ function ScoutCoverageLiveShell({
       </PageHeader>
       {children}
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading scout coverage live">
+        <div role="status" aria-busy="true" aria-label="Loading scout coverage live">
           <SoftBlockSkeleton lines={4} />
         </div>
       ) : shell === "error" ? (

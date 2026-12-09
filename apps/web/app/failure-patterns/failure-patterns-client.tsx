@@ -141,7 +141,7 @@ function PatternsShell({
       </PageHeader>
       {children}
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading failure patterns">
+        <div role="status" aria-busy="true" aria-label="Loading failure patterns">
           <SoftBlockSkeleton lines={4} />
         </div>
       ) : shell === "error" ? (

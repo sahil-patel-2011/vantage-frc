@@ -149,7 +149,7 @@ function CheckoutShell({
       </PageHeader>
       <OfflineBanner feature="Tool checkout" fromCache={fromCache} cachedAt={cachedAt} />
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading Tool Checkout">
+        <div role="status" aria-busy="true" aria-label="Loading Tool Checkout">
           <SoftBlockSkeleton lines={4} />
         </div>
       ) : shell === "error" ? (

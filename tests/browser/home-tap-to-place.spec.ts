@@ -55,7 +55,7 @@ test.describe("Home add widget on a phone", () => {
     await page.getByTestId("dash-open-library").click();
     const sheet = page.getByTestId("dash-widget-sheet");
     await expect(sheet).toBeVisible();
-    await expect(sheet.getByText("Tap one to add it to your board.")).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Add widgets" })).toBeVisible();
     const firstAdd = page.locator("[data-testid^='dash-library-']").first();
     const type = (await firstAdd.getAttribute("data-testid"))!.replace("dash-library-", "");
     await firstAdd.tap();

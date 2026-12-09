@@ -24,10 +24,10 @@ test("Batteries still loads after the panel split", async ({ page }) => {
     }
   }
 
-  const add = page.getByRole("heading", { name: "Add a battery", exact: true });
+  const entry = page.getByRole("heading", { name: /^(Add a battery|Log an event)$/ });
   const setup = page.getByRole("heading", { name: "Choose your team", exact: true });
   const unavailable = loadFailureHeading(page);
-  if (!(await expectHubReadyOrGate(page, add, setup.or(unavailable)))) {
+  if (!(await expectHubReadyOrGate(page, entry, setup.or(unavailable)))) {
     await page.screenshot({ path: "/opt/cursor/artifacts/batteries-after-split.png", fullPage: true });
     return;
   }
@@ -39,6 +39,7 @@ test("Batteries still loads after the panel split", async ({ page }) => {
     return;
   }
 
-  await expect(page.getByRole("heading", { name: "Add a battery" })).toBeVisible();
+  await expect(entry).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Next actions" })).toHaveCount(0);
   await page.screenshot({ path: "/opt/cursor/artifacts/batteries-after-split.png", fullPage: true });
 });

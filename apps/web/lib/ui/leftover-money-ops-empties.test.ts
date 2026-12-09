@@ -40,8 +40,9 @@ describe("leftover money and ops empty cards", () => {
     expect(src("app/batteries/batteries-chrome.tsx")).toMatch(/badge="Needs setup"/);
     expect(src("app/batteries/batteries-chrome.tsx")).not.toMatch(/badge="Setup"/);
     const forms = src("app/batteries/batteries-forms.tsx");
-    expect(forms).toMatch(/#batt-add-pack/);
-    expect(forms).toMatch(/Add a battery/);
+    expect(forms).toContain('id="batt-add-pack"');
+    expect(forms).toContain("if (!hasPacks) return addPack");
+    expect(forms).not.toContain('href="#batt-add-pack"');
   });
 
   it("Logistics leftover contacts jump to the mentor add-contact form", () => {

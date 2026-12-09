@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { DriverSession } from "../driver-practice";
 import {
-  PRACTICE_TEAM_RELATED_INCLUDE,
   attendanceRollCallHref,
   formatAttendanceOption,
   formatSessionEvidence,
-  practiceNextActions,
+  practiceRelatedLinks,
 } from "./practice-related";
 
 function session(partial: Partial<DriverSession> & Pick<DriverSession, "id" | "title">): DriverSession {
@@ -72,39 +71,25 @@ describe("practice Soft-UI helpers", () => {
     ).toBe("1 rep · 5s avg · 100% made · Has goal · Roll call linked");
   });
 
-  it("asks for first session when schedule is empty", () => {
-    const actions = practiceNextActions({ orgId: "org-1", sessions: [], attendanceEventCount: 0 });
-    expect(actions[0]?.id).toBe("first-session");
-    expect(actions.some((a) => a.id === "calendar")).toBe(true);
-    expect(actions.some((a) => a.id === "attendance")).toBe(true);
-    expect(actions.every((a) => !/demo/i.test(`${a.label} ${a.detail}`))).toBe(true);
-    expect(actions.every((a) => !/attendance\s*%/i.test(`${a.label} ${a.detail}`))).toBe(true);
+  it("offers each related destination once and never sends the user back to Practice to start a session", () => {
+    const links = practiceRelatedLinks("org-1", null);
+    expect(links.map((link) => link.id)).toEqual(["calendar", "attendance", "todos", "batteries", "messages"]);
+    expect(links.every((link) => link.href === `/team?tab=${link.id}&orgId=org-1`)).toBe(true);
   });
 
-  it("prioritizes goals and roll-call links without DEMO metrics", () => {
-    const actions = practiceNextActions({
-      orgId: "org-1",
-      attendanceEventCount: 2,
-      sessions: [
-        session({
-          id: "s1",
-          title: "Tuesday",
-          goal: "",
-          attendanceEventId: null,
-          cycles: [],
-        }),
-      ],
-    });
-    expect(actions.map((a) => a.id)).toEqual(expect.arrayContaining(["add-goal", "log-reps", "link-roll"]));
-    expect(actions.every((a) => !/demo/i.test(`${a.label} ${a.detail}`))).toBe(true);
+  it("omits a destination the selected session already opens but keeps People for a record-specific roll call", () => {
+    const ids = (attendanceEventId: string | null, buildTaskId: string | null) =>
+      practiceRelatedLinks("org-1", { attendanceEventId, buildTaskId }).map((link) => link.id);
+    expect(ids(null, null)).toEqual(["calendar", "todos", "batteries", "messages"]);
+    expect(ids("roll-1", "task-1")).toEqual(["calendar", "attendance", "batteries", "messages"]);
   });
 
-  it("uses focused Team related includes without DEMO labels", () => {
-    expect(PRACTICE_TEAM_RELATED_INCLUDE).toEqual(["calendar", "attendance", "batteries", "messages"]);
-    expect(PRACTICE_TEAM_RELATED_INCLUDE.every((id) => !/demo/i.test(id))).toBe(true);
+  it("sends a missing team to the team picker", () => {
+    expect(practiceRelatedLinks("", null)).toEqual([{ id: "workspace", label: "Choose your team", href: "/workspace" }]);
   });
 
-  it("requires workspace before next actions", () => {
-    expect(practiceNextActions({ sessions: [], attendanceEventCount: 0 }).map((a) => a.id)).toEqual(["workspace"]);
+  it("only lists the allowed tools for a member with restricted Team tabs", () => {
+    const links = practiceRelatedLinks("org-1", null, [{ hubId: "team", allowedTabIds: ["practice", "calendar"] }]);
+    expect(links.map((link) => link.id)).toEqual(["calendar"]);
   });
 });

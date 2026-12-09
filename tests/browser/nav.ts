@@ -11,7 +11,7 @@ export function primaryNavigation(page: Page) {
 
 /**
  * Where a person starts a search: the top bar's "Search or ask" (the field on desktop, the
- * magnifier on phones). It opens the search palette; ⌘K / Ctrl+K does too, at every width.
+ * hamburger on phones). It opens the search palette; ⌘K / Ctrl+K focuses search at every width.
  */
 export function searchOpener(page: Page) {
   return page.locator(".app-topbar-search:visible");
@@ -19,7 +19,7 @@ export function searchOpener(page: Page) {
 
 /** The search palette: ⌘K / Ctrl+K, and "Search or ask" in the top bar. */
 export function searchPalette(page: Page) {
-  return page.getByRole("dialog", { name: "Search Vantage", exact: true });
+  return page.getByRole("dialog", { name: /^(Search Vantage|Menu and search)$/ });
 }
 
 /** Start a search the way a person would. */

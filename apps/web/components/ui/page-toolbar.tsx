@@ -2,6 +2,7 @@
 
 import { Children, Fragment, cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { isMarkedToolbarAction, layoutPageToolbar, type PageActionIntent } from "../../lib/ui/page-toolbar-model";
+import { isPrimaryControl } from "../../lib/ui/primary-control";
 import { Button } from "./button";
 import { PageOptions } from "./page-options";
 import "./page-toolbar.css";
@@ -26,7 +27,7 @@ const CHROME_TAG = new Set([
  * The one page-header / card toolbar.
  *
  * Keeps the caller's wrapper (so existing header CSS still applies), shows at
- * most one filled action and three quiet ones, and files the rest under More.
+ * most two controls before expansion, including More itself.
  * Destructive actions always go under More.
  */
 export function PageToolbar({ label, children, className }: PageToolbarProps) {
@@ -41,24 +42,17 @@ export function PageToolbar({ label, children, className }: PageToolbarProps) {
 
 function renderParts(children: ReactNode, label: string): ReactNode[] {
   const out: ReactNode[] = [];
-  let loose: ReactNode[] = [];
+  const commands: ReactElement[] = [];
+  let commandIndex = -1;
   let generation = 0;
 
-  const flush = () => {
-    if (!loose.length) return;
-    const batch = loose;
-    loose = [];
-    const cluster = renderActionCluster(batch, label);
-    if (cluster) out.push(<Fragment key={`actions-${generation++}`}>{cluster}</Fragment>);
-  };
-
-  // Fragments are transparent. A `{condition && <>...</>}` group stays in the
-  // same toolbar as the buttons around it, so More is one menu, not two.
+  // Keep the command cluster where its first action was. A freshness badge
+  // between two buttons isn't a new toolbar with a second budget and More menu.
+  // Explicit wrapper groups retain their own styling and semantics.
   const visit = (child: ReactNode) => {
     if (child == null || typeof child === "boolean") return;
     if (typeof child === "string" || typeof child === "number") {
       if (String(child).trim()) {
-        flush();
         out.push(<Fragment key={`text-${generation++}`}>{child}</Fragment>);
       }
       return;
@@ -69,20 +63,20 @@ function renderParts(children: ReactNode, label: string): ReactNode[] {
       return;
     }
     if (isActionGroup(child)) {
-      flush();
       out.push(<Fragment key={child.key ?? `group-${generation++}`}>{renderGroup(child, label)}</Fragment>);
       return;
     }
     if (isActionNode(child)) {
-      loose.push(child);
+      if (commandIndex === -1) commandIndex = out.length;
+      commands.push(child);
       return;
     }
-    flush();
     out.push(<Fragment key={child.key ?? `chrome-${generation++}`}>{child}</Fragment>);
   };
 
   Children.forEach(children, visit);
-  flush();
+  if (commandIndex !== -1) out.splice(commandIndex, 0,
+    <Fragment key="toolbar-commands">{renderActionCluster(commands, label)}</Fragment>);
   return out;
 }
 
@@ -130,7 +124,7 @@ function dress(node: ReactNode | undefined, place: "primary" | "secondary" | "ov
   const destructive = intentOf(node) === "destructive";
   if (place === "primary") {
     if (node.type === Button) {
-      return cloneElement(node, { key, variant: "primary", "data-primary-action": "true" } as never);
+      return cloneElement(node, { key, variant: "primary", className: layoutClasses(node), "data-primary-action": "true" } as never);
     }
     return cloneElement(node, {
       key,
@@ -142,12 +136,13 @@ function dress(node: ReactNode | undefined, place: "primary" | "secondary" | "ov
     return cloneElement(node, {
       key,
       variant: "ghost",
+      className: layoutClasses(node),
       tone: destructive ? "danger" : undefined,
       "data-primary-action": undefined,
     } as never);
   }
   if (acceptsVariant(node)) {
-    return cloneElement(node, { key, variant: "ghost" } as never);
+    return cloneElement(node, { key, variant: "ghost", className: layoutClasses(node), "data-primary-action": undefined } as never);
   }
   // A raw button keeps a class that already styles it (the live refresh pill).
   // One with no chrome becomes a quiet text button, red when it destroys.
@@ -158,10 +153,19 @@ function dress(node: ReactNode | undefined, place: "primary" | "secondary" | "ov
   } as never);
 }
 
-function mergeClass(node: ReactElement, extra: string): string {
+function layoutClasses(node: ReactElement): string | undefined {
   const className = String(readProps(node).className ?? "");
-  if (/\bapp-button\b|\bedc-live\b/.test(className)) return className;
-  return `${className} ${extra}`.trim();
+  // Keep the feature's layout classes, not an old filled/danger variant that
+  // would otherwise keep shouting after the action moves into More.
+  const kept = className.split(/\s+/).filter(token => token &&
+    !["app-button", "primary", "is-primary", "primary-action", "secondary", "ghost", "danger", "tone-danger"].includes(token));
+  return kept.join(" ") || undefined;
+}
+
+function mergeClass(node: ReactElement, extra: string): string {
+  const kept = layoutClasses(node);
+  if (kept?.split(/\s+/).includes("edc-live")) return kept;
+  return kept ? `${kept} ${extra}` : extra;
 }
 
 function isActionGroup(element: ReactElement): boolean {
@@ -198,8 +202,8 @@ function intentOf(element: ReactElement): PageActionIntent {
   if (variant === "danger" || tone === "danger" || /\bdanger\b|\bdestructive\b/.test(className)) return "destructive";
   if (
     variant === "primary"
-    || /\bis-primary\b/.test(className)
-    || /\bapp-button primary\b/.test(className)
+    || isPrimaryControl(className)
+    || props["data-primary-action"] === true || props["data-primary-action"] === "true"
     || (/\bprimary\b/.test(className) && /\bquick\b/.test(className))
   ) {
     return "primary";

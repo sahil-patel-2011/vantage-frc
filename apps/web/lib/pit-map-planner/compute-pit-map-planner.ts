@@ -244,22 +244,26 @@ export async function addItem(
 
 export async function updateItemPosition(
   client: PoolClient,
-  input: { orgId: string; itemId: string; xFt: number; yFt: number },
+  input: { orgId: string; itemId: string; xFt: number; yFt: number; seasonYear: number },
 ): Promise<void> {
-  await client.query(`UPDATE pit_map_planner_items SET x_ft = $1, y_ft = $2 WHERE id = $3 AND org_id = $4`, [
+  const updated = await client.query(`UPDATE pit_map_planner_items SET x_ft = $1, y_ft = $2 WHERE id = $3 AND org_id = $4 AND season_year=$5::int`, [
     input.xFt,
     input.yFt,
     input.itemId,
     input.orgId,
+    input.seasonYear,
   ]);
+  if (!updated.rowCount) throw new Error("Item is no longer on this season's map.");
 }
 
 export async function deleteItem(
   client: PoolClient,
-  input: { orgId: string; itemId: string },
+  input: { orgId: string; itemId: string; seasonYear: number },
 ): Promise<void> {
-  await client.query(`DELETE FROM pit_map_planner_items WHERE id = $1 AND org_id = $2`, [
+  const deleted = await client.query(`DELETE FROM pit_map_planner_items WHERE id = $1 AND org_id = $2 AND season_year=$3::int`, [
     input.itemId,
     input.orgId,
+    input.seasonYear,
   ]);
+  if (!deleted.rowCount) throw new Error("Item is no longer on this season's map.");
 }

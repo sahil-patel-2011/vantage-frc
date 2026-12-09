@@ -134,7 +134,7 @@ function VisitShell({
           <VisitRelated orgId={orgId} include={[...VISIT_RELATED_INCLUDE]} />
         </PageHeader>
         {children}
-        <div style={{ display: "grid", gap: 16 }} aria-busy="true" aria-label="Loading visit invites">
+        <div style={{ display: "grid", gap: 16 }} role="status" aria-busy="true" aria-label="Loading visit invites">
           <StatRowSkeleton count={3} />
           <CardGridSkeleton cols={2} rows={1} />
         </div>

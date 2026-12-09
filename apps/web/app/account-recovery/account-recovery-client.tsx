@@ -73,10 +73,12 @@ export function AccountRecoveryClient({ nextPath }: { nextPath: string }) {
   return (
     <SignInCard
       titleId="recovery-title"
-      title="Recover your account"
-      subtitle="Tell us who you are. A person on the Vantage team reviews every request and replies by email."
+      title={recoveryOpen ? "Use your recovery email" : "Recover your account"}
+      subtitle={recoveryOpen
+        ? "We'll send a code to the recovery email you added to your account."
+        : "Tell us who you are. A person on the Vantage team reviews every request and replies by email."}
     >
-      <form className="signin-form recovery-form" onSubmit={submit} noValidate>
+      {!recoveryOpen ? <form className="signin-form recovery-form" onSubmit={submit} noValidate>
         <div className="recovery-row">
           <label>
             First name
@@ -122,11 +124,10 @@ export function AccountRecoveryClient({ nextPath }: { nextPath: string }) {
         <button className="signin-submit" disabled={busy}>
           {busy ? "Sending…" : "Send request"}
         </button>
-      </form>
+      </form> : null}
 
+      <SignInRecovery nextPath={nextPath} open={recoveryOpen} manualBusy={busy} onOpenChange={setRecoveryOpen} />
       <div className="signin-footer">
-        {/* Someone who set up a recovery email can sign in with it right now instead of waiting. */}
-        <SignInRecovery nextPath={nextPath} open={recoveryOpen} onOpenChange={setRecoveryOpen} />
         <p className="signin-recovery-link">
           <a href={`/signin?next=${encodeURIComponent(nextPath)}`}>Back to sign in</a>
         </p>

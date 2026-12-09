@@ -151,7 +151,7 @@ function MaintenanceShell({
       </PageHeader>
       {children}
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading Equipment Maintenance">
+        <div role="status" aria-busy="true" aria-label="Loading Equipment Maintenance">
           <SoftBlockSkeleton lines={4} />
         </div>
       ) : shell === "error" ? (

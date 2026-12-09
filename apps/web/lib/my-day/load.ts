@@ -8,7 +8,7 @@ import {
 } from "./index";
 import type { ScheduleMatch } from "../schedule-board";
 import { matchLabelFromKey } from "../matches/no-next-match";
-import { allianceScore } from "../schedule/tba-cache";
+import { allianceScore, allianceTeamKeys, type TbaAllianceJson } from "../schedule/tba-cache";
 import { withSavepoint } from "@vantage/db";
 
 export type MyDayLodging = {
@@ -43,14 +43,6 @@ export type MyDayLogisticsBundle = {
   onDuty: MyDayOnDuty | null;
   checklistPercent: number | null;
 };
-
-type AllianceJson = { teamKeys?: unknown; score?: unknown } | null;
-
-function teamKeys(alliance: AllianceJson): string[] {
-  const keys = alliance?.teamKeys;
-  if (!Array.isArray(keys)) return [];
-  return keys.map((key) => String(key));
-}
 
 function pickNextTravel(stops: MyDayTravelStop[], now = new Date()): MyDayTravelStop | null {
   const t = now.getTime();
@@ -275,8 +267,8 @@ export async function loadMyDayView(
     predictedTime: string | null;
     actualTime: string | null;
     syncedAt: string | null;
-    redAlliance: AllianceJson;
-    blueAlliance: AllianceJson;
+    redAlliance: TbaAllianceJson;
+    blueAlliance: TbaAllianceJson;
     winningAlliance: string | null;
   }>(
     `SELECT m.match_key AS "matchKey", m.comp_level AS "compLevel", m.match_number AS "matchNumber",
@@ -305,8 +297,8 @@ export async function loadMyDayView(
     plannedTime: entry.plannedTime,
     predictedTime: entry.predictedTime,
     actualTime: entry.actualTime,
-    red: teamKeys(entry.redAlliance),
-    blue: teamKeys(entry.blueAlliance),
+    red: allianceTeamKeys(entry.redAlliance),
+    blue: allianceTeamKeys(entry.blueAlliance),
     redScore: allianceScore(entry.redAlliance),
     blueScore: allianceScore(entry.blueAlliance),
     winningAlliance:

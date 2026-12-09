@@ -17,18 +17,19 @@ for (const width of [390, 1440]) {
     await expect(page.locator(".workspace-picker-trigger")).toHaveCount(0);
     await expect(page.locator(".workspace-hub-header select")).toHaveCount(0);
     await trigger.click();
-    const search = page.getByRole("combobox", { name: "Search pages, tools, and your team's data", exact: true });
-    await expect(search).toBeFocused();
+    const search = page.getByRole("combobox", { name: /Search pages, tools, and your team's data/ });
+    if (width < 1100) await expect(page.getByRole("dialog", { name: "Menu and search" })).toBeFocused();
+    else await expect(search).toBeFocused();
     await search.fill("chemistry");
     const result = page.getByRole("option", { name: /^Chemistry/ });
     await expect(result).toBeVisible();
     await page.keyboard.press("ArrowDown");
-    await expect(search).toHaveAttribute("aria-activedescendant", width >= 1100 ? /search-palette-row-/ : /soft-nav-row-/);
+    await expect(search).toHaveAttribute("aria-activedescendant", /search-palette-row-/);
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
     await trigger.click();
     await search.fill("chemistry");
-    const audit = await new AxeBuilder({ page }).include(width >= 1100 ? ".search-palette-card" : ".soft-drawer").analyze();
+    const audit = await new AxeBuilder({ page }).include(".search-palette-card").analyze();
     await info.attach("tools-accessibility.json", { body: JSON.stringify({ violations: audit.violations }), contentType: "application/json" });
     expect(audit.violations).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -59,10 +60,5 @@ for (const width of [390, 1440]) {
     await options.locator("summary").click();
     await expect(options.getByRole("heading", { name: "Hosted API · published prices", exact: true })).toBeVisible();
     await expect(options.getByRole("link", { name: "AI keys", exact: true })).toBeVisible();
-    await page.goto("/competition?tab=command");
-    await page.getByText("Event options", { exact: true }).click();
-    await expect(page.getByRole("button", { name: "Copy share link", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Change event", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Copy share link", exact: true })).toBeHidden();
   });
 }

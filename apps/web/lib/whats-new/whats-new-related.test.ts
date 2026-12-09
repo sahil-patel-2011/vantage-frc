@@ -28,12 +28,12 @@ describe("whatsNewNextActions", () => {
     expect(actions).toEqual([]);
   });
 
-  it("prioritizes unread releases when real rows exist", () => {
-    const actions = whatsNewNextActions({ releaseCount: 3, unreadCount: 2 });
-    expect(actions[0]?.id).toBe("unread");
-    expect(actions[0]?.label).toContain("2");
-    expect(actions.some((a) => a.id === "support")).toBe(true);
-    expect(actions.some((a) => a.id === "pricing")).toBe(true);
+  it("jumps to the first unread note, without repeating account links or reloading the feed", () => {
+    const actions = whatsNewNextActions({ releaseCount: 3, unreadCount: 2, firstUnreadSlug: "pit update" });
+    expect(actions).toHaveLength(1);
+    expect(actions[0]).toMatchObject({ label: "Review 2 unread releases", href: "#pit%20update" });
+    expect(whatsNewNextActions({ releaseCount: 3, unreadCount: 0 })).toEqual([]);
+    expect(whatsNewNextActions({ releaseCount: 3, unreadCount: 1 })).toEqual([]);
   });
 });
 

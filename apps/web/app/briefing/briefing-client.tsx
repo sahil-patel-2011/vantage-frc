@@ -221,7 +221,7 @@ export default function BriefingClient() {
               );
             })()
           ) : (
-            <div aria-busy="true" aria-label="Loading pre-match briefing">
+            <div role="status" aria-busy="true" aria-label="Loading pre-match briefing">
               <TextBlockSkeleton lines={4} />
             </div>
           )}

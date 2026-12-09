@@ -536,7 +536,7 @@ export default function AiKeysClient({ orgId }: { orgId: string | null }) {
       <OfflineBanner feature="AI keys" fromCache={fromCache} cachedAt={cachedAt} />
 
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading AI keys">
+        <div role="status" aria-busy="true" aria-label="Loading AI keys">
           <SoftBlockSkeleton lines={3} />
         </div>
       ) : null}

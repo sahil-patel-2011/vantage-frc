@@ -883,6 +883,16 @@ main.content:has(> h1:only-child) > h1 {
   font-weight: 600 !important;
   color: inherit !important;
 }
+/* Quiet text on the phone still needs a thumb-sized target. */
+@media (pointer: coarse) {
+  :is(body.has-app-shell, .scouting-product) section[aria-label="Next actions"] a.edc-next-action {
+    display: inline-flex !important;
+    align-items: center;
+    min-height: 44px !important;
+    min-width: 44px;
+    touch-action: manipulation;
+  }
+}
 :is(body.has-app-shell, .scouting-product) section[aria-label="Next actions"] li.primary a.edc-next-action > strong {
   font-weight: 750 !important;
 }
@@ -894,6 +904,7 @@ main.content:has(> h1:only-child) > h1 {
    with nothing goes with them. */
 :is(body.has-app-shell, .scouting-product) section[aria-label="Next actions"]:has(a.edc-next-action) :is(li, a)[data-repeat],
 :is(body.has-app-shell, .scouting-product) section[class*="next-actions"]:has(a.edc-next-action) :is(li, a)[data-repeat],
+:is(body.has-app-shell, .scouting-product) section:is([aria-label="Next actions"], [class*="next-actions"]) :is(li, a)[data-repeat],
 :is(body.has-app-shell, .scouting-product) section:is([aria-label="Next actions"], [class*="next-actions"])[data-all-repeats] {
   display: none !important;
 }

@@ -139,7 +139,7 @@ function WatcherShell({
       </PageHeader>
       {children}
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading match-delta watcher">
+        <div role="status" aria-busy="true" aria-label="Loading match-delta watcher">
           <SoftBlockSkeleton lines={4} />
         </div>
       ) : shell === "error" ? (

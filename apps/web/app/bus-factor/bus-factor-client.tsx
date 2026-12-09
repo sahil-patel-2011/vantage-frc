@@ -152,7 +152,7 @@ function BusFactorShell({
       </PageHeader>
       <OfflineBanner feature="Bus-Factor" fromCache={fromCache} cachedAt={cachedAt} />
       {shell === "loading" ? (
-        <div style={{ display: "grid", gap: 16 }} aria-busy="true" aria-label="Loading bus-factor">
+        <div style={{ display: "grid", gap: 16 }} role="status" aria-busy="true" aria-label="Loading bus-factor">
           <StatRowSkeleton count={5} />
           <TableSkeleton rows={4} cols={3} />
         </div>

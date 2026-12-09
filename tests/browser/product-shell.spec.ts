@@ -14,7 +14,7 @@ test("dashboard home is decluttered and exposes customize controls", async ({ pa
   // One quiet "Edit" beside the greeting — not folded inside "More", where
   // testers could not find it, and not a row of editing controls either.
   await expect(page.getByTestId("dash-customize")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Edit Home/ })).toHaveText("Customize");
+  await expect(page.getByRole("button", { name: /Edit Home/ })).toHaveText("Edit");
   await expect(page.getByTestId("dash-edit-toolbar")).toHaveCount(0);
   await expect(page.getByText("Competition Command Center")).toHaveCount(0);
   await expect(page.getByRole("dialog", { name: "Tour of Vantage" })).toHaveCount(0);
@@ -22,24 +22,23 @@ test("dashboard home is decluttered and exposes customize controls", async ({ pa
 
 test("dashboard editor can enter edit mode and show widget catalog", async ({ page }) => {
   await page.goto("/dashboard");
-  // Fixed soft-topbar can intercept pointer clicks after scroll-into-view; call the DOM handler directly.
-  await page.getByTestId("dash-customize").evaluate((node) => (node as HTMLButtonElement).click());
+  await page.getByTestId("dash-customize").click();
   const toolbar = page.getByTestId("dash-edit-toolbar");
   await expect(toolbar).toBeVisible();
-  await expect(page.getByTestId("dash-edit-hint")).toBeVisible();
+  await expect(page.locator("#dash-arrange-hint")).toBeVisible();
   // The widget list starts closed; the board is what you came to arrange.
   await expect(page.getByTestId("dash-widget-sheet")).toHaveCount(0);
   await page.getByTestId("dash-open-library").click();
   await expect(page.getByTestId("dash-widget-sheet")).toBeVisible();
-  await expect(page.getByTestId("dash-catalog-inline").locator("button").first()).toBeVisible();
-  await page.getByTestId("dash-open-library").click();
+  await expect(page.getByTestId("dash-widget-sheet").locator("button").first()).toBeVisible();
+  await page.getByRole("dialog", { name: "Add widgets" }).getByRole("button", { name: "Close dialog" }).click();
   await expect(page.getByTestId("dash-widget-sheet")).toHaveCount(0);
   // Occasional actions live behind one "•••" menu; Reset is not beside Cancel.
   await expect(toolbar.getByRole("button", { name: "Reset", exact: true })).toHaveCount(0);
   await page.getByTestId("dash-edit-more").click();
   await expect(page.getByTestId("dash-reset-board")).toBeVisible();
   await expect(page.getByTestId("dash-tidy")).toBeVisible();
-  await page.getByTestId("dash-preview").evaluate((node) => (node as HTMLButtonElement).click());
+  await page.getByTestId("dash-preview").click();
   await expect(page.getByTestId("dash-preview-back")).toBeVisible();
   await expect(page.getByTestId("dash-preview-save")).toBeVisible();
   await expect(page.getByText("Previewing unsaved changes")).toBeVisible();
@@ -48,14 +47,14 @@ test("dashboard editor can enter edit mode and show widget catalog", async ({ pa
 test("dashboard editor rearranges widgets with drag-and-drop", async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.goto("/dashboard");
-  await page.getByTestId("dash-customize").evaluate((node) => (node as HTMLButtonElement).click());
-  await expect(page.getByTestId("dash-edit-hint")).toBeVisible();
+  await page.getByTestId("dash-customize").click();
+  await expect(page.locator("#dash-arrange-hint")).toBeVisible();
   await expect(page.getByTestId("dash-widget-grid")).toHaveAttribute("data-dash-drag", "on");
   await expect(page.locator(".dash-grid")).toBeVisible();
 
   // next_match is a full-width hero (w=12) so a horizontal drag cannot
   // change its cell. Student Home's second card is a 6-column tile.
-  const snapshot = page.getByTestId("dash-grid-item").nth(1);
+  const snapshot = page.locator('[data-widget-type="calendar_today"]');
   await expect(snapshot).toBeVisible();
   await snapshot.evaluate((node) => node.scrollIntoView({ block: "center" }));
   const before = `${await snapshot.getAttribute("data-widget-x")},${await snapshot.getAttribute("data-widget-y")}`;
@@ -80,22 +79,12 @@ test("dashboard editor rearranges widgets with drag-and-drop", async ({ page }) 
     .poll(async () => `${await snapshot.getAttribute("data-widget-x")},${await snapshot.getAttribute("data-widget-y")}`)
     .not.toBe(before);
 
-  // The widget sheet uses Pointer Events (so it works on touch), not HTML5
-  // draggable. Playwright's dragTo() drives HTML5 drag-and-drop, which this
-  // grid no longer uses; driving the mouse exercises the same pointer path a
-  // touch user gets.
+  // The modal catalogue adds with one click; rearranging happens on Home.
   const beforeCount = await page.getByTestId("dash-grid-item").count();
   await page.getByTestId("dash-open-library").click();
   const item = page.locator("[data-testid^='dash-library-']").first();
   await expect(item).toBeEnabled();
-  const itemBox = await item.boundingBox();
-  const gridBox = await page.locator(".dash-grid").boundingBox();
-  expect(itemBox).toBeTruthy();
-  expect(gridBox).toBeTruthy();
-  await page.mouse.move(itemBox!.x + itemBox!.width / 2, itemBox!.y + itemBox!.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(gridBox!.x + 40, Math.max(gridBox!.y + 40, 120), { steps: 15 });
-  await page.mouse.up();
+  await item.click();
   await expect(page.getByTestId("dash-grid-item")).toHaveCount(beforeCount + 1);
 });
 
@@ -104,14 +93,17 @@ test("product shell is the five places, with search for everything else", async 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
   await expect(island).toBeVisible();
-  // Five places and nothing else: no More, no gear, no hamburger, no drawer behind them.
+  // The hamburger is in the top bar, not a sixth dock slot.
   await expect(island.getByRole("link")).toHaveText(["Home", "Compete", "Team", "Build", "Business"]);
   await expect(island.getByRole("button")).toHaveCount(0);
   await expect(page.locator(".soft-menu-btn:visible, .soft-drawer:visible")).toHaveCount(0);
   await expect(island.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
-  // Search or ask: the pins lead it, then Ask AI.
+  // Browsing places doesn't summon a keyboard. Pins and search share this dialog.
   await openSearch(page);
   const palette = searchPalette(page);
+  await expect(palette).toBeFocused();
+  await expect(palette.getByRole("navigation", { name: "All places" }).getByRole("link")).toHaveText(["Home", "Competition", "Team", "Build", "Business"]);
+  await palette.getByText("Pinned tools", { exact: true }).click();
   await expect(palette.getByRole("navigation", { name: "Pinned", exact: true }).getByRole("link")).toHaveText(["Scout", "Teams", "Match plan", "My Day", "Tasks", "Team resources"]);
   await expect(palette.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
   await expect(palette.getByRole("link", { name: /Ask AI/ })).toBeVisible();
@@ -155,9 +147,12 @@ test("search is one field at every width: the palette, from the top bar", async 
 
     await opener.click();
     await expect(field).toBeVisible();
-    await expect(field).toBeFocused();
+    await expect(size.width < 1100 ? searchPalette(page) : field).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(field).toBeHidden();
+    await page.keyboard.press("Control+k");
+    await expect(field).toBeFocused();
+    await page.keyboard.press("Escape");
   }
 
   // And it searches: arrow keys and Enter open the top result.
@@ -175,7 +170,7 @@ test("one menu restores keyboard focus without a second workspace picker", async
   await expect(page.locator(".workspace-picker-trigger")).toHaveCount(0);
   const opener = searchOpener(page);
   await opener.click();
-  await expect(page.getByRole("combobox", { name: /Search pages, tools/ })).toBeFocused();
+  await expect(searchPalette(page)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(opener).toBeFocused();
 });

@@ -22,15 +22,15 @@ describe("PageHeader", () => {
     expect(markup).not.toContain("data-primary-action");
   });
 
-  it("keeps three quiet actions visible and files the rest under More", () => {
+  it("keeps the first quiet action visible and files the rest under More", () => {
     const markup = renderToStaticMarkup(createElement(PageHeader, { title: "Calendar" },
       createElement("button", { key: "create", type: "button" }, "Create event"),
       createElement("button", { key: "import", type: "button" }, "Import"),
       createElement("button", { key: "share", type: "button" }, "Share"),
       createElement("button", { key: "export", type: "button" }, "Export")));
     expect(markup.indexOf("Create event")).toBeLessThan(markup.indexOf("<details"));
-    expect(markup.indexOf("Import")).toBeLessThan(markup.indexOf("<details"));
-    expect(markup.indexOf("Share")).toBeLessThan(markup.indexOf("<details"));
+    expect(markup.indexOf("Import")).toBeGreaterThan(markup.indexOf("<details"));
+    expect(markup.indexOf("Share")).toBeGreaterThan(markup.indexOf("<details"));
     expect(markup.indexOf("Export")).toBeGreaterThan(markup.indexOf("<details"));
     expect(markup).toContain(">More<");
   });
@@ -48,8 +48,8 @@ describe("PageHeader", () => {
     expect(markup.match(/data-primary-action="true"/g)).toHaveLength(1);
     expect(markup.match(/\bis-primary\b/g)).toHaveLength(1);
     expect(markup).toContain("strategy-header-actions");
-    expect(markup.indexOf("Print")).toBeLessThan(markup.indexOf("<details"));
-    expect(markup.indexOf("Export")).toBeLessThan(markup.indexOf("<details"));
+    expect(markup.indexOf("Print")).toBeGreaterThan(markup.indexOf("<details"));
+    expect(markup.indexOf("Export")).toBeGreaterThan(markup.indexOf("<details"));
     expect(markup.indexOf("Team data")).toBeGreaterThan(markup.indexOf("<details"));
     expect(markup.indexOf("Delete")).toBeGreaterThan(markup.indexOf("<details"));
     expect(markup.indexOf("data-primary-action")).toBeGreaterThan(markup.indexOf("<details"));
@@ -70,10 +70,24 @@ describe("PageHeader", () => {
         ),
       )));
     expect(markup.match(/<details/g)).toHaveLength(1);
-    expect(markup.indexOf("Draft")).toBeLessThan(markup.indexOf("<details"));
+    expect(markup.indexOf("Draft")).toBeGreaterThan(markup.indexOf("<details"));
     expect(markup.indexOf("Export")).toBeGreaterThan(markup.indexOf("<details"));
     expect(markup.indexOf("Team data")).toBeGreaterThan(markup.indexOf("<details"));
     expect(markup.match(/data-primary-action="true"/g)).toHaveLength(1);
+  });
+
+  it("keeps one emphasized action even when callers use legacy button classes", () => {
+    const markup = renderToStaticMarkup(createElement(PageHeader, { title: "Tools" },
+      createElement("a", { href: "/start", className: "primary-action launch-link" }, "Start"),
+      createElement("a", { href: "/edit", className: "app-button compact primary" }, "Edit"),
+      createElement(Button, { variant: "primary", className: "is-primary another-entry" }, "New"),
+      createElement("button", { className: "app-button danger", type: "button" }, "Remove")));
+    expect(markup.match(/\bis-primary\b/g)).toHaveLength(1);
+    expect(markup.match(/data-primary-action="true"/g)).toHaveLength(1);
+    expect(markup).toContain('class="launch-link app-button primary is-primary"');
+    expect(markup).toContain('class="compact app-button ghost"');
+    expect(markup).toContain('class="app-button ghost another-entry"');
+    expect(markup).toContain('class="app-button ghost tone-danger"');
   });
 
   it("keeps a renamed share control inside the action cluster", () => {
@@ -91,6 +105,25 @@ describe("PageHeader", () => {
     expect(cluster).toContain("Copy share link");
     expect(cluster).toContain("Print");
     expect(cluster).toContain('class="ghost"');
+  });
+
+  it("counts More itself and keeps one action budget across status badges", () => {
+    const markup = renderToStaticMarkup(createElement(PageHeader, { title: "Match plan" },
+      createElement(Button, { variant: "secondary" }, "Print"),
+      createElement("span", { role: "status" }, "Last saved data"),
+      createElement(Button, { variant: "primary" }, "Recompute"),
+      createElement(Button, { variant: "secondary" }, "Draft"),
+      createElement(Button, { variant: "secondary" }, "Export"),
+      createElement(Button, { variant: "secondary" }, "Share")));
+    const closed = markup.replace(/(<summary\b[^>]*>[\s\S]*?<\/summary>)[\s\S]*?<\/details>/g, "$1</details>");
+    expect(closed.match(/<(?:button|summary)\b/g)).toHaveLength(2);
+    expect(closed).toContain("Recompute");
+    expect(closed).toContain("More");
+    expect(closed).toContain("Last saved data");
+    for (const command of ["Print", "Draft", "Export", "Share"]) {
+      expect(closed).not.toContain(`>${command}<`);
+      expect(markup).toContain(`>${command}<`);
+    }
   });
 
   it("does not render an empty action region", () => {

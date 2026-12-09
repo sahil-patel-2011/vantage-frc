@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Button, CardGridSkeleton, EmptyState, ErrorState, PageHeader, PageToolbar, StatRowSkeleton } from "../../components/ui";
 import { CopyShareLink } from "../../components/copy-share-link";
 import {
@@ -60,6 +60,7 @@ export function EventDayShell({
   error,
   onRetry,
   onSelectEvent,
+  canSetEvent,
   embedded = false,
   children,
 }: {
@@ -89,7 +90,7 @@ export function EventDayShell({
           </PageHeader>
         )}
         {children}
-        <div style={{ display: "grid", gap: 16 }} aria-busy="true" aria-label="Loading Event day">
+        <div style={{ display: "grid", gap: 16 }} role="status" aria-busy="true" aria-label="Loading Event day">
           <StatRowSkeleton count={3} />
           <CardGridSkeleton cols={3} rows={1} />
         </div>
@@ -112,10 +113,11 @@ export function EventDayShell({
   }
 
   const scoutingHref = hubHref("/competition", "scouting", orgId);
+  const pickerLabel = canSetEvent ? "Set active event" : "Browse events";
   const primarySetupCta =
     orgId && onSelectEvent ? (
       <Button variant="primary" type="button" onClick={onSelectEvent}>
-        Set active event
+        {pickerLabel}
       </Button>
     ) : (
       <Button as="a" variant="primary" href={orgId ? scoutingHref : workspaceHref}>
@@ -148,7 +150,7 @@ export function EventDayShell({
         {shell === "setup" ? primarySetupCta : null}
         {shell === "empty" && notOnSchedule && onSelectEvent ? (
           <Button variant="primary" type="button" onClick={onSelectEvent}>
-            Set active event
+            {pickerLabel}
           </Button>
         ) : null}
         {shell === "empty" ? (
@@ -171,6 +173,7 @@ export function CommandReadyHeader({
   eventName,
   loading,
   computedAt,
+  canSetEvent,
   onSelectEvent,
   onRefresh,
   headerActions,
@@ -185,15 +188,13 @@ export function CommandReadyHeader({
   loading: boolean;
   computedAt: string | null;
   canSetEvent: boolean;
-  onSelectEvent: () => void;
+  onSelectEvent?: () => void;
   onRefresh: () => void;
   headerActions?: ReactNode;
 }) {
   const eventLabel = scoutEventLabel({ eventName, eventKey });
-  const [actionsOpen, setActionsOpen] = useState(false);
   const actions = headerActions ?? (
-    <PageToolbar label="Event day">
-    <div className="edc-header-actions">
+    <>
       {/* The board refreshes itself, so "Refresh" is the timestamp rather than a third
           button beside it: it says how fresh the data is and, pressed, makes it fresher. */}
       <button
@@ -206,16 +207,13 @@ export function CommandReadyHeader({
       >
         {loading ? "Loading…" : `Updated ${computedAt ? new Date(computedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "—"} · Refresh`}
       </button>
-      <Button variant="secondary" type="button" onClick={onSelectEvent}>Set active event</Button>
-      <details className="edc-page-actions" open={actionsOpen} onToggle={event => setActionsOpen(event.currentTarget.open)}>
-        <summary data-disclosure>Share</summary>
-        <div className="edc-page-actions-body">
-          <CopyShareLink orgId={orgId} variant="ghost" />
-
-        </div>
-      </details>
-    </div>
-    </PageToolbar>
+      {onSelectEvent ? (
+        <Button variant="secondary" type="button" onClick={onSelectEvent}>
+          {canSetEvent ? "Set active event" : "Browse events"}
+        </Button>
+      ) : null}
+      <CopyShareLink orgId={orgId} variant="ghost" />
+    </>
   );
 
   if (embedded) {
@@ -228,7 +226,7 @@ export function CommandReadyHeader({
               <strong>{eventLabel}</strong>
             </div>
           ) : null}
-          {actions}
+          <PageToolbar label="Event day">{actions}</PageToolbar>
         </div>
         <EventDayRelatedStrip orgId={orgId} />
       </>

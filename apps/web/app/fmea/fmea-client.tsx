@@ -8,7 +8,6 @@ import { classifyLoadFailure, loadFailureCopy } from "../../lib/ui/load-failure"
 import { canDeleteFmeaFailure, fmeaContextLabel, fmeaLevelLabel, fmeaStatusLabel } from "../../lib/fmea";
 import { FMEA_CONTEXTS, FMEA_STATUSES, type FmeaView } from "../../lib/fmea/compute-fmea";
 import {
-  fmeaNextActions,
   fmeaRelatedLinks,
   formatOsdFactors,
   formatRpnDisplay,
@@ -16,6 +15,7 @@ import {
 import type { FmeaContext, FmeaEvaluation, FmeaLevel, FmeaStatus } from "../../lib/fmea/types";
 import { FEATURE_API_TIMEOUT_MS } from "../../lib/nav/resolve-org";
 import { getFeatureSnapshot, putFeatureSnapshot } from "../../lib/offline/feature-cache";
+import { hubHref } from "../../lib/nav/hubs";
 import { withOrgHref } from "../../lib/nav/product-nav";
 import "./fmea.css";
 
@@ -54,59 +54,18 @@ function useHubEmbed(): "team" | "build" | null {
   return embed;
 }
 
-function FmeaRelated({ orgId }: { orgId: string }) {
-  const links = fmeaRelatedLinks(orgId, { include: ["knowledge", "cad", "prototype", "inventory"] });
+function FmeaRelated({ orgId, batteryHref }: { orgId: string; batteryHref: string | null }) {
+  const links = fmeaRelatedLinks(orgId, {
+    include: ["knowledge", "cad", "prototype", "inventory", "inspection"],
+  });
   return (
     <details className="fmea-disclosure fmea-related">
       <summary data-disclosure>Related work</summary>
       <nav aria-label="Related reliability tools" className="fmea-related-links">
         {links.map((link) => <a key={link.href} href={link.href}>{link.label}</a>)}
-        <a href={withOrgHref("/inspection", orgId)}>Inspection</a>
+        {batteryHref ? <a href={batteryHref}>Batteries</a> : null}
       </nav>
     </details>
-  );
-}
-
-function NextActions({
-  orgId,
-  failureCount,
-  activeCount,
-  needsFixCount,
-  highestRpn,
-  topTitle,
-}: {
-  orgId?: string | null;
-  failureCount: number;
-  activeCount: number;
-  needsFixCount: number;
-  highestRpn: number;
-  topTitle?: string | null;
-}) {
-  const actions = fmeaNextActions({
-    orgId,
-    failureCount,
-    activeCount,
-    needsFixCount,
-    highestRpn,
-    topTitle,
-  });
-  return (
-    <section className="fmea-next-actions app-card soft-panel" aria-label="Next actions">
-      <header>
-        <h2>Next actions</h2>
-        <p>Sorted by risk score: how often it happens × how bad it is × how hard it is to spot.</p>
-      </header>
-      <ol>
-        {actions.map((action) => (
-          <li key={action.id} className={action.primary ? "primary" : undefined}>
-            <a className="edc-next-action" href={action.href}>
-              <strong>{action.label}</strong>
-              <span>{action.detail}</span>
-            </a>
-          </li>
-        ))}
-      </ol>
-    </section>
   );
 }
 
@@ -316,43 +275,29 @@ export default function FmeaClient({ embedded = false }: { embedded?: boolean } 
   }
 
   const hasFailures = view.evaluations.length > 0;
-  const topTitle = view.summary.topFailures[0]?.failure.title ?? null;
-
+  const batteryHref = hubHref(embed === "team" ? "/team" : "/build", "batteries", orgId);
   return (
     <Root className="module-page fmea-page">
       <PageHeader
         breadcrumbs={crumbs}
         title="Failure log"
-        description={
-          <>
-            Track what broke, prioritize repairs, and record the fix.
-          </>
-        }
-      >
-        <div className="fmea-header-actions">
-          {view.seasons.length > 0 ? (
-            <label className="app-muted" style={{ display: "flex", gap: 6, alignItems: "center" }}>
-              Season
-              <select
-                disabled={busy}
-                value={season ?? view.seasonYear}
-                onChange={(event) => {
-                  const next = Number(event.target.value);
-                  setSeason(next);
-                  load(next);
-                }}
-              >
-                {view.seasons.map((year) => (
-                  <option key={year} value={year}>
-                    {year}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-
-        </div>
-      </PageHeader>
+        description="Track what broke, prioritize repairs, and record the fix."
+      />
+      <div className="fmea-context">
+        {view.seasons.length > 1 ? (
+          <label className="fmea-season">
+            Season
+            <select
+              disabled={busy}
+              value={season ?? view.seasonYear}
+              onChange={(event) => load(Number(event.target.value))}
+            >
+              {view.seasons.map((year) => <option key={year} value={year}>{year}</option>)}
+            </select>
+          </label>
+        ) : <p className="app-muted">{view.seasonYear} season</p>}
+        {orgId ? <FmeaRelated orgId={orgId} batteryHref={view.batterySignals?.length ? null : batteryHref} /> : null}
+      </div>
       <OfflineBanner feature="Failure log" fromCache={fromCache} cachedAt={cachedAt} />
 
       {error ? (
@@ -361,38 +306,27 @@ export default function FmeaClient({ embedded = false }: { embedded?: boolean } 
         </p>
       ) : null}
 
-      {hasFailures ? <NextActions
-        orgId={orgId}
-        failureCount={view.summary.total}
-        activeCount={view.summary.active}
-        needsFixCount={view.summary.needsFix.length}
-        highestRpn={view.summary.highestRpn}
-        topTitle={topTitle}
-      /> : null}
-
-      {hasFailures ? <SummaryTiles view={view} /> : null}
-      <BatteryReliabilitySignals view={view} />
-
-      {hasFailures ? (
-        <div className="fmea-layout">
-          <SubsystemHotspots view={view} orgId={orgId} />
-          <TopFailures view={view} />
-        </div>
-      ) : (
+      {hasFailures ? <SummaryTiles view={view} /> : (
         <div className="fmea-empty">
           <h2>No failures logged yet</h2>
           <p>Log the first issue below. Repairs and risks will appear here.</p>
         </div>
       )}
 
+      <BatteryReliabilitySignals view={view} batteryHref={batteryHref} />
       <AddFailureForm key={`${orgId}:${view.seasonYear}`} view={view} busy={busy} mutate={mutate} />
+      {hasFailures ? (
+        <div className="fmea-layout">
+          <SubsystemHotspots view={view} orgId={orgId} />
+          <TopFailures view={view} />
+        </div>
+      ) : null}
       {hasFailures ? <FailureList view={view} busy={busy} mutate={mutate} /> : null}
-      {orgId ? <FmeaRelated orgId={orgId} /> : null}
     </Root>
   );
 }
 
-function BatteryReliabilitySignals({ view }: { view: LiveView }) {
+function BatteryReliabilitySignals({ view, batteryHref }: { view: LiveView; batteryHref: string }) {
   if (!view.batterySignals?.length) return null;
   return (
     <Panel className="fmea-panel">
@@ -406,10 +340,10 @@ function BatteryReliabilitySignals({ view }: { view: LiveView }) {
               L{signal.likelihood} × I{signal.impact} · {signal.category}
             </span>
             <span>{signal.detail}</span>
-            <a href={signal.href}>Open Batteries</a>
           </li>
         ))}
       </ul>
+      <a href={batteryHref}>Open Batteries</a>
     </Panel>
   );
 }
@@ -499,7 +433,7 @@ function TopFailures({ view }: { view: LiveView }) {
         {view.summary.topFailures.map((evaluation) => (
           <li key={evaluation.failure.id}>
             <div className="who">
-              <strong>{evaluation.failure.title}</strong>
+              <a href={`#failure-${evaluation.failure.id}`}>{evaluation.failure.title}</a>
               <span className={`fmea-badge ${evaluation.level}`}>Risk {evaluation.rpn}</span>
             </div>
             <div className="meta">
@@ -800,10 +734,10 @@ function FailureCard({
     .join(" ");
 
   return (
-    <article className={rowClass}>
+    <article id={`failure-${f.id}`} tabIndex={-1} aria-labelledby={`failure-title-${f.id}`} className={rowClass}>
       <header className="fmea-risk-top">
         <div className="fmea-risk-title">
-          <strong>{f.title}</strong>
+          <strong id={`failure-title-${f.id}`}>{f.title}</strong>
           {f.failureMode ? <p className="mode">{f.failureMode}</p> : null}
           <div className="fmea-risk-meta">
             <span className={`fmea-badge ${evaluation.level}`}>{fmeaLevelLabel(evaluation.level)}</span>

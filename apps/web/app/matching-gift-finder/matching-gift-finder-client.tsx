@@ -133,7 +133,7 @@ function GiftShell({
       </PageHeader>
       {children}
       {shell === "loading" ? (
-        <div aria-busy="true" aria-label="Loading matching gift finder">
+        <div role="status" aria-busy="true" aria-label="Loading matching gift finder">
           <SoftBlockSkeleton lines={4} />
         </div>
       ) : shell === "error" ? (

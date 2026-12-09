@@ -676,6 +676,17 @@ export default function AttendanceClient({ embedded = false }: { embedded?: bool
     filtered[0] ??
     null;
 
+  const rollCallToggle = (
+    <Button
+      variant={showCreate ? "secondary" : "primary"}
+      type="button"
+      aria-expanded={showCreate}
+      aria-controls={showCreate ? "att-create-event" : undefined}
+      onClick={() => setShowCreate((open) => !open)}
+    >
+      {showCreate ? "Cancel" : "New roll call"}
+    </Button>
+  );
   const headerActions = (
     <div className="att-header-actions">
       <label className="att-season">
@@ -710,13 +721,7 @@ export default function AttendanceClient({ embedded = false }: { embedded?: bool
           </Button>
         </>
       ) : null}
-      {/* With no roll calls yet, the empty card carries "New roll call"; the header only offers Cancel. */}
-      {canManage && (events.length > 0 || showCreate) ? (
-        <Button variant={events.length === 0 ? "secondary" : "primary"} type="button" onClick={() => setShowCreate((v) => !v)}>
-          {/* "New" beside the season picker read as "new season"; it starts a roll call. */}
-          {showCreate ? "Cancel" : "New roll call"}
-        </Button>
-      ) : null}
+      {canManage && events.length > 0 ? rollCallToggle : null}
     </div>
   );
 
@@ -755,10 +760,6 @@ export default function AttendanceClient({ embedded = false }: { embedded?: bool
         </p>
       ) : null}
 
-      {showCreate && canManage ? (
-        <CreateEventForm orgId={orgId} seasonYear={seasonYear} busy={busy} run={run} />
-      ) : null}
-
       {events.length === 0 ? (
         <EmptyState
           soft
@@ -769,17 +770,17 @@ export default function AttendanceClient({ embedded = false }: { embedded?: bool
               : "An owner or admin will start the first roll call."
           }
         >
-          {canManage ? (
-            <Button variant="primary" type="button" onClick={() => setShowCreate(true)}>
-              New roll call
-            </Button>
-          ) : (
+          {canManage ? rollCallToggle : (
             <Button as="a" variant="primary" href={`/team?tab=messages&orgId=${encodeURIComponent(orgId)}`}>
               Ask in Messages
             </Button>
           )}
         </EmptyState>
-      ) : (
+      ) : null}
+      {showCreate && canManage ? (
+        <CreateEventForm orgId={orgId} seasonYear={seasonYear} busy={busy} run={run} />
+      ) : null}
+      {events.length > 0 ? (
         <>
           <div className="att-toolbar" role="search">
             <div className="att-filters" aria-label="Filter attendance events">
@@ -891,7 +892,7 @@ export default function AttendanceClient({ embedded = false }: { embedded?: bool
             </aside>
           </div>
         </>
-      )}
+      ) : null}
     </Root>
   );
 }
