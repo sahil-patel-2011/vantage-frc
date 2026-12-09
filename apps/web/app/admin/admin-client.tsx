@@ -15,12 +15,13 @@ import "./admin-flow.css";
 import "./admin-console.css";
 import { LoadingLines } from "../../components/ui/skeleton";
 import { ScoutingSharing } from "../scouting/scouting-sharing";
+import { teamConfirmPhrase } from "../../lib/team-lifecycle/model";
 
 type Organization = {
   id: string;
   name: string;
   slug: string;
-  teamNumber: number;
+  teamNumber: number | null;
   ownerEmail: string | null;
   /** The latest owner invite's address, live or expired. */
   pendingOwnerEmail: string | null;
@@ -331,21 +332,22 @@ function TeamPanel({
   async function deleteTeam() {
     if (!org) return;
     const members = org.memberCount ?? 0;
+    const phrase=teamConfirmPhrase(org);
     const ok = await askConfirm({
-      title: `Delete ${org.name} (#${org.teamNumber})?`,
+      title: `Delete ${org.name}${org.teamNumber == null ? "" : ` (#${org.teamNumber})`}?`,
       body:
         members > 0
           ? `This deletes the team and everything in it for its ${members} ${members === 1 ? "member" : "members"}, who each get a note that it's gone. Their accounts stay. It can't be undone.`
           : "This team has nobody on it yet. Deleting it removes the team, its owner invite and its starter settings. It can't be undone.",
       confirmLabel: "Delete team",
       tone: "critical",
-      confirmPhrase: String(org.teamNumber),
+      confirmPhrase: phrase,
     });
     if (!ok) return;
     setBusy(true);
     const result = await api("/api/admin/organizations", {
       method: "DELETE",
-      body: JSON.stringify({ orgId: org.id, confirm: String(org.teamNumber) }),
+      body: JSON.stringify({ orgId: org.id, confirm: phrase }),
     });
     setBusy(false);
     if (!result.ok) {
@@ -356,7 +358,7 @@ function TeamPanel({
   }
 
   return (
-    <SidePanel open onClose={onClose} title={`#${org.teamNumber} · ${org.name}`} description={ownerLine(org)}>
+    <SidePanel open onClose={onClose} title={org.teamNumber==null ? org.name : `#${org.teamNumber} · ${org.name}`} description={ownerLine(org)}>
       <dl className="ac-facts">
         <dt>Members</dt>
         <dd>{org.memberCount ?? "–"}</dd>
@@ -606,7 +608,7 @@ function AdminClientInner({ children }: { children?: React.ReactNode }) {
               {visible.map((org) => (
                 <li key={org.id}>
                   <button type="button" className="ac-row" onClick={() => setOpenId(org.id)} aria-haspopup="dialog">
-                    <span className="ac-row-badge">#{org.teamNumber}</span>
+                    {org.teamNumber!=null && <span className="ac-row-badge">#{org.teamNumber}</span>}
                     <span className="ac-row-main">
                       <strong>{org.name}</strong>
                       <small>{ownerLine(org)}</small>
@@ -638,7 +640,7 @@ function AdminClientInner({ children }: { children?: React.ReactNode }) {
         onChanged={() => void load()}
         onDeleted={(org) => {
           setOpenId(null);
-          setListMessage(`${org.name} (#${org.teamNumber}) is deleted.`);
+          setListMessage(`${org.name}${org.teamNumber==null ? "" : ` (#${org.teamNumber})`} is deleted.`);
           void load();
         }}
       />

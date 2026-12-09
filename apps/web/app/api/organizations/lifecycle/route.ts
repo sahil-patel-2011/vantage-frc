@@ -5,7 +5,7 @@ import { isTeamId } from "../../../../lib/nav/remembered-team";
 import { LifecycleError, sessionIsFresh } from "../../../../lib/team-lifecycle/model";
 import { forgetRememberedTeam, lifecycleErrorResponse } from "../../../../lib/team-lifecycle/respond";
 import {
-  deleteTeam,
+  deleteOwnedTeam,
   leaveTeam,
   listTeamLifecycle,
   loadTeamLifecycle,
@@ -94,7 +94,7 @@ export async function DELETE(request: Request) {
     const orgId = teamIdFrom(body.orgId);
     const confirm = typeof body.confirm === "string" ? body.confirm : "";
     if (!sessionIsFresh(current.session.createdAt)) throw new LifecycleError("reauth_required");
-    await withRls({ userId: current.user.id, orgId }, (client) => deleteTeam(client, orgId, confirm));
+    await withRls({ userId: current.user.id, orgId }, (client) => deleteOwnedTeam(client, orgId, confirm));
     const response = Response.json({ deleted: true, next: "/account/teams" }, { headers: NO_STORE });
     forgetRememberedTeam(response.headers);
     return response;

@@ -28,6 +28,7 @@ import { createWaitlistStore, waitlistBackend } from "../../../../lib/marketing/
 import { lifecycleRefusal, teamDisplayName } from "../../../../lib/team-lifecycle/model";
 import { lifecycleErrorResponse } from "../../../../lib/team-lifecycle/respond";
 import { deleteTeam } from "../../../../lib/team-lifecycle/store";
+import { asPlatformAdmin, adminErrorResponse, UUID_PATTERN, NO_STORE, readJsonBody, AdminRouteError } from "../../../../lib/admin/admin-route";
 
 // Platform admin: create org -> seed owner -> invite, end to end.
 // - Owner already has a verified account → membership seeded immediately
@@ -343,18 +344,15 @@ export async function PATCH(request: Request) {
  */
 export async function DELETE(request: Request) {
   try {
-    const current = await session();
-    const body = (await request.json().catch(() => ({}))) as { orgId?: unknown; confirm?: unknown };
-    const orgId = typeof body.orgId === "string" ? body.orgId.trim() : "";
-    if (!/^[0-9a-f-]{36}$/i.test(orgId)) return Response.json({ error: "Pick a team to delete." }, { status: 400 });
-    await withRls({ userId: current.user.id }, async (client) => {
-      await assertPlatformAdmin(client);
-      await assertPlatformPrivilegeMfa(client, { userId: current.user.id, sessionId: current.session.id });
+    const body = await readJsonBody(request);
+    await asPlatformAdmin(async client => {
+      const orgId = typeof body.orgId === "string" ? body.orgId.trim() : "";
+      if (!UUID_PATTERN.test(orgId)) throw new AdminRouteError(400,"Pick a team to delete.");
       await deleteTeam(client, orgId, typeof body.confirm === "string" ? body.confirm.trim() : "");
-    });
-    return Response.json({ deleted: true });
+    }, { fresh:true });
+    return Response.json({ deleted: true },{headers:NO_STORE});
   } catch (error) {
     if (lifecycleRefusal(error)) return lifecycleErrorResponse(error, "delete_team");
-    return platformAdminDeniedResponse(error);
+    return adminErrorResponse(error,"The team was not deleted. Try again.");
   }
 }

@@ -21,7 +21,7 @@ vi.mock("@vantage/db", () => ({
     return work({
       query: async (sql: string, params: unknown[] = []) => {
         state.queries.push({ sql, params });
-        if (state.failWith && /leave_team|delete_team|delete_my_account/.test(sql)) throw state.failWith;
+        if (state.failWith && /leave_team|delete_owned_team|delete_my_account/.test(sql)) throw state.failWith;
         return { rows: state.rows, rowCount: state.rows.length };
       },
     });
@@ -79,10 +79,16 @@ describe("leaving a team", () => {
 });
 
 describe("deleting a team", () => {
-  it("passes the typed number to delete_team", async () => {
+  it("passes the typed number only to the owner-specific operation", async () => {
     const response = await lifecycle.DELETE(request("DELETE", { orgId: TEAM, confirm: "9201" }));
     expect(response.status).toBe(200);
-    expect(state.queries[0]).toEqual({ sql: "SELECT delete_team($1::uuid, $2::text)", params: [TEAM, "9201"] });
+    expect(state.queries[0]).toEqual({ sql: "SELECT delete_owned_team($1::uuid, $2::text)", params: [TEAM, "9201"] });
+  });
+  it("does not fall back to platform privileges when the caller is not this team's owner",async()=>{
+    state.failWith={code:"42501",detail:"vantage:not_owner"};
+    const r=await lifecycle.DELETE(request("DELETE",{orgId:TEAM,confirm:"9201"}));
+    expect(r.status).toBe(403);expect((await r.json()).reason).toBe("not_owner");
+    expect(state.queries).toHaveLength(1);
   });
 
   it("asks for a fresh sign-in before touching the database", async () => {

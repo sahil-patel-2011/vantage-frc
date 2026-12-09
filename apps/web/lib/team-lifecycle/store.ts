@@ -101,6 +101,10 @@ export async function deleteTeam(client: Client, orgId: string, confirm: string)
   await client.query(`SELECT delete_team($1::uuid, $2::text)`, [orgId, confirm]);
 }
 
+export async function deleteOwnedTeam(client: Client, orgId: string, confirm: string): Promise<void> {
+  await client.query("SELECT delete_owned_team($1::uuid, $2::text)", [orgId, confirm]);
+}
+
 /** Delete the signed-in person's own account (0720 delete_my_account: typed email address). */
 export async function deleteMyAccount(client: Client, confirm: string): Promise<void> {
   await client.query(`SELECT delete_my_account($1::text)`, [confirm]);

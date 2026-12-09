@@ -15,7 +15,7 @@ import type { AlumniStatus, MentorSlotStatus } from "../../lib/alumni-network/ty
 import { hubHref } from "../../lib/nav/hubs";
 import { withOrgHref } from "../../lib/nav/product-nav";
 import { FEATURE_API_TIMEOUT_MS } from "../../lib/nav/resolve-org";
-import { getFeatureSnapshot, putFeatureSnapshot } from "../../lib/offline/feature-cache";
+import { clearAlumniContactSnapshots, getFeatureSnapshot, putFeatureSnapshot, type FeatureSnapshot } from "../../lib/offline/feature-cache";
 import { classifyLoadFailure, loadFailureCopy } from "../../lib/ui/load-failure";
 
 type LiveView = Extract<AlumniNetworkView, { status: "live" }>;
@@ -50,12 +50,13 @@ function alumniNetworkCacheOrg(data: AlumniNetworkView, orgHint: string): string
   }
 }
 
-async function persistAlumniNetworkSnapshot(orgHint: string, data: AlumniNetworkView): Promise<void> {
+async function persistAlumniNetworkSnapshot(orgHint: string, data: AlumniNetworkView,current:()=>boolean): Promise<void> {
   const cacheOrg = alumniNetworkCacheOrg(data, orgHint);
   if (!cacheOrg) return;
+  const maySave=(userId:string)=>current() && "viewerId" in data && data.viewerId===userId;
   try {
-    await putFeatureSnapshot("alumni-network", cacheOrg, data);
-    if (!orgHint) await putFeatureSnapshot("alumni-network", "_", data);
+    await putFeatureSnapshot("alumni-network", cacheOrg, data,"",maySave);
+    if (!orgHint) await putFeatureSnapshot("alumni-network", "_", data,"",maySave);
   } catch {
     // Live Alumni Network already painted; IndexedDB is best-effort.
   }
@@ -100,7 +101,7 @@ function AlumniNetworkNextActions() {
   );
 }
 
-export default function AlumniNetworkClient() {
+export default function AlumniNetworkClient({orgHint}:{orgHint:string}) {
   const [view, setView] = useState<AlumniNetworkView | null>(null);
   const [error, setError] = useState("");
   const [fetchFailed, setFetchFailed] = useState(false);
@@ -112,24 +113,26 @@ export default function AlumniNetworkClient() {
   const [cachedAt, setCachedAt] = useState<string | null>(null);
   const viewRef = useRef<AlumniNetworkView | null>(null);
   viewRef.current = view;
+  const generation=useRef(0), blockedOffline=useRef(false);
 
   const orgId = view && "orgId" in view ? view.orgId : null;
 
   const load = useCallback(async () => {
-    const params = new URLSearchParams(window.location.search);
-    const orgHint = params.get("orgId")?.trim() ?? "";
+    const version=++generation.current,current=()=>generation.current===version;
     let hadCache = Boolean(viewRef.current);
+    let cached:FeatureSnapshot<AlumniNetworkView>|null=null;
+    const restoreIfOffline=()=>{
+      if(!current() || blockedOffline.current || !cached?.data || !isAlumniNetworkView(cached.data))return;
+      if(!viewRef.current){viewRef.current=cached.data;setView(cached.data);setFromCache(true);setCachedAt(cached.cachedAt);}
+      hadCache=true;
+    };
     try {
-      const cached = await getFeatureSnapshot<AlumniNetworkView>("alumni-network", orgHint || "_");
-      if (!viewRef.current && cached?.data && isAlumniNetworkView(cached.data)) {
-        setView(cached.data);
-        setFromCache(true);
-        setCachedAt(cached.cachedAt);
-        hadCache = true;
-      }
+      cached = await getFeatureSnapshot<AlumniNetworkView>("alumni-network", orgHint || "_");
+      if(!navigator.onLine)restoreIfOffline();
     } catch {
       // IndexedDB missing or blocked; live fetch still runs.
     }
+    if(!current())return;
     setFetchFailed(false);
     setFailureStatus(null);
     setFailureMessage("");
@@ -142,16 +145,23 @@ export default function AlumniNetworkClient() {
         signal: AbortSignal.timeout(FEATURE_API_TIMEOUT_MS),
       });
       const data: unknown = await response.json().catch(() => null);
+      if(!current())return;
       if (response.status === 401 || response.status === 403) {
+        const scope=orgHint || viewRef.current?.orgId || cached?.data.orgId || null;
+        blockedOffline.current=true;viewRef.current=null;
         setView(null);
         setFromCache(false);
         setCachedAt(null);
         setFetchFailed(true);
         setFailureStatus(response.status);
         setFailureMessage(responseError(data));
+        await clearAlumniContactSnapshots(scope,cached?.userId ?? null).catch(()=>{
+          if(current())setFailureMessage("Access ended. Clear this site’s storage before sharing this device; the downloaded directory could not be removed.");
+        });
         return;
       }
       if (!response.ok || !isAlumniNetworkView(data)) {
+        if(response.status>=500)restoreIfOffline();
         if (hadCache || viewRef.current) {
           setFromCache(true);
           setError(staleCopyNotice("Alumni Network"));
@@ -163,12 +173,21 @@ export default function AlumniNetworkClient() {
         setFailureMessage(responseError(data));
         return;
       }
-      setView(data);
+      if(data.status==="setup_required" && !data.orgId){
+        const scope=orgHint || cached?.data.orgId || viewRef.current?.orgId || null;
+        blockedOffline.current=true;
+        viewRef.current=null;setView(null);setFromCache(false);setCachedAt(null);
+        await clearAlumniContactSnapshots(scope,cached?.userId ?? null);
+        if(!current())return;
+      }else blockedOffline.current=false;
+      viewRef.current=data;setView(data);
       setFromCache(false);
       setCachedAt(null);
-      await persistAlumniNetworkSnapshot(orgHint, data);
+      await persistAlumniNetworkSnapshot(orgHint, data,current);
     } catch {
-      if (hadCache || viewRef.current) {
+      if(!current())return;
+      restoreIfOffline();
+      if (!blockedOffline.current && (hadCache || viewRef.current)) {
         setFromCache(true);
         setError(staleCopyNotice("Alumni Network"));
         setFetchFailed(false);
@@ -176,15 +195,19 @@ export default function AlumniNetworkClient() {
       }
       setFetchFailed(true);
     }
-  }, []);
+  }, [orgHint]);
 
   useEffect(() => {
     void load();
+    const refresh=()=>{if(!document.hidden)void load();};
+    window.addEventListener("online",refresh);document.addEventListener("visibilitychange",refresh);
+    return ()=>{generation.current++;window.removeEventListener("online",refresh);document.removeEventListener("visibilitychange",refresh);};
   }, [load]);
 
   const mutate = useCallback(
     async (payload: Record<string, unknown>) => {
       if (!orgId || busy) return;
+      const version=++generation.current,current=()=>generation.current===version;
       setBusy(true);
       setError("");
       try {
@@ -195,20 +218,22 @@ export default function AlumniNetworkClient() {
           signal: AbortSignal.timeout(FEATURE_API_TIMEOUT_MS),
         });
         const data: unknown = await response.json().catch(() => null);
+        if(!current())return;
+        if(response.status===401 || response.status===403){await load();if(!blockedOffline.current)setError(responseError(data)||"That change was not allowed.");return;}
         if (!response.ok || !isAlumniNetworkView(data)) {
           setError(responseError(data) || "That didn't go through. Check your connection and try again.");
           return;
         }
         setView(data);
         setFromCache(false);
-        void persistAlumniNetworkSnapshot(orgId, data);
+        void persistAlumniNetworkSnapshot(orgHint, data,current);
       } catch {
         setError("Network error — please try again.");
       } finally {
         setBusy(false);
       }
     },
-    [orgId, busy],
+    [orgId, busy,orgHint,load],
   );
 
   const teamHref = orgId ? `/team?orgId=${encodeURIComponent(orgId)}` : "/team";

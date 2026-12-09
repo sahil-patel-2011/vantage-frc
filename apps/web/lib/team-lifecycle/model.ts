@@ -137,7 +137,8 @@ export const FRESH_SESSION_MS = 24 * 60 * 60 * 1000;
 export function sessionIsFresh(createdAt: Date | string | null | undefined, now: Date = new Date()): boolean {
   if (!createdAt) return false;
   const started = new Date(createdAt).getTime();
-  return Number.isFinite(started) && now.getTime() - started <= FRESH_SESSION_MS;
+  const age = now.getTime() - started;
+  return Number.isFinite(age) && age >= 0 && age <= FRESH_SESSION_MS;
 }
 
 /** Everything a team delete removes, in the words the dialog uses. The database removes it all. */

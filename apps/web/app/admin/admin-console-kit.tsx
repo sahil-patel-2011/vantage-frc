@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Modal } from "../../components/ui";
+import { signOutAndRedirect } from "../../lib/sign-out";
 
 /** Shared pieces for the platform-admin console pages. */
 
@@ -113,9 +114,9 @@ export async function api<T>(url: string, init?: RequestInit): Promise<ApiResult
 export function ReauthHint({ code }: { code?: string }) {
   if (code !== "reauth_required") return null;
   return (
-    <a className="ac-small" href="/signin?next=/admin">
-      Sign in again
-    </a>
+    <button className="text-button ac-small" type="button" onClick={()=>void signOutAndRedirect(`/signin?next=${encodeURIComponent(window.location.pathname+window.location.search)}`)}>
+      Sign out and sign in again
+    </button>
   );
 }
 

@@ -71,6 +71,7 @@ describe("fresh sign-in for deletions", () => {
   it("accepts a sign-in from today and refuses an old one", () => {
     expect(sessionIsFresh(new Date("2026-10-11T02:00:00Z"), now)).toBe(true);
     expect(sessionIsFresh("2026-10-09T12:00:00Z", now)).toBe(false);
+    expect(sessionIsFresh("2026-10-12T12:00:00Z", now)).toBe(false);
     expect(sessionIsFresh(null, now)).toBe(false);
   });
 });

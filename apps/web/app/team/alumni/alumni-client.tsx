@@ -6,7 +6,7 @@ import { OfflineBanner } from "../../../components/offline-banner";
 import { EmptyState, askConfirm } from "../../../components/ui";
 import { alumniShellCopy, classifyAlumniShell } from "../../../lib/alumni";
 import { FEATURE_API_TIMEOUT_MS } from "../../../lib/nav/resolve-org";
-import { getFeatureSnapshot, putFeatureSnapshot } from "../../../lib/offline/feature-cache";
+import { clearAlumniContactSnapshots, getFeatureSnapshot, putFeatureSnapshot, type FeatureSnapshot } from "../../../lib/offline/feature-cache";
 import { LoadingLines } from "../../../components/ui/skeleton";
 
 type Alum = {
@@ -36,11 +36,11 @@ function isAlumniSnapshot(value: unknown): value is AlumniSnapshot {
   return Array.isArray((value as AlumniSnapshot).alumni);
 }
 
-async function persistAlumniSnapshot(orgId: string, data: AlumniSnapshot): Promise<void> {
+async function persistAlumniSnapshot(orgId: string, data: AlumniSnapshot, current:()=>boolean): Promise<void> {
   const cacheOrg = orgId.trim();
   if (!cacheOrg) return;
   try {
-    await putFeatureSnapshot("alumni", cacheOrg, data);
+    await putFeatureSnapshot("alumni", cacheOrg, data,"",userId=>current() && data.viewerId===userId);
   } catch {
     // Live Alumni already painted; IndexedDB is best-effort.
   }
@@ -66,6 +66,9 @@ const rowStyle: React.CSSProperties = {
 };
 
 export default function AlumniClient({ orgId }: { orgId: string }) {
+  return <ScopedDirectory key={orgId} orgId={orgId}/>;
+}
+function ScopedDirectory({ orgId }: { orgId: string }) {
   const [alumni, setAlumni] = useState<Alum[]>([]);
   const [viewerId, setViewerId] = useState<string | null>(null);
   const [form, setForm] = useState({ ...blankForm });
@@ -80,23 +83,30 @@ export default function AlumniClient({ orgId }: { orgId: string }) {
   const [fromCache, setFromCache] = useState(false);
   const [cachedAt, setCachedAt] = useState<string | null>(null);
   const snapshotRef = useRef<AlumniSnapshot | null>(null);
+  const generation = useRef(0);
+  const [denied,setDenied]=useState<401|403|null>(null);
+  const deniedRef=useRef(false);
 
   const load = useCallback(async () => {
+    const version=++generation.current;
+    const current=()=>version===generation.current;
     let hadCache = Boolean(snapshotRef.current);
-    try {
-      const cached = await getFeatureSnapshot<AlumniSnapshot>("alumni", orgId || "_");
-      if (!snapshotRef.current && cached?.data && isAlumniSnapshot(cached.data)) {
-        snapshotRef.current = cached.data;
-        setAlumni(cached.data.alumni);
-        setViewerId(cached.data.viewerId ?? null);
-        setFromCache(true);
-        setCachedAt(cached.cachedAt);
-        setLoading(false);
-        hadCache = true;
+    let cached:FeatureSnapshot<AlumniSnapshot>|null=null;
+    const restoreIfOffline=()=>{
+      if (!current() || deniedRef.current || !cached?.data || !isAlumniSnapshot(cached.data)) return;
+      if (!snapshotRef.current) {
+        snapshotRef.current=cached.data; setAlumni(cached.data.alumni);setViewerId(cached.data.viewerId);
+        setCachedAt(cached.cachedAt);setFromCache(true);setLoading(false);
       }
+      hadCache=true;
+    };
+    try {
+      cached = await getFeatureSnapshot<AlumniSnapshot>("alumni", orgId || "_");
+      if(!navigator.onLine)restoreIfOffline();
     } catch {
       // IndexedDB missing or blocked; live fetch still runs.
     }
+    if(!current())return;
     if (!snapshotRef.current) setLoading(true);
     try {
       const alumniResponse = await fetch(`/api/team/alumni?orgId=${encodeURIComponent(orgId)}`, {
@@ -104,7 +114,10 @@ export default function AlumniClient({ orgId }: { orgId: string }) {
         signal: AbortSignal.timeout(FEATURE_API_TIMEOUT_MS),
       });
       const alumniData: unknown = await alumniResponse.json().catch(() => null);
+      if(!current())return;
       if (alumniResponse.status === 401 || alumniResponse.status === 403) {
+        const owner=cached?.userId ?? snapshotRef.current?.viewerId ?? null;
+        deniedRef.current=true;setDenied(alumniResponse.status);setDiscord(null);setIsAdmin(false);setForm({...blankForm});setWebhookUrl("");setChannelLabel("");setAnnounce("");
         snapshotRef.current = null;
         setAlumni([]);
         setViewerId(null);
@@ -116,6 +129,9 @@ export default function AlumniClient({ orgId }: { orgId: string }) {
             : "Unable to load alumni",
         );
         setLoading(false);
+        await clearAlumniContactSnapshots(orgId,owner).catch(()=>{
+          if(current())setMessage("Access ended. Clear this site’s storage before sharing this device; the downloaded directory could not be removed.");
+        });
         return;
       }
       if (
@@ -124,6 +140,7 @@ export default function AlumniClient({ orgId }: { orgId: string }) {
         typeof alumniData !== "object" ||
         !Array.isArray((alumniData as { alumni?: unknown }).alumni)
       ) {
+        if(alumniResponse.status>=500)restoreIfOffline();
         if (hadCache || snapshotRef.current) {
           setFromCache(true);
           setMessage(staleCopyNotice("Alumni"));
@@ -135,6 +152,7 @@ export default function AlumniClient({ orgId }: { orgId: string }) {
           );
         }
       } else {
+        deniedRef.current=false;setDenied(null);setMessage("");
         const next: AlumniSnapshot = {
           alumni: (alumniData as { alumni: Alum[] }).alumni,
           viewerId: (alumniData as { viewerId?: string | null }).viewerId ?? null,
@@ -144,9 +162,11 @@ export default function AlumniClient({ orgId }: { orgId: string }) {
         setViewerId(next.viewerId);
         setFromCache(false);
         setCachedAt(null);
-        await persistAlumniSnapshot(orgId, next);
+        await persistAlumniSnapshot(orgId, next,current);
       }
     } catch {
+      if(!current())return;
+      restoreIfOffline();
       if (hadCache || snapshotRef.current) {
         setFromCache(true);
         setMessage(staleCopyNotice("Alumni"));
@@ -155,13 +175,17 @@ export default function AlumniClient({ orgId }: { orgId: string }) {
       }
     }
     try {
+      if(!current())return;
+      if(deniedRef.current){setLoading(false);return;}
       const discordResponse = await fetch(`/api/team/discord?orgId=${encodeURIComponent(orgId)}`, {
         cache: "no-store",
         signal: AbortSignal.timeout(FEATURE_API_TIMEOUT_MS),
       });
+      if(!current())return;
       if (discordResponse.ok) {
-        setIsAdmin(true);
-        setDiscord((await discordResponse.json()) as DiscordConfig);
+        const config=await discordResponse.json() as DiscordConfig;
+        if(!current())return;
+        setIsAdmin(true);setDiscord(config);
       } else {
         setIsAdmin(false);
         setDiscord(null);
@@ -169,11 +193,14 @@ export default function AlumniClient({ orgId }: { orgId: string }) {
     } catch {
       // Discord overlay is live-only; keep the alumni directory.
     }
-    setLoading(false);
+    if(current())setLoading(false);
   }, [orgId]);
 
   useEffect(() => {
     void load();
+    const refresh=()=>{if(!document.hidden)void load();};
+    window.addEventListener("online",refresh);document.addEventListener("visibilitychange",refresh);
+    return ()=>{generation.current++;window.removeEventListener("online",refresh);document.removeEventListener("visibilitychange",refresh);};
   }, [load]);
 
   async function addAlum(event: React.FormEvent) {
@@ -184,6 +211,7 @@ export default function AlumniClient({ orgId }: { orgId: string }) {
       body: JSON.stringify({ orgId, ...form }),
     });
     const data = await response.json();
+    if(response.status===401 || response.status===403){await load();if(!deniedRef.current)setMessage(data.error ?? "That change was not allowed.");return;}
     setMessage(response.ok ? "Alum added to the network." : data.error);
     if (response.ok) {
       setForm({ ...blankForm });
@@ -195,6 +223,7 @@ export default function AlumniClient({ orgId }: { orgId: string }) {
     if (!(await askConfirm({ title: "Remove this alum from the network?", body: null, confirmLabel: "Remove alum", tone: "destructive" }))) return;
     const response = await fetch(`/api/team/alumni?orgId=${orgId}&id=${id}`, { method: "DELETE" });
     const data = await response.json();
+    if(response.status===401 || response.status===403){await load();if(!deniedRef.current)setMessage(data.error ?? "That change was not allowed.");return;}
     setMessage(response.ok ? "Removed." : data.error);
     if (response.ok) await load();
   }
@@ -257,7 +286,9 @@ export default function AlumniClient({ orgId }: { orgId: string }) {
       {message && <p role="status" className="telemetry-status">{message}</p>}
       {loading && !snapshotRef.current && <LoadingLines label="Loading alumni network…" />}
 
-      {(!loading || snapshotRef.current) && (
+      {denied===401 ? <a href={`/signin?next=${encodeURIComponent(`/team/alumni?orgId=${orgId}`)}`}>Sign in again</a>
+        : denied===403 ? <button type="button" onClick={()=>void load()}>Check access again</button> : null}
+      {!denied && (!loading || snapshotRef.current) && (
         <section className="admin-grid">
           <form id="alumni-add" className="intel-panel" onSubmit={addAlum}>
             <span className="eyebrow">ADD AN ALUM</span>

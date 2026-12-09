@@ -1,0 +1,32 @@
+import { IDBFactory } from "fake-indexeddb";
+import { afterEach, expect, it, vi } from "vitest";
+import { clearAlumniContactSnapshots, getFeatureSnapshot, putFeatureSnapshot } from "./feature-cache";
+const actor = vi.hoisted(() => ({ id: "scout" as string | null }));
+vi.mock("./identity", () => ({ offlineSnapshotUser: async () => actor.id }));
+afterEach(() => {
+  actor.id = "scout";
+  vi.unstubAllGlobals();
+});
+it("evicts both alumni formats and the default-team alias after denial, not another account, team or feature", async () => {
+  vi.stubGlobal("indexedDB", new IDBFactory());
+  const data = { orgId: "team" };
+  await putFeatureSnapshot("alumni", "team", data);
+  await putFeatureSnapshot("alumni-network", "team", data);
+  await putFeatureSnapshot("alumni-network", "_", data);
+  await putFeatureSnapshot("alumni", "other", { orgId: "other" });
+  await putFeatureSnapshot("todos", "team", data);
+  actor.id = "other-person";
+  await putFeatureSnapshot("alumni", "team", data);
+  actor.id = null;
+  expect(await clearAlumniContactSnapshots("team", "scout")).toBe(3);
+  actor.id = "scout";
+  expect(await getFeatureSnapshot("alumni", "team")).toBeNull();
+  expect(await getFeatureSnapshot("alumni-network", "_")).toBeNull();
+  expect(await getFeatureSnapshot("alumni", "other")).not.toBeNull();
+  expect(await getFeatureSnapshot("todos", "team")).not.toBeNull();
+  actor.id = "other-person";
+  expect(await getFeatureSnapshot("alumni", "team")).not.toBeNull();
+  await putFeatureSnapshot("alumni", "team", { orgId: "stale" }, "", () => false);
+  await putFeatureSnapshot("alumni", "team", { orgId: "wrong-account" }, "", (id) => id === "scout");
+  expect((await getFeatureSnapshot("alumni", "team"))?.data).toEqual(data);
+});
