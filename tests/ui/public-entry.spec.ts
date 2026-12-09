@@ -158,3 +158,90 @@ test("small-screen menu keeps sign-in reachable and a signed-in visitor gets Hom
   await expect(hero.getByRole("link", { name: "Open your team" })).toHaveAttribute("href", "/dashboard");
   await expect(hero.getByRole("link", { name: "Get started" })).toHaveCount(0);
 });
+
+test("a shared team link survives email sign-in and reload without sending its PIN in any URL", async ({ page }) => {
+  await publicApis(page);
+  let verified = false, joins = 0;
+  const outbound: string[] = [];
+  page.on("request", r => { const url = new URL(r.url()); outbound.push(url.pathname + url.search); });
+  await page.route("**/api/auth/get-session", route => route.fulfill({ contentType: "application/json",
+    body: JSON.stringify(verified ? { user: { id: userId, email: "member@example.test", emailVerified: true } } : null) }));
+  await page.route("**/api/auth/email-otp/send-verification-otp", route => route.fulfill({ json: { success: true } }));
+  await page.route("**/api/auth/sign-in/email-otp", route => { verified = true; return route.fulfill({ json: { ok: true } }); });
+  await page.route("**/api/onboarding", route => route.fulfill({ json: { complete: false, accessStatus: "none" } }));
+  await page.route("**/api/teams/join", route => {
+    joins++;
+    expect(route.request().postDataJSON()).toEqual({ teamNumber: 254, pin: "007829", email: "member@example.test" });
+    return route.fulfill({ json: { alreadyMember: true, orgId, teamNumber: 254, orgName: "Circuit Crew" } });
+  });
+  await page.goto("/join-team#team=254&code=007829");
+  await expect(page).toHaveURL(/\/join-team\?resume=[\da-f-]+$/);
+  await page.reload();
+  await page.getByRole("link", { name: "Continue with email" }).click();
+  await expect(page.getByRole("link", { name: "Get started" })).toHaveCount(0);
+  await page.getByRole("textbox", { name: "Email", exact: true }).fill("member@example.test");
+  await page.getByRole("button", { name: "Send code", exact: true }).click();
+  await page.getByRole("textbox", { name: "6-digit sign-in code" }).fill("123456");
+  await expect(page.getByPlaceholder("Six numbers")).toHaveValue("007829");
+  await expect(page.getByPlaceholder("e.g. 6925")).toHaveValue("254");
+  await page.reload(); await expect(page.getByPlaceholder("Six numbers")).toHaveValue("007829");
+  expect(joins).toBe(0);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Open Home" })).toBeVisible();
+  expect(joins).toBe(1);
+  expect(outbound.some(url => url.includes("007829"))).toBe(false);
+  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain("007829");
+});
+
+test("waitlist intent uses one tab stop, both arrows and retains entered details", async ({ page }) => {
+  await publicApis(page); await page.goto("/#waitlist");
+  const group = page.getByRole("radiogroup", { name: "What do you need?" });
+  const setup = group.getByRole("radio", { name: "Set up my team" });
+  const member = group.getByRole("radio", { name: "Already on Vantage" });
+  await page.getByTestId("waitlist-form").getByLabel("Email", { exact: true }).fill("mentor@example.test");
+  await page.keyboard.press("Shift+Tab"); await expect(setup).toBeFocused();
+  await page.keyboard.press("ArrowRight"); await expect(member).toBeChecked(); await expect(member).toBeFocused();
+  await page.keyboard.press("Tab"); await expect(page.getByRole("link",{name:"Join with a team code"})).toBeFocused();
+  await page.keyboard.press("Shift+Tab"); await page.keyboard.press("ArrowLeft");
+  await expect(setup).toBeChecked(); await expect(setup).toBeFocused();
+  await page.keyboard.press("Tab");
+  const email = page.getByTestId("waitlist-form").getByLabel("Email", { exact: true });
+  await expect(email).toBeFocused(); await expect(email).toHaveValue("mentor@example.test");
+  await accessible(page, "#waitlist");
+  await page.route("**/api/waitlist", r => r.fulfill({ json: { ok: true, delivery: "email" } }));
+  const form = page.getByTestId("waitlist-form");
+  await form.getByLabel("FRC team number").fill("254");
+  for (const box of await form.getByRole("checkbox").all()) await box.check();
+  await form.getByRole("button", {name:"Join the waitlist"}).click();
+  await expect(page.getByTestId("waitlist-success")).toContainText("Your request was emailed.");
+  await expect(page.getByTestId("waitlist-success")).not.toContainText("We kept the details");
+});
+
+test("pairing from a signed-out desktop stays on the sign-in task and preserves recovery", async ({ page }) => {
+  await publicApis(page);
+  const next = "/desktop-link?code=ABCD1234";
+  await page.goto(`/signin?next=${encodeURIComponent(next)}`);
+  await expect(page.getByRole("textbox", { name: "Email", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Get started" })).toHaveCount(0);
+  const recovery = page.getByRole("link", { name: /Recover your account/ });
+  expect(new URL((await recovery.getAttribute("href"))!, page.url()).searchParams.get("next")).toBe(next);
+});
+
+test("closed signup keeps a saved profile out of claim, but still lets a platform admin open the form", async ({ page, context }) => {
+  await addSessionCookies(context, [{ name:"vantage-e2e-session",value:"authenticated" },{ name:"vantage-e2e-profile",value:"incomplete" }]);
+  await publicApis(page);
+  let platformAdmin = false;
+  await page.route("**/api/me**", r => r.fulfill({ json: { userId, authenticated: true, platformAdmin, memberships: [] } }));
+  await page.route("**/api/onboarding", r => r.fulfill({ json: {
+    userId, complete:true, currentStep:"complete", accessStatus:"none", preferredTeamNumber:254, workspaceMissing:true,
+    publicSignupOpen:false, teamRequest:null, bannedTeams:[], firstName:"Avery", lastName:"Scout", primaryFocus:"competition",
+  } }));
+  await page.goto("/onboarding?next=%2Fclaim");
+  await expect(page.getByRole("main")).toContainText("No new-team request was sent.");
+  await expect(page.getByRole("main").getByRole("link",{name:"Join the waitlist", exact:true})).toHaveAttribute("href","/#waitlist");
+  await page.goto("/claim");
+  await expect(page.getByRole("heading",{name:"New team registration is closed"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Request this team"})).toHaveCount(0);
+  platformAdmin = true; await page.reload();
+  await expect(page.getByRole("button",{name:"Request this team"})).toBeVisible();
+});

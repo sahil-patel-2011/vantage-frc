@@ -27,6 +27,7 @@ export function PendingPanel({
     teamNumber: state.preferredTeamNumber ?? state.lockedTeamNumber ?? null,
     orgName: state.workspaceOrgName ?? state.lockedOrgName ?? null,
     workspaceMissing: state.workspaceMissing,
+    publicSignupOpen: state.publicSignupOpen === true,
     adult,
     platformAdmin: state.platformAdmin,
     teamRequest: state.teamRequest ?? null,
@@ -86,6 +87,7 @@ export function PendingPanel({
         />
         {plan.primaryAction.kind === "join" ? null : <a className="signin-link" href="/invite">Have an invite?</a>}
         <a className="signin-link" href="/join-team">Have a team code?</a>
+        {!state.publicSignupOpen && plan.kind === "no_team" ? <a className="signin-link" href="/#waitlist">New team? Join the waitlist</a> : null}
         <button type="button" className="signin-link" disabled={busy} onClick={onSignOut}>Sign out</button>
       </div>
     </div>
@@ -137,7 +139,7 @@ function PendingPrimaryAction({
   onCheck,
   onEdit,
 }: {
-  kind: "check" | "edit" | "invite" | "claim" | "join" | "admin";
+  kind: ReturnType<typeof buildOnboardingPendingPlan>["primaryAction"]["kind"];
   label: string;
   checking: boolean;
   orgId: string | null;
@@ -147,6 +149,8 @@ function PendingPrimaryAction({
   onEdit: () => void;
 }) {
   switch (kind) {
+    case "waitlist":
+      return <a className="signin-submit" href="/#waitlist">{label}</a>;
     case "join":
       return <JoinTeamButton orgId={orgId} label={label} />;
     case "check":

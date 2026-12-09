@@ -547,7 +547,7 @@ export function PreferencesForm({
               : lookup.invited
                 ? `You're joining ${lookup.title}.`
                 : lookup.teamNumber
-                  ? "Finishing sends a request"
+                  ? state.publicSignupOpen ? "Finishing sends a request" : "Request to join an existing team"
                   : "Finish without a team"}
           </strong>
           <span>
@@ -558,7 +558,9 @@ export function PreferencesForm({
               : lookup.invited
                 ? " The team invited this email, so finishing puts you straight on it."
                 : lookup.teamNumber
-                ? ` Team ${lookup.teamNumber}'s owners decide who joins. If the team isn't on Vantage yet, the Vantage team reviews it instead.`
+                ? state.publicSignupOpen
+                  ? ` Team ${lookup.teamNumber}'s owners decide who joins. If the team isn't on Vantage yet, the Vantage team reviews it instead.`
+                  : " Existing teams review membership requests. If this team isn’t on Vantage, your profile is saved and you can join the waitlist."
                 : " You are not joining anyone. An invite or a later team-number request still needs that team's approval."}
           </span>
         </p>

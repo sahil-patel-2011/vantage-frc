@@ -2,6 +2,7 @@ import {
   assertLegalAccepted,
   auth,
   claimFrcTeamWorkspace,
+  isPublicSignupOpen,
   recordLegalAcceptance,
 } from "@vantage/core";
 import { withRls } from "@vantage/db";
@@ -67,6 +68,7 @@ export async function POST(request: Request) {
     const requested = await withRls({ userId: session.user.id }, async (client) => {
       const admin = await client.query<{ allowed: boolean }>(`SELECT is_platform_admin() AS allowed`);
       if (admin.rows[0]?.allowed) return null;
+      if (!isPublicSignupOpen()) return { closed: true as const };
       await recordLegalAcceptance(client, session.user.id);
       const profile = await client.query<{ teamRole: string | null; primaryFocus: string | null; crewRole: string | null }>(
         `SELECT team_role AS "teamRole", primary_focus AS "primaryFocus", crew_role AS "crewRole"
@@ -81,6 +83,9 @@ export async function POST(request: Request) {
       return { requestId: id.rows[0]?.id ?? null };
     });
     if (requested) {
+      if ("closed" in requested) return Response.json({
+        code: "public_signup_closed", error: "New team registration is closed. Join the waitlist for access.",
+      }, { status: 403 });
       return Response.json({ requested: true, requestId: requested.requestId, teamNumber }, { status: 202 });
     }
 

@@ -257,7 +257,7 @@ export default function OnboardingClient() {
       }
       // An existing request has its own status screen. A new-team visitor
       // without one can continue the request they began on the signup page.
-      if (requested === "/claim" && data.accessStatus === "none" && !data.teamRequest && !data.bannedTeams?.length) {
+      if (requested === "/claim" && (data.publicSignupOpen || data.platformAdmin) && data.accessStatus === "none" && !data.teamRequest && !data.bannedTeams?.length) {
         window.location.assign(requested);
         return;
       }
@@ -343,6 +343,7 @@ export default function OnboardingClient() {
         accessStatus: state?.accessStatus ?? null,
         knownTeamNumber: state?.preferredTeamNumber ?? null,
         workspaceMissing: state?.workspaceMissing,
+        publicSignupOpen: state?.publicSignupOpen === true,
         teamRequest: state?.teamRequest ?? null,
         adult,
         owner: state?.workspaceRole === "owner",
@@ -617,6 +618,7 @@ export default function OnboardingClient() {
     teamNumber: state?.preferredTeamNumber ?? null,
     orgName: teamName,
     workspaceMissing: state?.workspaceMissing,
+    publicSignupOpen: state?.publicSignupOpen === true,
     adult,
     platformAdmin: state?.platformAdmin,
     teamRequest: state?.teamRequest ?? null,
@@ -639,6 +641,8 @@ export default function OnboardingClient() {
                 ? "Your profile is saved. Check the team number, then ask again."
               : pendingPlan.kind === "banned"
                 ? "Your account is fine. This team can't use Vantage right now."
+              : pendingPlan.primaryAction.kind === "waitlist"
+              ? "Your profile is saved. No new-team request was sent."
               : pendingPlan.primaryAction.kind === "claim"
               ? "Create the team workspace if you are authorized to represent this team."
               : pendingPlan.kind === "platform_admin"

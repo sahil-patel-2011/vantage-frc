@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { getPublicAuthCapabilities } from "@vantage/core";
+import { getPublicAuthCapabilities, isEmailDeliveryConfigured } from "@vantage/core";
 import { isBackupMode } from "@vantage/db/backup-mode";
 import { productForHost } from "../../lib/products/products";
 import SignInClient from "../sign-in/sign-in-client";
@@ -39,7 +39,7 @@ export default async function SignInPage({
 }) {
   const { next, intent } = await searchParams;
   // Backup mode: no database to sign in against, so say so instead of showing a form that fails.
-  if (isBackupMode()) return <BackupModeNotice returning={Boolean(next && next !== "/dashboard")} />;
+  if (isBackupMode()) return <BackupModeNotice returning={Boolean(next && next !== "/dashboard")} waitlistReady={isEmailDeliveryConfigured()} />;
   const status = getPublicAuthCapabilities();
   const scouting = productForHost((await headers()).get("host")) === "scouting";
   return (

@@ -699,6 +699,9 @@ export default function SignInClient({
   // Someone holding an invitation needs the code form and the team's name, nothing else: the
   // password, recovery and waitlist options asked a first-time student to leave the invite.
   const invited = Boolean(inviteToken);
+  const returnUrl = new URL(resolvedNext, "https://vantage.invalid");
+  const resumingHandoff = returnUrl.pathname.replace(/\/$/, "") === "/desktop-link" ||
+    (returnUrl.pathname === "/join-team" && returnUrl.searchParams.has("resume"));
   // Until the invitation is read, a placeholder, so the heading does not change from "a team"
   // to the team's name under the person's eyes.
   const inviteLoading = invited && !invitePreviewSettled && flow.step === "identity";
@@ -739,7 +742,7 @@ export default function SignInClient({
               : flow.channel === "email-2fa" && !flow.codeExpiresAt
                 ? "Request an email code to finish signing in with this account."
               : creating ? "Use the email you want for Vantage. You must be 13 or older; team setup comes after verification."
-              : !invited && flow.step === "identity" && new URL(resolvedNext, "https://vantage.invalid").pathname !== "/join-team"
+              : !invited && flow.step === "identity" && returnUrl.pathname !== "/join-team"
                 ? "Use the email you use with your FRC team." : stepCopy.sub
       }
     >
@@ -844,7 +847,7 @@ export default function SignInClient({
       )}
 
       <div className="signin-footer">
-        {!invited && !creating && flow.step === "identity" && passwordPanel === "closed" ? (
+        {!invited && !creating && !resumingHandoff && flow.step === "identity" && passwordPanel === "closed" ? (
           <p className="signin-new-account">New to Vantage? <a href="/signup">Get started</a></p>
         ) : null}
         {/* A password stays as the way in only when email codes are switched off. */}

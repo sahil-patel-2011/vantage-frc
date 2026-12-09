@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { EntryFrame } from "../../components/entry/entry-frame";
 import { Button, FormRow } from "../../components/ui";
 import { teamJoinInvitePath } from "../../lib/onboarding/entry-journey";
+import { clearJoinPrefill, joinPrefill } from "../../lib/team/join-prefill";
+import { tabStorage } from "../../lib/sign-in/pending-code";
 import {
   joinCodeDigits,
   joinCodeHint,
@@ -33,15 +35,18 @@ export default function JoinTeamClient() {
   const [sessionChecked, setSessionChecked] = useState(false);
   const [sessionFailed, setSessionFailed] = useState(false);
   const [alreadyOn, setAlreadyOn] = useState<TeamJoinMember | null>(null);
+  const [resume, setResume] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
     // Fragments prefill the form without putting a shared code in server URLs.
-    const invitation = new URLSearchParams(window.location.hash.slice(1));
-    const invitedTeam = teamNumberDigits(invitation.get("team") ?? "");
-    const invitedPin = joinCodeDigits(invitation.get("code") ?? "");
-    if (/^[0-9]{1,5}$/.test(invitedTeam) && Number(invitedTeam) > 0 && invitedPin.length === 6) {
-      setTeam(invitedTeam); setPin(invitedPin);
-      window.history.replaceState({}, "", window.location.pathname + window.location.search);
+    const url = new URL(window.location.href);
+    const pending = joinPrefill(url.hash, url.searchParams.get("resume"), tabStorage(), () => crypto.randomUUID());
+    if (pending.answers) { setTeam(pending.answers.team); setPin(pending.answers.pin); }
+    setResume(pending.receipt);
+    if (url.hash || url.searchParams.has("resume") && !pending.receipt) {
+      if (pending.receipt) url.searchParams.set("resume", pending.receipt);
+      else url.searchParams.delete("resume");
+      window.history.replaceState(window.history.state, "", url.pathname + url.search);
     }
     // Shared with the consent banner: one session check per page.
     void probeSessionUser().then((user) => {
@@ -75,6 +80,7 @@ export default function JoinTeamClient() {
       }
       const data = (await response.json()) as Record<string, unknown>;
       const next = teamJoinNextStep(data, { signedIn: Boolean(sessionEmail), validInvitePath: teamJoinInvitePath });
+      if (next.kind !== "error") clearJoinPrefill(tabStorage());
       if (next.kind === "member") {
         setAlreadyOn(next.member);
         return;
@@ -108,8 +114,8 @@ export default function JoinTeamClient() {
   if (!sessionEmail) return (
     <JoinFrame>
       <h1 id="join-team-title">{sessionFailed ? "Couldn’t check your account" : sessionChecked ? "Start with your email" : "Checking your account…"}</h1>
-      <p className="app-muted">{sessionFailed ? "Check your connection and try again. Your team code hasn’t been submitted." : "Verify your email, then enter your team’s six-digit join code."}</p>
-      {sessionFailed ? <Button variant="primary" onClick={() => window.location.reload()}>Try again</Button> : sessionChecked ? <Button as="a" variant="primary" href="/signin?next=%2Fjoin-team">Continue with email</Button> : null}
+      <p className="app-muted">{sessionFailed ? "Check your connection and try again. Your team code hasn’t been submitted." : resume ? "Verify your email in this tab, then confirm the team from your link." : "Verify your email, then enter your team’s six-digit join code."}</p>
+      {sessionFailed ? <Button variant="primary" onClick={() => window.location.reload()}>Try again</Button> : sessionChecked ? <Button as="a" variant="primary" href={`/signin?next=${encodeURIComponent(resume ? `/join-team?resume=${resume}` : "/join-team")}`}>Continue with email</Button> : null}
     </JoinFrame>
   );
   return (

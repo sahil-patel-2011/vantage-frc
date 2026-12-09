@@ -7,7 +7,8 @@ import { resolve } from "node:path";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const web = resolve(root, "apps/web");
 const mode = process.argv.includes("--build") ? "build" : process.argv.includes("--production") ? "start" : "dev";
-const databaseFree = process.argv.includes("--database-free");
+const backup = process.argv.includes("--backup");
+const databaseFree = backup || process.argv.includes("--database-free");
 const origin = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3419";
 const target = new URL(origin);
 if (target.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(target.hostname)
@@ -62,6 +63,7 @@ Object.assign(env, {
   VANTAGE_PUBLIC_SIGNUP: "",
   VANTAGE_PRODUCTION_VERIFIED: "0",
   VANTAGE_LOCAL_ACCEPTANCE_SIGNUP: "0",
+  VANTAGE_BACKUP_MODE: backup ? "1" : "",
 });
 delete env.VERCEL_URL;
 const args = mode === "build" ? ["build"] : [mode, "--hostname", target.hostname, "--port", target.port];

@@ -314,6 +314,9 @@ describe("pending-approval plan", () => {
     expect(student.kind).toBe("no_workspace");
     expect(student.primaryAction).toEqual(adult.primaryAction);
     expect(student.stages[1]?.detail).toMatch(/authorized.*hand it over/i);
+    const closed = buildOnboardingPendingPlan({ publicSignupOpen: false, accessStatus: "none", teamNumber: 9999, orgName: null, adult: false, workspaceMissing: true });
+    expect(closed.primaryAction.kind).toBe("waitlist");
+    expect(closed.notified).toBe("");
   });
 
   it("does not infer a missing workspace or an owner notification from a saved team preference", () => {

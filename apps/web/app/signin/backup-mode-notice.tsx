@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { EntryFrame } from "../../components/entry/entry-frame";
+import { EARLY_ACCESS_HREF } from "../../components/marketing/launch-availability";
 import { Button } from "../../components/ui";
 import { bannerLinks, readSheetCopies, type CachedCopy } from "../../lib/outage/sheet-copies";
 import "../join-team/join-team.css";
@@ -23,7 +24,7 @@ function storage(): Storage | null {
  * the team's spreadsheet copy, the one this device remembered while Vantage worked
  * (lib/outage/sheet-copies.ts). Every page that needs data lands here.
  */
-export function BackupModeNotice({ returning }: { returning: boolean }) {
+export function BackupModeNotice({ returning, waitlistReady }: { returning: boolean; waitlistReady: boolean }) {
   const [links, setLinks] = useState<Link[]>([]);
 
   useEffect(() => {
@@ -39,8 +40,7 @@ export function BackupModeNotice({ returning }: { returning: boolean }) {
         </p>
         <h1 id="backup-notice-title">Vantage is running from its backup</h1>
         <p className="app-muted">
-          The team server is offline for now, so sign-in is paused{returning ? " and that page will open again once it is back" : ""}.
-          If your team connected a spreadsheet, its saved copy is still available.
+          The team server is offline for now, so sign-in is paused. {returning ? "Try your original link again when sign-in returns." : ""}
         </p>
         {links.length ? (
           <div className="backup-notice-links">
@@ -53,16 +53,16 @@ export function BackupModeNotice({ returning }: { returning: boolean }) {
           </div>
         ) : (
           <p className="backup-notice-hint">
-            Looking for your team’s data? Its Google Sheets copy is in Google Drive; your team owner can share it.
+            No spreadsheet link was found on this device. Ask your team owner whether a copy is available.
           </p>
         )}
         <ul className="backup-notice-facts">
           <li>Scouting entries already saved on a phone stay on it and send when Vantage is back.</li>
-          <li>New teams can still join the waitlist.</li>
+          <li>{waitlistReady ? "New teams can still join the waitlist." : "The waitlist form is paused. You can email vantagefrc@gmail.com about team access."}</li>
         </ul>
         <p>
-          <Button as="a" variant={links.length ? "secondary" : "primary"} href="/#waitlist">
-            Join the waitlist
+          <Button as="a" variant={links.length ? "secondary" : "primary"} href={waitlistReady ? "/#waitlist" : EARLY_ACCESS_HREF}>
+            {waitlistReady ? "Join the waitlist" : "Email Vantage about access"}
           </Button>
         </p>
         <p className="join-team-alternative">

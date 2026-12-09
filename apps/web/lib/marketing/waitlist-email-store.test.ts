@@ -39,9 +39,19 @@ describe("backup-mode waitlist", () => {
     vi.stubEnv("CI", "");
     vi.stubEnv("E2E_AUTH_FIXTURE", "");
     vi.stubEnv("VANTAGE_BACKUP_MODE", "1");
+    vi.stubEnv("AUTH_EMAIL_FROM", "Vantage <access@example.test>");
+    vi.stubEnv("RESEND_API_KEY", "unit-test-only");
     vi.stubEnv("MARKETING_DATABASE_URL", "postgresql://vantage_marketing:secret@db.example.neon.tech/vantage");
     expect(waitlistBackend()).toBe("email");
     expect(createWaitlistStore()).toBeInstanceOf(EmailedWaitlistStore);
+  });
+
+  it("reports unavailable during an outage without mail, even if an old database URL exists", () => {
+    vi.stubEnv("VANTAGE_BACKUP_MODE", "1");
+    for (const key of ["RESEND_API_KEY","RESEND_KEY","GMAIL_SMTP_USER","GMAIL_USER","SMTP_USER","SMTP_USERNAME"]) vi.stubEnv(key, "");
+    vi.stubEnv("MARKETING_DATABASE_URL", "postgresql://unused.invalid/never-connected");
+    expect(waitlistBackend()).toBe("unavailable");
+    expect(() => createWaitlistStore()).toThrow();
   });
 
   it("only adds: listing, marking and removing need the database", async () => {

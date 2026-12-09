@@ -37,6 +37,7 @@ const PHONE_ERROR = "That doesn't look like a phone number. Try +1 202 555 0123.
 
 type WaitlistResponse = {
   ok?: boolean;
+  delivery?: "email";
   status?: string;
   message?: string;
 };
@@ -125,10 +126,11 @@ export function WaitlistForm({
 
   // What was sent, repeated back on success so a typo in the address is visible.
   const [recorded, setRecorded] = useState<{ email: string; team: string } | null>(null);
+  const [emailed, setEmailed] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (state === "sending") return;
+    if (state === "sending" || intent !== "setup") return;
     const formElement = event.currentTarget;
     const fields = new FormData(formElement);
     const nextErrors: FieldErrors = {};
@@ -187,6 +189,7 @@ export function WaitlistForm({
       }
       const joined = { email: String(form.get("email") ?? "").trim(), team: String(form.get("teamNumber") ?? "").trim() };
       setRecorded(joined);
+      setEmailed(result.delivery === "email");
       rememberWaitlistJoined(joined);
       setState("success");
       setMessage("You're on the list. We'll email you when your team is set up.");
@@ -223,10 +226,10 @@ export function WaitlistForm({
         data-testid="waitlist-success"
       >
         <h3 ref={successRef} tabIndex={-1}>
-          You’re on the list.
+          {emailed ? "Your request was emailed." : "You’re on the list."}
         </h3>
-        <p>{joinedCopy.body}</p>
-        <p className="waitlist-aside">{joinedCopy.kept}</p>
+        <p>{emailed ? `We sent the request for team ${recorded?.team} to the Vantage team by email. You don’t need to submit it again.` : joinedCopy.body}</p>
+        {!emailed && <p className="waitlist-aside">{joinedCopy.kept}</p>}
         {/* Said to everyone, so the form never reveals which teams already use Vantage. Second, and
             short: the outcome comes first, and a mentor whose team is already here still sees it. */}
         <p className="waitlist-aside waitlist-aside-box">
@@ -234,35 +237,6 @@ export function WaitlistForm({
           Skip the wait: ask its owner or a mentor to invite {recorded?.email ?? "your email"}, then{" "}
           <a href="/signin">sign in</a>.
         </p>
-      </div>
-    );
-  }
-
-  const choice = (
-    <div className="waitlist-intent" role="radiogroup" aria-label="What do you need?">
-      <button type="button" role="radio" aria-checked={intent === "setup"} onClick={() => setIntent("setup")}>
-        Set up my team
-      </button>
-      <button type="button" role="radio" aria-checked={intent === "member"} onClick={() => setIntent("member")}>
-        Already on Vantage
-      </button>
-    </div>
-  );
-
-  if (intent === "member") {
-    return (
-      <div className={`waitlist-form soft-waitlist-form ${compact ? "compact-form" : ""}`} data-testid="waitlist-member">
-        {choice}
-        <div className="waitlist-member-note" role="status">
-          <h3>Ask your team for an invite</h3>
-          <p>
-            Ask your team&rsquo;s owner or a mentor to invite the email you want to use. The invite email has a link,
-            and that link is all you need. No waitlist.
-          </p>
-          <a className="button secondary" href="/signin">
-            I have an invite: sign in
-          </a>
-        </div>
       </div>
     );
   }
@@ -281,11 +255,23 @@ export function WaitlistForm({
           setFieldErrors((current) => ({ ...current, [name]: undefined }));
         }
       }}
-      aria-label="Join the Vantage waitlist"
-      data-testid="waitlist-form"
+      aria-label={intent === "member" ? "Join an existing team" : "Join the Vantage waitlist"}
+      data-testid={intent === "member" ? "waitlist-member" : "waitlist-form"}
       noValidate
     >
-      {choice}
+      <div className="waitlist-intent" role="radiogroup" aria-label="What do you need?">
+        {(["setup", "member"] as const).map(value => <label key={value}>
+          <input type="radio" name={`${prefix}-intent`} value={value} checked={intent === value}
+            disabled={!interactive || state === "sending"} onChange={() => setIntent(value)}/>
+          {value === "setup" ? "Set up my team" : "Already on Vantage"}
+        </label>)}
+      </div>
+      {intent === "member" ? <div className="waitlist-member-note" role="status">
+        <h3>Ask your team for an invite</h3>
+        <p>Open the invitation sent to your email, or use the join code from your team lead. No waitlist.</p>
+        <a className="button secondary" href="/join-team">Join with a team code</a>
+        <a href="/signin">Sign in to your account</a>
+      </div> : <>
       <div className="field">
         <label htmlFor={`${prefix}-email`}>Email</label>
         <input
@@ -419,6 +405,7 @@ export function WaitlistForm({
       <button className="button primary" type="submit" disabled={!interactive || state === "sending"}>
         {!interactive ? "Preparing form…" : state === "sending" ? "Joining…" : "Join the waitlist"}
       </button>
+      </>}
     </form>
   );
 }
