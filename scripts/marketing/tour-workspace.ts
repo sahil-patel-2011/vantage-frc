@@ -56,7 +56,7 @@ const schema = {id:"e5000000-0000-4000-8000-000000000005",orgId:tourOrg,type:"ma
 const selection = [[1771,"first","5–3–0"],[4188,"first","5–3–0"],[4509,"second","2–6–0"],[6925,"second","2–6–0"],[1261,"watch","8–0–0"],[2974,"watch","8–0–0"]] as const;
 const picks = selection.map(([n,tier],i)=>({teamKey:`frc${n}`,teamNumber:n,nickname:null,rank:i+1,tier,notes:null}));
 
-export async function tourWorkspace(page: Page, origin: string) {
+export async function tourWorkspace(page: Page, origin: string, options: {taskWidget?: () => Record<string, unknown>} = {}) {
   if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) throw new Error("Use a dedicated local preview.");
   let board = boards[0]!;
   await page.context().addCookies([{name:"vantage-e2e-session",value:"authenticated",httpOnly:true,url:origin}]);
@@ -78,7 +78,8 @@ export async function tourWorkspace(page: Page, origin: string) {
           if(body.action!=="activate") return route.fulfill({status:405});
           board=boards.find(b=>b.id===body.id) ?? board; return json(board);
         }
-        return json({role:"owner",boards,active:board,widgets,context:{eventName,tbaConfigured:true,hasScoutingSchemas:true}});
+        const currentWidgets = options.taskWidget ? {...widgets, team_todos: live("team_todos", options.taskWidget())} : widgets;
+        return json({role:"owner",boards,active:board,widgets:currentWidgets,context:{eventName,tbaConfigured:true,hasScoutingSchemas:true}});
       }
       case "/api/scouting/bootstrap": return json({eventKey,eventName,schemas:[schema],assignments:[],recentEntries:[],scouted:[],
         scoutIdentity:{userId,displayName:"Alex"},matches:[{matchKey:match.key,compLevel:"qm",matchNumber:match.number,

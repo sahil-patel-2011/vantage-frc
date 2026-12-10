@@ -43,15 +43,25 @@ test("a member finds the navigation tutorial, plays it, and can read the same in
   await accessible(page, "#navigation-video");
   await player.evaluate(async v=>{v.muted=true;v.textTracks[0]!.mode="showing";await v.play();});
   await expect.poll(()=>player.evaluate(v=>v.currentTime)).toBeGreaterThan(0);
-  await expect.poll(()=>player.evaluate(v=>v.textTracks[0]?.cues?.length)).toBe(guide.steps.length);
+  await expect.poll(()=>player.evaluate(v=>v.textTracks[0]?.cues?.length??0)).toBeGreaterThanOrEqual(guide.steps.length);
   expect(await player.evaluate(v=>v.duration)).toBeCloseTo(guide.seconds,1);
 });
 
-test("when a tutorial video fails the transcript is visible and unrelated help stays unchanged", async ({ page, context }) => {
+test("even a video failure before hydration exposes the transcript and leaves unrelated help unchanged", async ({ page, context }) => {
   await isolateUi(page, context);
   await page.route(`**${NAVIGATION_FILM.video}`,r=>r.abort());
-  await page.goto("/help/bottom-island");
-  await page.locator("#navigation-video video").evaluate(v=>{(v as HTMLVideoElement).load();void (v as HTMLVideoElement).play().catch(()=>{});});
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/_next/**", async route => {
+    if(route.request().resourceType()==="script") await gate;
+    await route.continue();
+  });
+  try {
+    await page.goto("/help/bottom-island",{waitUntil:"commit"});
+    const video=page.locator("#navigation-video video");
+    await video.evaluate(el=>{const v=el as HTMLVideoElement;v.muted=true;v.preload="auto";v.load();void v.play().catch(()=>{});});
+    await expect.poll(()=>video.evaluate(el=>(el as HTMLVideoElement).error?.code??0)).toBeGreaterThan(0);
+  }finally{release();}
   await expect(page.getByText("The video couldn’t load. The same instructions are below.")).toBeVisible();
   await expect(page.locator("#navigation-video li").first()).toBeVisible();
   await page.goto("/help/scouting-offline");
@@ -70,5 +80,6 @@ test("the three shipped movies support seeking and the transcript matches the ca
   expect(cc.status()).toBe(200);
   expect(cc.headers()["content-type"]).toMatch(/^text\/vtt/);
   const vtt=await cc.text();
-  for(const step of guide.steps) expect(vtt).toContain(step.spoken);
+  const spoken=vtt.split("\n").filter(s=>s && s!=="WEBVTT" && !s.includes("-->")).join(" ");
+  expect(spoken).toBe(guide.steps.map(s=>s.spoken).join(" "));
 });

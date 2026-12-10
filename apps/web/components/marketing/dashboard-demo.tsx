@@ -63,14 +63,14 @@ export function DashboardDemo() {
     <div className="demo-screen" ref={frame}>
       <picture><source media="(max-width:640px)" srcSet={HOME_FILM.phonePoster} width="576" height="1024"/>
         <img src={HOME_FILM.poster} width="1280" height="720" fetchPriority="high"
-          alt="Field crew board on Vantage Home, with the next match and pit tasks. The film switches to the Shop night board."/>
+          alt="The full Vantage workspace on the Field crew board. The recording switches to Shop night, opens All tasks and scrolls the checklist."/>
       </picture>
       <video ref={video} muted playsInline preload="none" aria-hidden="true" tabIndex={-1}
         data-show={hasFrame && phase !== "unavailable"} onPlaying={() => {setHasFrame(true);setPhase("playing");}}
         onPause={e=>{const el=e.currentTarget; if (el.paused && !el.error && !el.ended && el.currentSrc) setPhase(old=>old==="unavailable" ? old : "paused");}}
         onEnded={()=>setPhase("ended")} onError={()=>{setHasFrame(false);setPhase("unavailable");}} />
     </div>
-    <figcaption><div><strong>One dashboard. Two jobs.</strong><span>Field crew shows the match forecast; Shop night brings tasks and the calendar to the top. Recorded in a practice workspace.</span></div>
+    <figcaption><div><strong>From the matchup to the pit checklist</strong><span>Watch a board switch, open All tasks and follow the work down the list. Recorded in a practice workspace.</span></div>
     </figcaption>
   </figure>;
 }
