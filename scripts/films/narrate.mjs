@@ -3,7 +3,8 @@ import { mkdirSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { films } from "./story.mjs";
 
-const out = resolve(process.argv[2] || "brag-output");
+if (!process.argv[2]) throw Error("Specify a new output directory; keep the previous voice tracks intact.");
+const out = resolve(process.argv[2]);
 for (const film of [films.promo, films.tutorial]) {
   const dir = join(out, film.dir, "composition/assets");
   mkdirSync(dir, { recursive: true });

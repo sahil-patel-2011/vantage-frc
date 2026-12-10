@@ -1,6 +1,6 @@
 # Dashboard product tour
 
-The [public homepage](../../apps/web/app/page.tsx) opens with a 15-second silent film of a member switching Home from **Field crew** to **Shop night**, with separate desktop and phone framing. The five chapters below it show the same product a signed-in team uses: Quick scout, the match forecast, a pick list, the team calendar and Onshape setup. No live team session is embedded in the public page.
+The [public homepage](../../apps/web/app/page.tsx) opens with a 25-second silent recording: switch from **Field crew** to **Shop night**, open All tasks, and scroll the pit checklist. The desktop take shows the complete macOS Vantage window; the phone take shows the complete mobile viewport. The five chapters below it show Quick scout, the match forecast, a pick list, the team calendar and Onshape setup. No live team session is embedded in the public page.
 
 ## What the visitor is seeing
 - The station assignments and match lineups are based on [2026 GRITS, qualification 32](https://www.thebluealliance.com/match/2026gagr_qm32). The scouting coverage, saved boards, meetings and task names are practice examples, not records of the teams shown.
@@ -27,6 +27,6 @@ PLAYWRIGHT_BASE_URL=http://127.0.0.1:3456 node --import tsx scripts/marketing/ca
 VANTAGE_UI_ATTACH_PORT=3456 npm run test:ui -- tests/ui/field-workspace.spec.ts tests/ui/dashboard-product-tour.spec.ts tests/ui/marketing-pages.spec.ts
 ```
 
-The capture script drives the real routes against local browser fixtures, rejects non-loopback origins and captures both phone and desktop compositions. Check the framing and intrinsic image dimensions in `product-capture.tsx` when a product screen changes. Browser fixture checks exercise the UI, not live data persistence, live TBA requests or a team's account.
+The portable capture script drives the real routes against local browser fixtures, rejects non-loopback origins, and captures the entire desktop or phone viewport. No screenshot is cropped to a card. Native desktop captures can also be generated with `live-capture.ts --gallery` as described in the film instructions. Browser fixture checks exercise the UI, not live data persistence, live TBA requests or a team's account.
 
-The command above refreshes the chapter stills and original board recordings. To update the edited homepage films or the narrated Help tutorial, use the [film production instructions](../../scripts/films/README.md).
+The command above refreshes the chapter stills. To update the homepage recordings or the narrated Help tutorial, use the [film production instructions](../../scripts/films/README.md).

@@ -1,10 +1,10 @@
 {
   "title": "Find your way around Vantage",
-  "seconds": 24,
+  "seconds": 40,
   "steps": [
-    { "start": 0, "heading": "Start on Home.", "spoken": "Start on Home. On a computer, your workspaces are in the sidebar." },
-    { "start": 5.5, "heading": "On your phone.", "spoken": "On a phone, use the bottom bar. For more tools, open the menu at the top." },
-    { "start": 11, "heading": "Search for Calendar.", "spoken": "Type calendar in search, then choose the team calendar from the results." },
-    { "start": 17.5, "heading": "Back to Home.", "spoken": "Your team schedule opens. To get back to your dashboard, select Home." }
+    { "start": 0, "heading": "Find a workspace", "spoken": "Start with the sidebar. Home is your dashboard. Competition, Team, Build and Business group the tools by job. If Tasks is pinned, you can go there directly." },
+    { "start": 10, "heading": "Inspect a task", "spoken": "The list continues below the fold. Scroll to the gripper check and open Details to see its assignment and status. Close it to keep browsing." },
+    { "start": 20, "heading": "Find Calendar", "spoken": "If a tool isn't pinned, use Search or ask AI. Type calendar and choose the Team result. In the calendar, List shows the agenda in time order." },
+    { "start": 32, "heading": "Return to Home", "spoken": "Home takes you back to your saved board. On a phone, find your workspaces in the bottom bar and search in the top menu." }
   ]
 }
