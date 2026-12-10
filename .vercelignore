@@ -30,6 +30,8 @@ dist
 /out
 /apps/desktop/release
 /apps/*/out
+/brag-output
+/brag-output-*
 
 # Version control and local tooling
 /.git

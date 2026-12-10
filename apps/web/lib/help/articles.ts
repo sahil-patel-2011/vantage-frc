@@ -116,6 +116,7 @@ export type HelpArticle = {
   keywords: string[];
   /** Deep link into the live product surface this article is about. */
   relatedHref: string;
+  videoGuide?: "navigation";
   sections: HelpSection[];
 };
 
@@ -228,6 +229,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "bottom-island",
     slug: "bottom-island",
     title: "The five places, and your pins",
+    videoGuide: "navigation",
     summary:
       `Home, Competition, Team, Build and Business are the sidebar on a computer and the bottom bar on a phone. Pin up to ${PIN_LIMIT} tools as shortcuts.`,
     category: "getting-started",
@@ -243,6 +245,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "shortcuts",
       "customize island",
       "personal navigation",
+      "navigation tutorial",
+      "navigation video",
+      "find your way around",
+      "search for calendar",
     ],
     relatedHref: "/dashboard?island=1",
     sections: [

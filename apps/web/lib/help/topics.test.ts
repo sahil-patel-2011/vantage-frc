@@ -38,6 +38,7 @@ describe("Help center topics", () => {
   it("search waits for two letters, then finds by the words people type", () => {
     expect(searchHelpCenter("s")).toEqual([]);
     expect(searchHelpCenter("bottom bar")[0]?.slug).toBe("bottom-island");
+    expect(searchHelpCenter("navigation tutorial")[0]?.videoGuide).toBe("navigation");
     expect(searchHelpCenter("offline scouting")[0]?.slug).toBe("scouting-offline");
   });
 

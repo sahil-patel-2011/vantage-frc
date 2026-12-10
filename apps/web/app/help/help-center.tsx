@@ -10,7 +10,6 @@ import {
   helpArticleHref,
   helpTopicArticles,
   helpTopicFor,
-  isHelpTopicId,
   popularHelpArticles,
   searchHelpCenter,
   type HelpArticle,
@@ -25,6 +24,7 @@ function ArticleRow({ article, showTopic }: { article: HelpArticle; showTopic: b
       <a className="hc-article" href={helpArticleHref(article.slug)}>
         <span className="hc-article-copy">
           <strong>{article.title}</strong>
+          {article.videoGuide && <small>Includes a navigation video</small>}
           <span>{article.summary}</span>
           {showTopic ? <small>{helpTopicFor(article).label}</small> : null}
         </span>
@@ -53,19 +53,23 @@ function writeAddress(next: { q?: string; topic?: HelpTopicId | null }) {
  * manual as you type; seven topics as cards; popular articles, or the chosen topic's articles;
  * and "Still need help?" at the bottom (support, feedback, the tour, what's new).
  */
-export default function HelpCenter() {
-  const [query, setQuery] = useState("");
-  const [topic, setTopic] = useState<HelpTopicId | null>(null);
-  const [orgId, setOrgId] = useState<string | null>(null);
+export default function HelpCenter({initialQuery, initialTopic, orgId}: {
+  initialQuery: string; initialTopic: HelpTopicId | null; orgId: string | null;
+}) {
+  const [query, setQuery] = useState(initialQuery);
+  const [topic, setTopic] = useState<HelpTopicId | null>(initialTopic);
+  const searchRef = useRef<HTMLInputElement>(null);
   const listHeadingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    setQuery(params.get("q") ?? "");
-    const requested = params.get("topic");
-    setTopic(isHelpTopicId(requested) ? requested : null);
-    setOrgId(params.get("orgId"));
-  }, []);
+    // The input is usable before hydration. Adopt text already typed into the
+    // server HTML instead of showing the unfiltered list below a filled field.
+    const entered = searchRef.current?.value;
+    if (entered !== undefined && entered !== initialQuery) {
+      setQuery(entered);
+      writeAddress({q:entered});
+    }
+  }, [initialQuery]);
 
   const results = useMemo(() => searchHelpCenter(query), [query]);
   const searching = query.trim().length >= 2;
@@ -90,7 +94,8 @@ export default function HelpCenter() {
           <input
             id="help-search-input"
             type="search"
-            value={query}
+            ref={searchRef}
+            defaultValue={initialQuery}
             placeholder="Search the manual"
             autoComplete="off"
             enterKeyHint="search"
@@ -107,7 +112,10 @@ export default function HelpCenter() {
               onClick={() => {
                 setQuery("");
                 writeAddress({ q: "" });
-                document.getElementById("help-search-input")?.focus();
+                if (searchRef.current) {
+                  searchRef.current.value = "";
+                  searchRef.current.focus();
+                }
               }}
             >
               <Icon name="x" />

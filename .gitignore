@@ -44,3 +44,8 @@ scripts/migration-failures.log
 /core
 /apps/web/core
 /apps/desktop/core
+
+# Local editable film projects and the owner's share kit. Only the optimized
+# in-app copies in apps/web/public/films are part of the application.
+/brag-output/
+/brag-output-*/

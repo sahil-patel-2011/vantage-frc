@@ -23,6 +23,8 @@ export default tseslint.config(
       "**/release/**",
       "playwright-report/**",
       "test-results/**",
+      "brag-output/**",
+      "brag-output-*/**",
       // Agent worktrees are full duplicate checkouts living inside this repo.
       // Left in, each one adds a second tsconfig at a second root, and
       // typescript-eslint refuses the whole run with "multiple candidate

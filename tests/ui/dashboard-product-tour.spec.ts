@@ -36,7 +36,7 @@ test("the pinned product screen tracks chapters in both directions and keeps nor
 
 for(const width of [320,390,1280]) test(`at ${width}px reduced motion keeps real pictures beside their chapters without autoplay`,async({page},info)=>{
   await page.setViewportSize({width,height:840}); await page.emulateMedia({reducedMotion:"reduce"});
-  const videos:string[]=[]; page.on("request",r=>{if(r.url().endsWith(".webm"))videos.push(r.url());});
+  const videos:string[]=[]; page.on("request",r=>{if(r.url().endsWith(".mp4"))videos.push(r.url());});
   await publicPage(page); await page.goto("/");
   const demo = page.getByRole("figure",{name:"Dashboard walkthrough"});
   await expect(demo.getByRole("button",{name:"Play demo"})).toBeVisible();
@@ -60,7 +60,7 @@ for(const width of [320,390,1280]) test(`at ${width}px reduced motion keeps real
   await expect(demo.getByRole("button",{name:"Pause demo"})).toBeVisible();
   await demo.getByRole("button",{name:"Pause demo"}).click();
   await expect(demo.getByRole("button",{name:"Resume demo"})).toBeVisible();
-  expect(videos[0]).toContain(width<641?"boards-phone.webm":"boards.webm");
+  expect(videos[0]).toContain(width<641?"field-to-shop-phone.mp4":"field-to-shop.mp4");
 });
 
 test("without JavaScript the dashboard poster, all five screens and deep links are still readable",async({browser})=>{
@@ -83,7 +83,7 @@ test("the dashboard film pauses offscreen and a failed download leaves a real re
   await expect(demo.getByRole("button",{name:"Pause demo"})).toBeVisible();
   await page.locator("#trust").evaluate(el=>el.scrollIntoView({behavior:"instant"}));
   await expect.poll(()=>player.evaluate(el=>el.paused)).toBe(true);
-  await page.route("**/product-tour/*.webm",route=>route.abort());
+  await page.route("**/films/*.mp4",route=>route.abort());
   await page.reload(); await demo.scrollIntoViewIfNeeded();
   await expect.poll(()=>player.evaluate(el=>el.error!==null)).toBe(true);
   await expect(demo.locator("video")).toHaveAttribute("data-show","false");

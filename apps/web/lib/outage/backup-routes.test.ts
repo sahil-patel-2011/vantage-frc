@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { backupModeRoute } from "./backup-routes";
+import { PUBLIC_PRODUCT_FILM_FILES } from "../product-films";
 
 describe("backup mode routes", () => {
   it("keeps the public site, legal pages and the sign-in notice", () => {
@@ -9,6 +10,8 @@ describe("backup mode routes", () => {
   });
 
   it("keeps static files and Next's own assets", () => {
+    for (const path of PUBLIC_PRODUCT_FILM_FILES) expect(backupModeRoute(path)).toBe("pass");
+    for (const path of ["/films/private.mp4", "/films/private.vtt"]) expect(backupModeRoute(path)).toBe("notice");
     for (const path of ["/_next/static/chunks/app.js", "/brand/logo.svg", "/manifest.webmanifest", "/robots.txt", "/sitemap.xml", "/sw.js", "/team-setup.ps1", "/vantage-ai-bridge.mjs", "/product-tour/boards.webm", "/product-tour/boards-phone.webm"]) {
       expect(backupModeRoute(path)).toBe("pass");
     }

@@ -23,6 +23,7 @@ import { noteDatabaseFailure } from "./lib/outage/note";
 import { readOnboardingGate } from "./lib/auth/onboarding-gate-cache";
 import { backupModeRoute } from "./lib/outage/backup-routes";
 import { SIGNED_OUT_MESSAGE } from "./lib/security/signed-out";
+import { PUBLIC_PRODUCT_FILM_FILES } from "./lib/product-films";
 
 const PUBLIC_PAGES = new Set([
   "/",
@@ -52,6 +53,7 @@ const PUBLIC_PAGES = new Set([
   "/team-setup.ps1",
   "/product-tour/boards.webm",
   "/product-tour/boards-phone.webm",
+  ...PUBLIC_PRODUCT_FILM_FILES,
   // The Claude Code connector (/team/ai-bridge step 2), fetched on the computer that runs it.
   "/vantage-ai-bridge.mjs",
 ]);

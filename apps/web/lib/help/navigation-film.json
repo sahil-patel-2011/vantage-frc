@@ -1,0 +1,10 @@
+{
+  "title": "Find your way around Vantage",
+  "seconds": 24,
+  "steps": [
+    { "start": 0, "heading": "Start on Home.", "spoken": "Start on Home. On a computer, your workspaces are in the sidebar." },
+    { "start": 5.5, "heading": "On your phone.", "spoken": "On a phone, use the bottom bar. For more tools, open the menu at the top." },
+    { "start": 11, "heading": "Search for Calendar.", "spoken": "Type calendar in search, then choose the team calendar from the results." },
+    { "start": 17.5, "heading": "Back to Home.", "spoken": "Your team schedule opens. To get back to your dashboard, select Home." }
+  ]
+}
