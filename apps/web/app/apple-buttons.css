@@ -7,7 +7,7 @@
  *   Plain   (ghost)     the tinted label alone.
  *   Red     (danger)    filled red, kept for the confirm step.
  *
- * Every one is a capsule at 15px semibold, answers a press at once (no 300ms wait, no text
+ * Controls share the field corner radius and answer a press at once (no 300ms wait, no text
  * selection on a long press), and looks plainly disabled when it is.
  *
  * The tinted label is the accent mixed a fifth of the way toward the ink: Apple's blue on Apple's
@@ -16,6 +16,7 @@
  */
 
 body.has-app-shell {
+  --radius-control: 10px;
   --button-fill: color-mix(in srgb, var(--ink) 6%, var(--surface));
   --button-fill-hover: color-mix(in srgb, var(--ink) 10%, var(--surface));
   --button-label: color-mix(in srgb, var(--accent) 78%, var(--ink));
@@ -27,13 +28,12 @@ html[data-theme="dark"] body.has-app-shell {
 
 /* ── Shape, type and touch ───────────────────────────────────────────── */
 
-/* !important on the corner alone: older page rules (.dash-home .app-button:not(...), five
-   classes deep) still set their own, and a capsule is the one shape every button has. */
+/* Older page rules are five classes deep; the shared control token owns the corner. */
 body.has-app-shell :is(.app-button, .soft-btn, .primary-action) {
-  border-radius: 999px !important;
-  padding-inline: 18px;
-  font: 600 15px/1.25 var(--font-sans);
-  letter-spacing: -0.01em;
+  border-radius: var(--radius-control) !important;
+  padding-inline: 16px;
+  font: 550 15px/1.3 var(--font-sans);
+  letter-spacing: normal;
   box-shadow: none;
   touch-action: manipulation;
   -webkit-user-select: none;

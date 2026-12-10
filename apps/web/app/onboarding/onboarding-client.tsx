@@ -687,13 +687,13 @@ export default function OnboardingClient() {
                 ...GENERIC_STEP_HEADERS[setupStep],
               }
             : {
-                eyebrow: "WELCOME TO VANTAGE",
-                title: "Make Vantage work for you.",
-                sub: "A few questions. Your team still has to let you in before anything is shared.",
+                eyebrow: "",
+                title: "Set up your team profile",
+                sub: "Tell your team who you are. Nothing is shared until the team lets you in.",
               };
   return (
     <EntryFrame className="onboarding-page onboarding-flow-page" label="Team setup"
-      heading={teamName ?? "Make yourself at home."} description="Your profile and team settings carry across the devices you use with Vantage."
+      heading={teamName ?? "Your team profile"} description="Your profile and team settings carry across the devices you use with Vantage."
       progress={setupStep ? <>
         <ol aria-label="Onboarding progress">{stepMeta.map((item, index) => (
           <li key={item.id} aria-current={item.phase === "current" ? "step" : undefined}>

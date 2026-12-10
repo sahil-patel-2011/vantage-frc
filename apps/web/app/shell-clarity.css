@@ -62,10 +62,8 @@ body.has-app-shell .product-hub-panel {
 .account-workspace:has(> .account-personal > [aria-busy="true"]) > .account-directory {
   display: none;
 }
-/* One entrance, not three (A6-25). The whole page rose 6-8px (module-page, dash-home), then each
-   card played card-arrive as its data landed, then list rows eased in: on a slow link the screen
-   kept moving for seconds. Cards and rows keep theirs; the page itself just appears. The page
-   rise also used fill-mode `both`, which left a transform on <main> for good. */
+/* Pages, cards and arriving data stay still. Movement is reserved for an
+   explicit interaction, such as opening a menu or placing a widget. */
 body.has-app-shell :is(.module-page, .dash-home) {
   animation: none;
 }

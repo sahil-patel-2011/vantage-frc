@@ -119,7 +119,7 @@ function EventBoardPreview({
             {matchLabel(next.compLevel, next.matchNumber)}
             {untilLabel(next.scheduledTime, now) ? <small> {untilLabel(next.scheduledTime, now)}</small> : null}
           </strong>
-          {sides.ourColor ? <p className={`ebp-band is-${sides.ourColor}`}>WE ARE {sides.ourColor.toUpperCase()}</p> : null}
+          {sides.ourColor ? <p className={`ebp-band is-${sides.ourColor}`}>{sides.ourColor === "red" ? "Red" : "Blue"} bumpers</p> : null}
           <p className="ebp-line">
             {sides.ourColor
               ? `With ${sides.partners.join(" · ") || "—"}  vs  ${sides.opponents.join(" · ") || "—"}`

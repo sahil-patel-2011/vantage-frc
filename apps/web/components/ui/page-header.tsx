@@ -13,15 +13,17 @@ type PageHeaderProps = {
   className?: string;
 };
 
-/**
- * Shared page chrome: breadcrumbs, title, and the page toolbar on the right.
- *
- * DEPRECATED 2026-10-26: showing the first two children and filing the rest
- * under "Page options" without a primary / quiet / More split. Children now
- * go through PageToolbar.
- */
+/** The heading supplies the current place. Only trim a plain-text copy of it;
+ * a caller's links, custom trail and labels such as "I/O" are left alone. */
+function parentTrail(trail: ReactNode, title: ReactNode): ReactNode {
+  if (typeof trail !== "string" || typeof title !== "string") return trail;
+  const parts = trail.trim().split(/\s+\/\s+|\s*›\s*/);
+  if (parts.at(-1)?.toLowerCase() !== title.trim().toLowerCase()) return trail;
+  return parts.slice(0, -1).join(" / ");
+}
+
 export function PageHeader({ breadcrumbs, navPath, title, description, children, className }: PageHeaderProps) {
-  const crumb = breadcrumbs ?? (navPath ? breadcrumbForPath(navPath) : null);
+  const crumb = parentTrail(breadcrumbs ?? (navPath ? breadcrumbForPath(navPath) : null), title);
   const toolbarLabel = typeof title === "string" ? title : "Page";
   const hasToolbar = Children.toArray(children).length > 0;
   return (

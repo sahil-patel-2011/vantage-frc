@@ -45,6 +45,12 @@ for(const width of [320,390,1280]) test(`at ${width}px reduced motion keeps real
     await item.scrollIntoViewIfNeeded();
     await expect.poll(()=>item.evaluate(el=>el instanceof HTMLImageElement && el.complete && el.naturalWidth>0)).toBe(true);
     expect(await item.evaluate(el=>(el as HTMLImageElement).currentSrc)).toContain(width<641?"-phone.webp":".webp");
+    const dimensions = await item.evaluate(node => {
+      const img = node as HTMLImageElement;
+      const source = img.currentSrc.endsWith("-phone.webp") ? img.parentElement!.querySelector("source")! : img;
+      return { actual: [img.naturalWidth, img.naturalHeight], declared: [Number(source.getAttribute("width")), Number(source.getAttribute("height"))] };
+    });
+    expect(dimensions.actual).toEqual(dimensions.declared);
   }
   expect(videos).toEqual([]);
   await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));

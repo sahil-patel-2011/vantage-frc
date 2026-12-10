@@ -80,12 +80,12 @@ export function DashboardNowCard({
  * board with its own copy, then the real one — three screens in two seconds,
  * with a working Edit on the placeholder.
  */
-export function DashboardHomeSkeleton({ greetingText }: { greetingText: string }) {
+export function DashboardHomeSkeleton() {
   return (
     <main className="dash-home scan-workbench scan-hub--dashboard dash-home-loading" aria-busy="true" data-testid="dash-home-skeleton">
       <header className="dash-home-header">
         <div>
-          <h1 className="dash-hero-greeting">{greetingText}</h1>
+          <h1 className="dash-hero-greeting">Team dashboard</h1>
           <span className="dash-skel-chip" aria-hidden="true" />
         </div>
         <div className="dash-home-actions">

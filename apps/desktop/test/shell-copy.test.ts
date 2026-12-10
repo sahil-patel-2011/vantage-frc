@@ -95,6 +95,17 @@ describe("bundled shell pages", () => {
   const gate = readFileSync(join(DESKTOP, "gate.html"), "utf8");
   const update = readFileSync(join(DESKTOP, "update.html"), "utf8");
 
+  it("ships the shared offline palette with every local window", () => {
+    const palette = "desktop-palette.css";
+    const pkg = JSON.parse(readFileSync(join(DESKTOP, "package.json"), "utf8"));
+    expect(pkg.build.files).toContain(palette);
+    for (const name of ["welcome", "gate", "update", "offline", "local-ai", "pi-setup"]) {
+      expect(pkg.build.files).toContain(`${name}.html`);
+      expect(readFileSync(join(DESKTOP, `${name}.html`), "utf8")).toContain(`href="${palette}"`);
+    }
+    expect(readFileSync(join(DESKTOP, palette), "utf8")).not.toMatch(/@import|url\(/i);
+  });
+
   it("keeps offline copy in the page and matches the TypeScript source", () => {
     for (const copy of Object.values(OFFLINE_COPY)) {
       expect(offline).toContain(copy.title);

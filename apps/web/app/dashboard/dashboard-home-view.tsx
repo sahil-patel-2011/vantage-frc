@@ -40,7 +40,7 @@ import { DashboardGridItem } from "./dashboard-grid-item";
 import { DashboardWidgetView } from "./widgets";
 import { DashboardRoleStrip } from "./dashboard-role-strip";
 import { HomePredictCard } from "./widgets/predict-card";
-import { WIDGET_PICKER_ICON, greeting } from "./dashboard-canvas";
+import { WIDGET_PICKER_ICON } from "./dashboard-canvas";
 import type { HomeStripItem } from "../../lib/home-workflows";
 import { Button, EmptyState } from "../../components/ui";
 import { classifyLoadFailure, loadFailureCopy } from "../../lib/ui/load-failure";
@@ -62,7 +62,6 @@ import { DashboardHomeHeader } from "./dashboard-home-header";
 import { DashboardBoardSwitcher } from "./dashboard-board-bar";
 import { DashboardHomeSkeleton, DashboardNowCard } from "./dashboard-now-card";
 import { DashboardHomeDialogs, type HomeConfirm } from "./dashboard-home-dialogs";
-import { useHydrated } from "../../lib/ui/use-hydrated";
 import { useBoardReflow } from "./use-board-reflow";
 import "./dashboard-edit.css";
 import "./dashboard-home.css";
@@ -328,12 +327,6 @@ export function DashboardHomeView(props: {
     onDragPointerCancel,
   } = props;
 
-  const hydrated = useHydrated();
-  const knownName = meLoaded ? (me.firstName || me.name || "").trim().split(/\s+/)[0] : "";
-  // The local time of day is unknown on the server ("Welcome"); on a client navigation back to
-  // Home it is known on the first render, so there is no "Welcome" frame before it.
-  const hello = hydrated ? greeting() : "Welcome";
-  const greetingText = knownName ? `${hello}, ${knownName}` : hello;
   const boardIsEmpty = layout.length === 0;
   const now = homeNowFromWidgets({ orgId, nextMatchData, widgets, loaded: widgetsLoaded, role });
 
@@ -399,8 +392,7 @@ export function DashboardHomeView(props: {
     if (before !== null && after !== null && Math.abs(after - before) > 1) window.scrollBy(0, after - before);
     const settled = boardTop();
     if (settled === null) return;
-    // Only when the board is out of view: on a phone this always scrolled, and the greeting,
-    // the board picker and the event chip left the screen the moment Edit was tapped.
+    // Keep the header and board picker in view unless the board itself is offscreen.
     if (settled > window.innerHeight - 200 || settled < TOPBAR_PX) {
       gridWrapRef.current?.scrollIntoView({ block: "start" });
     }
@@ -496,7 +488,7 @@ export function DashboardHomeView(props: {
   }, [editing, confirm, boardsOpen, saving, dragging, grabbedId, libraryOpen, selectedId, setLibraryOpen, undo, redo, requestCancel]);
 
 
-  if (!homeReady) return <DashboardHomeSkeleton greetingText={greetingText} />;
+  if (!homeReady) return <DashboardHomeSkeleton />;
   if (props.accessStatus) {
     const copy = loadFailureCopy(classifyLoadFailure({ status: props.accessStatus, message }), { message, nextPath: withOrgHref("/dashboard", orgId) });
     return <main className="dash-home"><EmptyState headingLevel={1} title={copy.title} description={copy.description} badge={copy.badge}>
@@ -560,7 +552,6 @@ export function DashboardHomeView(props: {
       <DashboardHomeHeader
         me={me}
         orgId={orgId}
-        greetingText={greetingText}
         editing={editing}
         detail={orgId ? "" : homeHeaderDetail({ meLoaded, orgId, tbaConfigured, setupRequired, eventName })}
         eventName={eventName}
@@ -582,8 +573,6 @@ export function DashboardHomeView(props: {
           so with a match coming up the Next match card leads. A setup step ("Add your first
           practice") waits too: it sat above Qual 31 fourteen minutes before the match. It moves
           to its own card here, under what leads, until setup is done. */}
-      {/* Left unwrapped (product-motion.css animates it as a direct child);
-          the edit-mode effect above makes it inert instead. */}
       {/* When Home itself failed, the banner below is the one message with the one Retry; the
           checklist does not add its own "could not load" card on top (A5-21). */}
       {orgId ? <FirstWeekCard orgId={orgId} view={firstWeek.view} busy={firstWeek.busy} post={firstWeek.post} error={homeFailed ? "" : firstWeek.error} retry={firstWeek.retry} setupHere={surfaces.setup === "card"} /> : null}

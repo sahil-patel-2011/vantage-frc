@@ -1,7 +1,7 @@
 export const screens = {
-  home: { title: "Home", alt: "The Home dashboard with match, result and task widgets.", width:1344, height:820, phoneWidth:390, phoneHeight:680 },
-  scout: { title: "Quick scout", alt: "Six alliance stations for GRITS Qual 32, with an action to scout an open robot.", width:880,height:317,phoneWidth:366,phoneHeight:332 },
-  forecast: { title: "Match forecast", alt: "The red alliance lineup, win estimate and projected scores on the Next match card.", width:600,height:449,phoneWidth:358,phoneHeight:584 },
+  home: { title: "Home", alt: "The GRITS event dashboard with the Field crew board, a match forecast and pit tasks.", width:1344, height:820, phoneWidth:390, phoneHeight:680 },
+  scout: { title: "Quick scout", alt: "Six alliance stations for GRITS Qual 32. Team 6772 is already covered; the other five stations are available.", width:880,height:322,phoneWidth:366,phoneHeight:337 },
+  forecast: { title: "Match forecast", alt: "Qual 32 replay: projected scores of 137 for red and 95 for blue, with the lineups and red’s estimated 83% win chance.", width:600,height:486,phoneWidth:358,phoneHeight:509 },
   picks: { title: "Pick list", alt: "Pick-list tiers showing the two finalists’ first picks and qualification records from GRITS.", width:1020,height:259,phoneWidth:358,phoneHeight:245 },
   plan: { title: "Team calendar", alt: "A practice agenda with a drive-team briefing, a pit handoff and a scouting debrief.", width:744,height:559,phoneWidth:358,phoneHeight:575 },
   build: { title: "Onshape setup", alt: "Vantage's three-step guide to a practice document, the FRCDesign parts library and inserting a component.", width:1020,height:514,phoneWidth:358,phoneHeight:606 },

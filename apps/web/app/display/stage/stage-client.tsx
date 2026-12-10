@@ -429,7 +429,7 @@ function NextMatchScreen({ data, now, intel, forecast }: { data: DisplayStagePay
 
       {ourColor ? (
         <p className={`stage-bumpers is-${ourColor}`}>
-          WE ARE {ourColor.toUpperCase()} <small>{ourColor === "red" ? "Red" : "Blue"} bumpers on</small>
+          {ourColor === "red" ? "Red" : "Blue"} bumpers
         </p>
       ) : null}
 

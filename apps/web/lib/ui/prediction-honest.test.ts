@@ -76,7 +76,7 @@ describe("match prediction stays honest", () => {
       expect(src, rel).not.toMatch(/\bEPA\b/);
     }
     expect(readFileSync(join(WEB, "app/dashboard/widgets/next-match.tsx"), "utf8")).toMatch(
-      /nextMatchScoreLine/,
+      /nextMatchScoreSheet/,
     );
     expect(readFileSync(join(WEB, "lib/dashboard/next-match-copy.ts"), "utf8")).toMatch(
       /typicalScoreErrorCopy/,

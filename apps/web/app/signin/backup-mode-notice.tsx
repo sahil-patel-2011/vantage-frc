@@ -32,7 +32,7 @@ export function BackupModeNotice({ returning, waitlistReady }: { returning: bool
   }, []);
 
   return (
-    <EntryFrame label="Service status" heading="Off the field for a moment." description="You can still read a spreadsheet copy your team has already connected.">
+    <EntryFrame label="Service status" heading="Access during an outage" description="You can still read a spreadsheet copy your team has already connected.">
       <section className="join-team-card backup-notice" aria-labelledby="backup-notice-title">
         <p className="backup-notice-status" role="status">
           <span aria-hidden="true" className="backup-notice-dot" />

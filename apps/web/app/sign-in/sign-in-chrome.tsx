@@ -29,7 +29,7 @@ export function SignInCard({
 }) {
   return (
     <EntryFrame className="signin-page" label={scouting ? "Scouting" : "Account access"} home={scouting ? "/scout" : "/"}
-      heading={scouting ? "Back to the field." : "Your team workspace."}
+      heading={scouting ? "Event scouting" : "Your team workspace"}
       description={scouting ? "Your event, stations and scouting reports are all in one place." : "Use the same account in the shop, in the stands and on your team's desktop."}>
       <section className="signin-card" aria-labelledby={titleId}>
         <h1 id={titleId}>{title}</h1>

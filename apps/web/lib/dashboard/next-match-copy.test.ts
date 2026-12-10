@@ -1,8 +1,18 @@
 import { FIXTURE_ERROR_BAND } from "@vantage/prediction-strategy";
 import { describe, expect, it } from "vitest";
-import { nextMatchCategoryLine, nextMatchDriverLines, nextMatchScoreLine } from "./next-match-copy";
+import { nextMatchCategoryLine, nextMatchDriverLines, nextMatchScoreLine, nextMatchScoreSheet } from "./next-match-copy";
 
 describe("nextMatchScoreLine", () => {
+  it("keeps a genuine zero point estimate alongside the range for that alliance", () => {
+    expect(nextMatchScoreSheet({ redPredicted: 0, bluePredicted: 22.2, redLow: 0, redHigh: 4, blueLow: 16, blueHigh: 30 }))
+      .toEqual({ kind: "range", red: 0, blue: 22, redRange: "0 to 4", blueRange: "16 to 30", note: null });
+  });
+
+  it("does not print an inverted or partial interval from an older board", () => {
+    expect(nextMatchScoreSheet({ redPredicted: 30, bluePredicted: 12, redLow: 40, redHigh: 20, errorBand: 5 }))
+      .toMatchObject({ kind: "total", redRange: null, blueRange: null, note: "typical error ±5 (last measured set)" });
+  });
+
   it("prints two alliance totals, not a dash range", () => {
     expect(nextMatchScoreLine({ redPredicted: 94.4, bluePredicted: 81.2, errorBand: FIXTURE_ERROR_BAND })).toBe(
       "Red 94 · Blue 81 · typical error ±36 (last measured set)",

@@ -19,7 +19,7 @@ for (const path of ["/scout/match", "/scout/entry"]) {
         scoutIdentity: { userId, displayName: "Member" }, matches: [{ matchKey, matchNumber: 1, compLevel: "qm", actualTime: null,
           redAlliance: { team_keys: ["frc1", "frc2", "frc3"] }, blueAlliance: { teamKeys: ["frc4", "frc5", "frc6"] } }] });
       if (pathname !== "/api/scouting/stations") return json({});
-      if (route.request().method() === "GET") return json({ orgId, eventKey, scouted: [{ matchKey, teamKey: "frc2" }], active: [] });
+      if (route.request().method() === "GET") return json({ orgId, eventKey, scouted: [{ matchKey, teamKey: "frc2" }, { matchKey, teamKey: "frc5" }], active: [] });
       const body = route.request().postDataJSON();
       if (body.action === "release") return json({ status: "released" });
       opens.push(body);
@@ -28,6 +28,11 @@ for (const path of ["/scout/match", "/scout/entry"]) {
     await page.goto(`${path}?${new URLSearchParams({ orgId, eventKey })}`);
     const start = page.getByRole("button", { name: "Scout an open robot in Qual 1" });
     await expect(start).toBeVisible();
+    const red = page.getByRole("button", { name: /Scout team 2, Red 2.*Already scouted/ });
+    const blue = page.getByRole("button", { name: /Scout team 5, Blue 2.*Already scouted/ });
+    await expect(red).toHaveCSS("border-top-style", "dashed");
+    await expect(blue).toBeEnabled();
+    expect(await red.evaluate(el => getComputedStyle(el).borderTopColor)).not.toBe(await blue.evaluate(el => getComputedStyle(el).borderTopColor));
     expect(opens).toHaveLength(0); // merely showing the recommendation never claims it
     await start.click();
     const header = path === "/scout/match" ? page.getByRole("button", { name: "Change robot" }) : page.getByRole("group", { name: "Robot you are scouting" });

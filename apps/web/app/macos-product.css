@@ -8,27 +8,25 @@ body.has-app-shell, .scouting-product {
   --font-sans: -apple-system, BlinkMacSystemFont, var(--font-inter), "Segoe UI", sans-serif;
   --font-source-sans: var(--font-sans);
   --line-soft: color-mix(in srgb, var(--ink) 8%, transparent);
-  --radius: 22px;
-  --radius-sm: 12px;
-  --radius-lg: 28px;
+  --radius: 16px;
+  --radius-sm: 8px;
+  --radius-lg: 20px;
   --scan-radius: var(--radius);
   --scan-radius-sm: var(--radius-sm);
   --scan-navy: var(--ink);
   --scan-navy-soft: var(--accent-soft);
-  --shadow-card: 0 1px 2px #00000003, 0 5px 20px #00000004;
+  --shadow-card: 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent);
   --product-glass: color-mix(in srgb, var(--surface) 76%, transparent);
   --product-filter: saturate(160%) blur(28px);
-  --product-reflection: inset 0 1px 0 color-mix(in srgb, var(--surface) 85%, transparent);
-  --product-atmosphere: radial-gradient(ellipse 75% 350px at 40% 0, #96b9f112, transparent 85%), radial-gradient(ellipse 55% 280px at 100% 0, #ddc2a912, transparent 85%);
-  background-image: var(--product-atmosphere) !important;
-  background-attachment: fixed;
+  --product-reflection: 0 0 transparent;
+  background-image: none !important;
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
 }
 html[data-theme="light"]:has(body.has-app-shell, .scouting-product),
 html[data-theme="light"] :is(body.has-app-shell,.scouting-product) { --bg: #f2f2f7; --surface: #ffffff; --surface-2: #e8e8ed; --ink: #1d1d1f; --muted: #636366; --line: #d2d2d7; --positive: #217437; --critical: #bd0018; }
 html[data-theme="dark"]:has(body.has-app-shell, .scouting-product),
-html[data-theme="dark"] :is(body.has-app-shell,.scouting-product) { --bg: #000000; --surface: #1c1c1e; --surface-2: #2c2c2e; --ink: #f5f5f7; --muted: #aaaab0; --line: #38383a; --positive: #30d158; --critical: #ff453a; --warning: #ff9f0a; --shadow-card: 0 1px 2px #00000018, 0 8px 28px #00000012; --product-reflection: inset 0 1px 0 #ffffff08; }
+html[data-theme="dark"] :is(body.has-app-shell,.scouting-product) { --bg: #000000; --surface: #1c1c1e; --surface-2: #2c2c2e; --ink: #f5f5f7; --muted: #aaaab0; --line: #38383a; --positive: #30d158; --critical: #ff453a; --warning: #ff9f0a; --shadow-card: 0 0 transparent; }
 html:not([data-brand-accent]):has(body.has-app-shell, .scouting-product),
 html:not([data-brand-accent]) :is(body.has-app-shell,.scouting-product) { --accent: #0064c8; --accent-ink: #fff; --accent-soft: #e8f1fc; --accent-hover: #005bb8; --ring: #0064c84d; --tone-blue: var(--accent); }
 html[data-theme="dark"]:not([data-brand-accent]):has(body.has-app-shell, .scouting-product),
@@ -73,14 +71,14 @@ body.has-app-shell .soft-account-pop { padding: 8px; border-radius: 18px; backgr
 /* Every feature gets the same page rhythm and surface language. */
 body.has-app-shell :is(main.module-page, main.workspace-page, main.intel-app, main.settings-page):not(.product-hub-panel *) { width: 100%; max-width: 1440px; box-sizing: border-box; margin-inline: auto; padding: 36px clamp(20px, 3vw, 44px) 48px; }
 body.has-app-shell :is(.app-page-header, .workspace-hub-header) { margin-block: 0 24px; padding-bottom: 0; border: 0; gap: 16px; align-items: center; }
-body.has-app-shell :is(.app-page-header, .workspace-hub-header) h1 { color: var(--ink); font: 600 clamp(28px, 2.8vw, 36px)/1.15 var(--font-sans); letter-spacing: -.045em; margin: 5px 0 8px; }
+body.has-app-shell :is(.app-page-header, .workspace-hub-header) h1 { color: var(--ink); font: 600 clamp(28px, 2.8vw, 36px)/1.15 var(--font-sans); letter-spacing: -.025em; margin: 4px 0 8px; }
 body.has-app-shell .workspace-hub-header > .hub-bar-id { display: grid; position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; gap: 2px; }
 .workspace-hub-eyebrow { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing: .02em; }
 body.has-app-shell .app-page-header .breadcrumbs { color: var(--muted); font-size: 12px; font-weight: 450; text-transform: none; letter-spacing: 0; }
 body.has-app-shell .app-page-header p { max-width: 66ch; font-size: 14px; line-height: 1.6; }
 body.has-app-shell .app-page-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 body.has-app-shell :is(.app-card, .soft-card, .soft-panel, .kit-card, .vt-card, .vt-stat-card, .todos-card) { background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius); box-shadow: var(--product-reflection), var(--shadow-card); }
-body.has-app-shell :is(.app-card, .soft-panel, .kit-card) :is(h2,h3,h4) { font-weight: 550; letter-spacing: -.025em; }
+body.has-app-shell :is(.app-card, .soft-panel, .kit-card) :is(h2,h3,h4) { font-weight: 550; letter-spacing: normal; }
 body.has-app-shell .kit-eyebrow, body.has-app-shell .kit-stat small { font-weight: 500; letter-spacing: 0; text-transform: none; }
 body.has-app-shell .kit-row { padding: 16px 20px; }
 body.has-app-shell .kit-row-title { font-weight: 550; }
@@ -167,7 +165,7 @@ body.has-app-shell :is(.app-card,.soft-panel,.module-page) tbody tr:hover td { b
   .app-sidebar-team strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 550; }
   .app-sidebar-team small { color: var(--muted); font-size: 11px; }
   .app-sidebar-team > svg { width: 11px; height: 11px; color: var(--muted); flex: none; }
-  .app-sidebar nav { display: grid; gap: 3px; }
+  .app-sidebar nav { display: grid; gap: 4px; }
   .app-sidebar-label { margin: 0 12px 8px; font-size: 11px; font-weight: 550; color: var(--muted); letter-spacing: .01em; }
   .app-sidebar nav a { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 12px; box-sizing: border-box; border: 1px solid transparent; border-radius: 11px; color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 450; transition: background-color 160ms ease, color 160ms ease; }
   .app-sidebar nav a > svg { width: 24px; height: 24px; flex: none; }

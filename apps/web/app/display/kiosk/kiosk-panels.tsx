@@ -104,7 +104,7 @@ export function NextMatchHero({
       </div>
       {sides.ourColor ? (
         <p className={`kp-bumper is-${sides.ourColor}`}>
-          WE ARE {sides.ourColor.toUpperCase()} <small>{sides.ourColor} bumpers on</small>
+          {sides.ourColor === "red" ? "Red" : "Blue"} bumpers
         </p>
       ) : (
         <p className="kp-bumper">Bumper colour not posted</p>

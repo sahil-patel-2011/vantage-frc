@@ -84,13 +84,6 @@ export function widgetLockReason(entry: WidgetCatalogEntry): string {
   return `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]} only`;
 }
 
-export function greeting() {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
-}
-
 export function homeQuickStart(orgId: string | null) {
   return [
     {

@@ -103,8 +103,8 @@ body.has-app-shell .soft-navigation-scrim {
     font-weight: 500;
   }
   .app-sidebar .app-sidebar-places a > svg {
-    width: 20px;
-    height: 20px;
+    width: 18px;
+    height: 18px;
   }
   .app-sidebar .app-sidebar-pins {
     margin-bottom: 0;
@@ -137,6 +137,21 @@ body.has-app-shell .soft-navigation-scrim {
     color: var(--ink);
     font-weight: 550;
   }
+}
+/* A compact pointer rail fits more of a team's pinned tools on a laptop. The
+   dock, hybrid/touch devices and icon-only collapse targets keep their size. */
+@media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
+  .app-sidebar:not([data-collapsed="true"]) :is(.app-sidebar-places,.app-sidebar-pins) a {
+    min-height: 36px;
+    padding-block: 4px;
+    gap: 12px;
+    border-radius: 8px;
+    letter-spacing: normal;
+  }
+  .app-sidebar:not([data-collapsed="true"]) .app-sidebar-pins a > svg { width: 18px; height: 18px; }
+}
+@media (min-width: 1100px) and (any-pointer: coarse) {
+  .app-sidebar:not([data-collapsed="true"]) :is(.app-sidebar-places,.app-sidebar-pins) a { min-height: 44px; }
 }
 
 /* Search palette: Pinned (phones; the sidebar holds them on a computer) and Ask AI. */

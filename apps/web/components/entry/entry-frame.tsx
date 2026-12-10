@@ -19,7 +19,7 @@ export function EntryFrame({ label, heading, description, home = "/", progress, 
       <div className={styles.rail}>
         <div className={styles.brand}><VantageLogo href={home}/><span>{label}</span></div>
         <div className={styles.intro}><p>{heading}</p><div>{description}</div></div>
-        {progress ? <div className={styles.progress}>{progress}</div> : <div className={styles.track} aria-hidden="true"><i/><i/><i/></div>}
+        {progress ? <div className={styles.progress}>{progress}</div> : null}
       </div>
       <div className={styles.content}>{children}</div>
     </div>
