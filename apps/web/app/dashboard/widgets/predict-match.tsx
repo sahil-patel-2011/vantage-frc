@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../components/ui";
 import { notifyTeamDataChanged } from "../../../lib/team-data-changed";
 import { friendlyErrorMessage } from "../../../lib/ui/friendly-error";
+import { numericOrNull } from "../../../lib/strategy/numeric-or-null";
 
 /** Writing the match plan reads every scouting report and asks the model; give it the full five minutes. */
 export const PREDICT_TIMEOUT_MS = 5 * 60_000;
@@ -27,8 +28,9 @@ export function PredictMatchButton({ orgId, matchKey, planHref }: { orgId: strin
   const running = phase.kind === "running";
   const mounted = useRef(true);
 
-  useEffect(() => () => {
-    mounted.current = false;
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
   }, []);
 
   useEffect(() => {
@@ -55,8 +57,8 @@ export function PredictMatchButton({ orgId, matchKey, planHref }: { orgId: strin
         | null;
       if (!mounted.current) return;
       if (response.ok && data && "status" in data && data.status === "ready") {
-        const win = Number(data.brief.winChance);
-        setPhase({ kind: "done", winChance: Number.isFinite(win) ? Math.round(win) : null, headline: data.brief.headline ?? null });
+        const win = numericOrNull(data.brief.winChance);
+        setPhase({ kind: "done", winChance: win !== null && win >= 0 && win <= 100 ? Math.round(win) : null, headline: data.brief.headline ?? null });
         notifyTeamDataChanged({ orgId, kind: "event" });
         return;
       }

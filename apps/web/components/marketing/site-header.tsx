@@ -107,7 +107,7 @@ export function MarketingRouteActions({
   companion?: { href: string; label: string; variant?: "text" | "secondary" };
 }) {
   const signedIn = useSignedIn();
-  const primary = marketingRoutePrimary(signedIn, { href: guestHref, label: guestLabel });
+  const primary = marketingRoutePrimary(signedIn, { href: guestHref, label: guestLabel }, usePublicSignupOpen());
   return (
     <div className={className}>
       <a className="button primary" href={primary.href}>
@@ -144,8 +144,7 @@ export function MarketingPageActions({
 }) {
   const signedIn = useSignedIn();
   const signupOpen = usePublicSignupOpen();
-  const header = marketingHeaderLinks(signedIn, signupOpen).find((link) => link.primary);
-  const primary = !signedIn && !signupOpen ? { href: "/#waitlist", label: guestLabel } : header;
+  const primary = marketingRoutePrimary(signedIn, { label: guestLabel }, signupOpen);
   return (
     <div className="mx-actions">
       {primary ? (
@@ -164,7 +163,7 @@ export function MarketingPageActions({
 
 /** Plan-card link. Guests join the waitlist. A signed-in member opens the team. */
 export function MarketingPlanLink({ guestLabel }: { guestLabel?: string }) {
-  const link = marketingRoutePrimary(useSignedIn(), guestLabel ? { label: guestLabel } : undefined);
+  const link = marketingRoutePrimary(useSignedIn(), guestLabel ? { label: guestLabel } : undefined, usePublicSignupOpen());
   return (
     <a className="text-link" href={link.href}>
       {link.label}

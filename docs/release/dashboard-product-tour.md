@@ -1,0 +1,25 @@
+# Dashboard product tour
+
+The [public homepage](../../apps/web/app/page.tsx) opens with a recording of a member switching Home from **Field crew** to **Shop night**. The five chapters below it show the same product a signed-in team uses: Quick scout, the match forecast, a pick list, the team calendar and Onshape setup. No live team session is embedded in the public page.
+
+## What the visitor is seeing
+- The station assignments and match lineups are based on [2026 GRITS, qualification 32](https://www.thebluealliance.com/match/2026gagr_qm32). The scouting coverage, saved boards, meetings and task names are practice examples, not records of the teams shown.
+- The replay calls Vantage’s scoring code with matches **before** qualification 32. It does not use that match’s outcome. One illustrated forecast is not an accuracy benchmark.
+- The pick-list board illustrates the two finalists’ picks from the [GRITS alliance and qualification tables](https://www.thebluealliance.com/event/2026gagr). It is not a claim about a team’s private pick list. The scouting-tool comparison links to [Lovat](https://lovat.app/), its [collection guide](https://learn.lovat.app/guides/scouting-a-match) and [Scouting P.A.S.S.](https://github.com/PWNAGERobotics/ScoutingPASS).
+- The desktop tour uses normal page scrolling, with the current screen beside its explanation. Phones, short viewports, reduced motion and browsers without JavaScript get the screens inline. The hero poster is useful without the video; playback is optional under reduced motion or data saving.
+
+## Refresh the media without a database
+From the repository root, start the isolated app in one terminal:
+
+```sh
+PLAYWRIGHT_BASE_URL=http://127.0.0.1:3456 node scripts/start-gui-audit.mjs --database-free
+```
+
+In another terminal:
+
+```sh
+PLAYWRIGHT_BASE_URL=http://127.0.0.1:3456 node --import tsx scripts/marketing/capture-product-tour.ts
+VANTAGE_UI_ATTACH_PORT=3456 npm run test:ui -- tests/ui/dashboard-product-tour.spec.ts tests/ui/marketing-pages.spec.ts
+```
+
+The capture script drives the real routes against local browser fixtures, rejects non-loopback origins and captures both phone and desktop compositions. Check the framing and intrinsic image dimensions in `product-capture.tsx` when a product screen changes. Browser fixture checks exercise the UI, not live data persistence, live TBA requests or a team's account.

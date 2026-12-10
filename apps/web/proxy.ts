@@ -50,6 +50,8 @@ const PUBLIC_PAGES = new Set([
   "/unsubscribe",
   // Laptop setup script, fetched by `irm … | iex` before the student has an account.
   "/team-setup.ps1",
+  "/product-tour/boards.webm",
+  "/product-tour/boards-phone.webm",
   // The Claude Code connector (/team/ai-bridge step 2), fetched on the computer that runs it.
   "/vantage-ai-bridge.mjs",
 ]);

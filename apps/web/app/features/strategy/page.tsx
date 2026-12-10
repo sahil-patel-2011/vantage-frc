@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ProductFrame } from "../../../components/marketing/app-frames";
+import { ProductFigure } from "../../../components/marketing/product-capture";
 import { MarketingRouteActions, SiteFooter, SiteHeader } from "../../../components/marketing/site-header";
 import { marketingPageMetadata } from "../../../lib/marketing/seo";
 
@@ -43,7 +43,7 @@ export default function StrategyFeaturePage() {
           />
           {/* The right half of the first screen was empty on a laptop: show the product there. */}
           <div className="lux-route-hero-visual">
-            <ProductFrame id="predict" headingLevel={2} />
+            <ProductFigure screen="forecast" caption="Home match forecast · GRITS Qual 32 replay using earlier public results, not a live prediction." />
           </div>
         </header>
 

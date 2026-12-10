@@ -9,7 +9,7 @@ describe("backup mode routes", () => {
   });
 
   it("keeps static files and Next's own assets", () => {
-    for (const path of ["/_next/static/chunks/app.js", "/brand/logo.svg", "/manifest.webmanifest", "/robots.txt", "/sitemap.xml", "/sw.js", "/team-setup.ps1", "/vantage-ai-bridge.mjs"]) {
+    for (const path of ["/_next/static/chunks/app.js", "/brand/logo.svg", "/manifest.webmanifest", "/robots.txt", "/sitemap.xml", "/sw.js", "/team-setup.ps1", "/vantage-ai-bridge.mjs", "/product-tour/boards.webm", "/product-tour/boards-phone.webm"]) {
       expect(backupModeRoute(path)).toBe("pass");
     }
   });
@@ -32,7 +32,7 @@ describe("backup mode routes", () => {
   });
 
   it("sends every page that needs data to the notice", () => {
-    for (const path of ["/dashboard", "/scout", "/admin", "/onboarding", "/invite", "/join-team", "/parent-view/abcdefghijklmnop", "/f/0123456789abcdef0123456789abcdef", "/features-secret", "/statusx"]) {
+    for (const path of ["/dashboard", "/scout", "/admin", "/onboarding", "/invite", "/join-team", "/parent-view/abcdefghijklmnop", "/f/0123456789abcdef0123456789abcdef", "/features-secret", "/statusx", "/private/unpublished.webm"]) {
       expect(backupModeRoute(path)).toBe("notice");
     }
   });

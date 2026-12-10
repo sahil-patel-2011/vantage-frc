@@ -8,11 +8,10 @@ import { predictionWinDisplay } from "../../../lib/strategy/prediction-display";
 import { matchShortLabel } from "../../../lib/matches/no-next-match";
 import { countdownLabel, MatchClock } from "./live-countdown";
 import { PredictMatchButton } from "./predict-match";
+import { scheduledTeamKeys } from "../../../lib/scouting/scheduled-stations";
 
 function allianceTeams(alliance: unknown) {
-  if (!alliance || typeof alliance !== "object") return "—";
-  const keys = (alliance as { teamKeys?: string[] }).teamKeys ?? [];
-  return keys.map((key) => key.replace(/^frc/, "")).join(" · ") || "—";
+  return scheduledTeamKeys(alliance).map(key => key.slice(3)).join(" · ") || "—";
 }
 
 export function NextMatchLive({ data, orgId }: { data: Record<string, unknown>; orgId?: string }) {
@@ -101,7 +100,7 @@ export function NextMatchLive({ data, orgId }: { data: Record<string, unknown>; 
       typeof data.bluePredicted === "number" &&
       Number.isFinite(data.redPredicted) &&
       Number.isFinite(data.bluePredicted) ? (
-        <p className="app-muted">
+        <p className="nm-projection"><span>Projected score</span><strong>
           {nextMatchScoreLine({
             redPredicted: Number(data.redPredicted),
             bluePredicted: Number(data.bluePredicted),
@@ -113,7 +112,7 @@ export function NextMatchLive({ data, orgId }: { data: Record<string, unknown>; 
             blueLow: numericOrNull(data.blueLow),
             blueHigh: numericOrNull(data.blueHigh),
           })}
-        </p>
+        </strong></p>
       ) : null}
       {typeof data.categoryLine === "string" && data.categoryLine.trim() ? (
         <p className="app-muted">{data.categoryLine.trim()}</p>

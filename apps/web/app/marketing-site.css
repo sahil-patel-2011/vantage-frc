@@ -91,6 +91,17 @@
 
 /* ── Layout primitives ─────────────────────────────────────────────────── */
 
+.marketing-lux .public-product-figure { margin: 0; min-width: 0; padding: clamp(.85rem,2vw,1.5rem); background: var(--mx-band); border-radius: var(--mx-radius); }
+.public-product-figure picture, .public-product-figure img { display: block; width: 100%; }
+.public-product-figure img { object-fit: contain; max-height: 30rem; height: auto; }
+.marketing-lux .public-product-figure figcaption { margin-top: .8rem; color: var(--mx-muted); font: 500 .825rem/1.5 var(--mx-font); }
+.marketing-lux .lux-route-hero.has-visual > .lux-route-hero-visual { display:block; min-width:0; width:100%; margin-top:1.5rem; }
+@media (min-width: 900px) {
+  .marketing-lux .lux-route-hero.has-visual { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr); column-gap:clamp(2rem,4vw,4rem); align-items:start; }
+  .marketing-lux .lux-route-hero.has-visual > * { grid-column:1; }
+  .marketing-lux .lux-route-hero.has-visual > .lux-route-hero-visual { grid-column:2; grid-row:1 / span 6; align-self:center; justify-self:end; margin:0; }
+}
+
 .marketing-lux .mx-wrap {
   width: 100%;
   max-width: calc(var(--mx-max) + 2 * var(--mx-gutter));

@@ -178,29 +178,26 @@ export function renderOpsWidget({
         </Shell>
       );
     }
-    case "recent_result":
+    case "recent_result": {
+      const us = numericOrNull(data.us), opponent = numericOrNull(data.opp);
+      const scored = us !== null && opponent !== null && Number.isInteger(us) && Number.isInteger(opponent) && us >= 0 && opponent >= 0;
       return (
         <Shell type={type} title="Recent result" payload={payload} href={withOrg("/intel")} emptyHint={hint} orgId={orgId}>
-          {payload?.status === "live" ? (
-            <div className="dash-result">
-              <span className={`wl ${String(data.result).toLowerCase()}`}>{String(data.result)}</span>
-              <div>
-                <strong>
-                  Us {String(data.us)} · Opp {String(data.opp)}
-                </strong>
-                <small>
-                  {matchLabelFromKey(String(data.matchKey))}
-                  {Number(data.margin) > 0
-                    ? ` · won by ${Number(data.margin)}`
-                    : Number(data.margin) < 0
-                      ? ` · lost by ${Math.abs(Number(data.margin))}`
-                      : ""}
-                </small>
-              </div>
+          {payload?.status === "live" ? scored ? (
+            <div className="dash-final-score">
+              <p>{typeof data.matchKey === "string" ? matchLabelFromKey(data.matchKey) : "Final score"}
+                <strong data-outcome={us > opponent ? "win" : "other"}>{us === opponent ? "Tied" : us > opponent ? "Won" : "Lost"}</strong>
+              </p>
+              <dl aria-label="Alliance scores">
+                <div><dt>Our alliance</dt><dd>{us}</dd></div>
+                <div><dt>Opponent</dt><dd>{opponent}</dd></div>
+              </dl>
             </div>
-          ) : null}
+          ) : <p className="app-muted">The final score hasn’t been posted.</p>
+          : null}
         </Shell>
       );
+    }
     case "prediction_summary": {
       const alliance = data.ourAlliance === "blue" ? "blue" : data.ourAlliance === "red" ? "red" : null;
       const win = predictionWinDisplay({

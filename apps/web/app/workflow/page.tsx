@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ProductFrame } from "../../components/marketing/app-frames";
+import { ProductFigure } from "../../components/marketing/product-capture";
 import { MarketingRouteActions, SiteFooter, SiteHeader } from "../../components/marketing/site-header";
 import { marketingPageMetadata } from "../../lib/marketing/seo";
 import { MARKETING_SEASON } from "../../lib/marketing/product-story";
@@ -68,7 +68,7 @@ export default function WorkflowPage() {
           />
           {/* The right half of the first screen was empty on a laptop: show the product there. */}
           <div className="lux-route-hero-visual">
-            <ProductFrame id="lookup" headingLevel={2} />
+            <ProductFigure screen="scout" caption="Quick scout · archived GRITS lineup in a practice workspace." />
           </div>
         </header>
 

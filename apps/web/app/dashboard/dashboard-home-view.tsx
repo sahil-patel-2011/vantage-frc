@@ -565,8 +565,8 @@ export function DashboardHomeView(props: {
         detail={orgId ? "" : homeHeaderDetail({ meLoaded, orgId, tbaConfigured, setupRequired, eventName })}
         eventName={eventName}
       />
-      {orgId ? (
-        <div className={`dash-workspace${showDailyBrief || pinNextMatch || showPredict ? " has-brief" : ""}`} {...dim}>
+      {orgId && (pinNextMatch || showDailyBrief || showPredict) ? (
+        <div className="dash-workspace has-brief" {...dim}>
           {pinNextMatch ? (
             <section className="dash-pinned-match" aria-label="Now / Next" data-testid="home-pinned-match">
               <DashboardWidgetView type="next_match" payload={widgets.next_match} orgId={orgId} canOpenTeamData={canOpenTeamData} />
@@ -701,8 +701,11 @@ export function DashboardHomeView(props: {
             </button>
           ) : mounted && viewLayout.length === 0 && !editing && sharedSetupPrompt && layout.length > 0 ? null : mounted && viewLayout.length === 0 && !editing ? (
             <div className="dash-quiet-home" role="status">
-              <strong>No widgets on this board</strong>
-              <span>Tap Edit to add the cards you want to see.</span>
+              <strong>{boardIsEmpty ? "No widgets on this board" : "Your board is quiet"}</strong>
+              {boardIsEmpty ? <span>{props.canEditBoard ? "Use Edit to add your first card." : "This board has no saved cards yet."}</span> :
+                <><span>Your saved cards are still on this board.</span>
+                  {!props.showQuietWidgets && props.quietWidgetCount > 0 ? <button type="button" className="dash-sync-refresh" onClick={props.onToggleQuietWidgets}>Show quiet widgets</button> : null}
+                </>}
             </div>
           ) : (
             <div

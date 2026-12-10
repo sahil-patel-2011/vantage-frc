@@ -46,6 +46,8 @@ export async function isolateUi(page: Page, context: BrowserContext, theme = "li
 }
 
 export async function accessible(page: Page, selector?: string) {
+  // Next can stream the route title after its controls are already interactive.
+  await expect(page).toHaveTitle(/\S/);
   // Measure the rendered colors, not the transparent first frame of the launcher.
   const palette = page.locator(".search-palette:not([data-closing]) .search-palette-card");
   if (await palette.isVisible()) await expect(palette).toHaveCSS("opacity", "1");
