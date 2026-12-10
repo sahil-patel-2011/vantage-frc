@@ -24,7 +24,7 @@ for (const [width, theme] of [[390,"light"], [1280,"dark"]] as const) {
     await publicApis(page);
     await page.goto("/");
     const hero = page.getByRole("region", { name: "From the shop to the field." });
-    await expect(hero.getByText("Concept drawing")).toBeVisible();
+    await expect(hero.getByRole("figure", { name: "Dashboard walkthrough" })).toBeVisible();
     await accessible(page);
     await page.screenshot({ path: info.outputPath("home.png") });
     await hero.getByRole("link", { name: "Get started" }).click();

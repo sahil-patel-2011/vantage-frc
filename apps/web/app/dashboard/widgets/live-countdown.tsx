@@ -74,6 +74,7 @@ export function matchClock(iso: string | null | undefined, now = Date.now()): { 
 export function MatchClock({ iso, className }: { iso: string | null | undefined; className?: string }) {
   useCountdownTick(Boolean(iso));
   const clock = matchClock(iso);
+  if (clock.value === "Time not posted") return <p className="nm-time-unknown">Time not posted</p>;
   return (
     <div className={className}>
       {/* The server's clock and time zone are not the viewer's. */}

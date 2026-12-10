@@ -10,10 +10,26 @@ body.has-app-shell .dash-home.scan-workbench {
   padding: 28px clamp(18px, 3vw, 40px) 40px;
 }
 body.has-app-shell .dash-home.scan-workbench > .dash-home-header {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem 1.5rem;
   margin: 0;
-  padding: 0 0 4px;
+  padding: 0 0 .85rem;
+  border-bottom: 1px solid var(--line-soft);
   align-items: center;
 }
+.dash-home .dash-home-intro { flex: 1 1 15rem; overflow-wrap: anywhere; }
+body.has-app-shell .dash-home .dash-home-header > .dash-hero-event {
+  display: inline-flex; gap: .65rem; align-items: center; max-width: 100%; min-height: 44px;
+  padding: .5rem .85rem; border: 1px solid var(--line-soft); border-radius: 14px;
+  color: var(--ink); background: var(--surface); text-decoration: none; text-align: left;
+}
+.dash-home-header > .dash-hero-event > span { display: grid; min-width: 0; gap: 2px; overflow-wrap: anywhere; }
+.dash-home-header .dash-hero-event small { font: 500 .78rem/1.2 var(--font-sans); color: var(--muted); }
+.dash-home-header .dash-hero-event strong { font: 600 .925rem/1.3 var(--font-sans); }
+.dash-home-header .dash-hero-event svg { flex: none; width: 16px; height: 16px; color: var(--accent); }
+.dash-home-header .dash-hero-event:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 body.has-app-shell .dash-home .dash-home-date {
   margin: 0 0 10px;
   font-size: 13px;
@@ -102,7 +118,7 @@ body.has-app-shell .dash-home .dash-stat-row strong, body.has-app-shell .dash-ho
 }
 @media (max-width: 640px) {
   body.has-app-shell .dash-home.scan-workbench { padding: 24px 16px 28px; gap: 22px; }
-  body.has-app-shell .dash-home.scan-workbench > .dash-home-header { align-items: stretch; gap: 14px; }
+  body.has-app-shell .dash-home.scan-workbench > .dash-home-header { flex-direction: row; align-items: center; gap: 8px; }
   body.has-app-shell .dash-home .dash-hero-greeting { font-size: 30px; }
   
   .dash-home .dash-board-heading { align-items: flex-start; gap: 8px; }
@@ -134,3 +150,23 @@ body.has-app-shell .dash-home .dash-stat-row strong, body.has-app-shell .dash-ho
   .dash-home .dash-workspace > .dash-predict { padding: 16px; }
 }
 .dash-predict-actions > a:not(.app-button):hover { text-decoration: underline; text-underline-offset: 4px; }
+
+.dash-final-score > p { display: flex; flex-wrap: wrap; align-items: baseline; gap: .45rem .8rem; color: var(--muted); font-size: .875rem; margin: 0 0 .85rem; }
+.dash-final-score > p strong { color: var(--ink); }
+.dash-final-score > p strong[data-outcome="win"] { color: var(--positive); }
+.dash-final-score dl { display: flex; flex-wrap: wrap; gap: .75rem clamp(.8rem, 3vw, 2rem); margin: 0; }
+.dash-final-score dl > div { display: flex; flex-direction: column-reverse; gap: .25rem; }
+.dash-final-score dt { color: var(--muted); font-size: .8125rem; }
+.dash-final-score dd { margin: 0; color: var(--ink); font: 650 clamp(1.75rem, 3vw, 2.45rem)/1 var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: -.045em; }
+.dash-home .dash-quiet-home .dash-sync-refresh { min-height: 44px; justify-self: start; }
+.dash-home .nm-time-unknown { margin: 0; color: var(--muted); font: 500 .8125rem/1.4 var(--font-sans); }
+.dash-home .nm-projection { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .8rem; margin: .55rem 0; }
+.nm-projection > span { color: var(--muted); font-size: .8125rem; }
+.nm-projection > strong { color: var(--ink); font-size: .95rem; font-variant-numeric: tabular-nums; }
+.dash-home .nm-footer a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); text-decoration: none; }
+.dash-home .nm-footer a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (min-width: 1000px) {
+  .dash-home .dash-workspace:has(.dash-now):has(.dash-predict) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.has-app-shell .dash-home .dash-workspace:has(.dash-predict) > .dash-now,
+  .dash-home .dash-workspace:has(.dash-now) > .dash-predict { align-content: space-between; align-items: start; gap: 1rem; }
+}

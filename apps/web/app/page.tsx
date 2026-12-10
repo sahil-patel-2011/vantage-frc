@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { WaitlistSection } from "../components/marketing/waitlist-section";
 import { MarketingHeroActions, SiteFooter, SiteHeader } from "../components/marketing/site-header";
 import { FAQ } from "../components/marketing/faq";
-import { RobotStudy } from "../components/marketing/robot-study";
-import { SeasonGuide } from "../components/marketing/season-guide";
+import { DashboardDemo } from "../components/marketing/dashboard-demo";
+import { WorkspaceTour } from "../components/marketing/workspace-tour";
+import { ScoutingComparison } from "../components/marketing/scouting-comparison";
 import { marketingPageMetadata, organizationSoftwareJsonLd } from "../lib/marketing/seo";
 import "./field-guide.css";
 
@@ -31,17 +32,18 @@ export default function Home() {
               <h1 className="mx-display" id="mx-hero-title">
                 <span>From the shop</span> <span>to the field.</span>
               </h1>
-              <p className="mx-lead">
-                Plan the build, scout the next robot and bring a match plan to the drive team. One workspace for the people behind the robot.
-              </p>
+            </div>
+            <div className="field-intro-actions">
+              <p className="mx-lead">Pick a scouting station, check the alliance matchup and hand the drive team a plan. The same dashboard keeps the shop schedule and pit tasks in reach.</p>
               <MarketingHeroActions />
               <p className="field-access-note">Free for FRC teams. No credit card needed.</p>
             </div>
-            <RobotStudy />
+            <DashboardDemo />
           </div>
         </section>
 
-        <SeasonGuide />
+        <WorkspaceTour />
+        <ScoutingComparison />
         <section className="field-privacy" id="trust" aria-labelledby="trust-title"><div className="mx-wrap">
           <div><p className="field-kicker">Team records</p><h2 className="mx-h2" id="trust-title">You choose what leaves the pit.</h2></div>
           <div><p>New teams start with private scouting. Team leaders can share structured observations with a partner or the wider scouting network. Scout names and free-text notes stay out of those reports.</p>

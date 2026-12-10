@@ -8,6 +8,7 @@ import { withOrgHref } from "../lib/nav/product-nav";
 import type { PinDefinition } from "../lib/nav/pins";
 import type { Place, PlaceId } from "../lib/nav/places";
 import { ShellSearchResults } from "./shell-search-results";
+import { PalettePageSections } from "./palette-page-sections";
 import { useExitPresence } from "./ui/use-exit-presence";
 import { looksLikeQuestion, type ShellSearch } from "./use-shell-search";
 
@@ -187,6 +188,7 @@ export function AppShellSearchPalette({
           {!search.queryActive && (pins.length > 0 || onEditPins) ? (
             <PalettePins pins={pins} orgId={orgId} onEdit={onEditPins} onClose={onClose} folded={browsing} />
           ) : null}
+          {open && !search.queryActive ? <PalettePageSections key={`${orgId}:${pathname}${pageSearch}`} onClose={onClose} /> : null}
           <a ref={askRef} className="search-palette-ask" href={askHref} onClick={onClose} data-default={looksLikeQuestion(search.query) || undefined}>
             <i><Icon name="sparkles" /></i>
             <span>{question ? <>Ask AI: <strong>“{question}”</strong></> : "Ask AI a question"}</span>

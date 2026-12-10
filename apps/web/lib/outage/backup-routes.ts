@@ -33,6 +33,8 @@ const PAGES = new Set([
   "/twitter-image",
   // Static downloads fetched by scripts, which can't follow a redirect to a page.
   "/team-setup.ps1",
+  "/product-tour/boards.webm",
+  "/product-tour/boards-phone.webm",
   "/vantage-ai-bridge.mjs",
 ]);
 

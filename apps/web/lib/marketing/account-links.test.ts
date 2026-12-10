@@ -21,7 +21,7 @@ describe("marketing account links", () => {
     expect(marketingHeaderLinks(false).find((link) => link.primary)?.href).toBe("/#waitlist");
     expect(marketingHeroLinks(false)).toEqual([
       { href: "/signup", label: "Get started", primary: true },
-      { href: "#season", label: "Explore the season" },
+      { href: "#season", label: "Tour the workspace" },
     ]);
     expect(marketingHeroLinks(false).filter((link) => link.primary)).toHaveLength(1);
     expect(marketingFooterAccountLink(false)).toEqual({ href: "/signin", label: "Sign in" });
@@ -44,6 +44,8 @@ describe("marketing account links", () => {
   });
 
   it("keeps route and desktop guests on the waitlist and sign-in", () => {
+    expect(marketingRoutePrimary(false, {href:"/#waitlist",label:"Request access"}, true)).toEqual({href:"/signup",label:"Get started",primary:true});
+    expect(marketingRoutePrimary(false, {href:"/desktop",label:"Download"}, true).href).toBe("/desktop");
     expect(marketingRoutePrimary(false)).toEqual({
       href: "/#waitlist",
       label: "Join the waitlist",

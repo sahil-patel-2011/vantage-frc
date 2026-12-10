@@ -23,7 +23,7 @@ export function marketingHeroLinks(signedIn: boolean): MarketingAccountLink[] {
   }
   return [
     { href: "/signup", label: "Get started", primary: true },
-    { href: "#season", label: "Explore the season" },
+    { href: "#season", label: "Tour the workspace" },
   ];
 }
 
@@ -37,8 +37,12 @@ export function marketingFooterAccountLink(signedIn: boolean): MarketingAccountL
 export function marketingRoutePrimary(
   signedIn: boolean,
   guest?: { href?: string; label?: string },
+  signupOpen = false,
 ): MarketingAccountLink {
   if (signedIn) return { href: "/dashboard", label: "Open your team", primary: true };
+  if (signupOpen && (!guest?.href || guest.href === "/#waitlist" || guest.href === "#waitlist")) {
+    return { href: "/signup", label: "Get started", primary: true };
+  }
   return {
     href: guest?.href ?? "/#waitlist",
     label: guest?.label ?? "Join the waitlist",

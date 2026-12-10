@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { MarketingRouteActions, SiteFooter, SiteHeader } from "../../../components/marketing/site-header";
 import { marketingPageMetadata } from "../../../lib/marketing/seo";
+import { ProductFigure } from "../../../components/marketing/product-capture";
 
 export const metadata: Metadata = marketingPageMetadata({
   title: "CAD agent — Vantage",
@@ -29,7 +30,7 @@ export default function CadFeaturePage() {
     <div className="marketing-site marketing-lux">
       <SiteHeader />
       <main className="route-page">
-        <header className="lux-route-hero">
+        <header className="lux-route-hero has-visual">
           <p className="lux-kicker">CAD agent</p>
           <h1>CAD starts with a brief.</h1>
           <p>
@@ -39,6 +40,7 @@ export default function CadFeaturePage() {
           <MarketingRouteActions
             companion={{ href: "/features", label: "All features", variant: "secondary" }}
           />
+          <div className="lux-route-hero-visual"><ProductFigure screen="build" caption="Build · the FRCDesign setup guide inside Vantage." /></div>
         </header>
 
         <section className="lux-showcase">

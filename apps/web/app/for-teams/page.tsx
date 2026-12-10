@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { HeroProductPanel } from "../../components/marketing/app-frames";
+import { ProductFigure } from "../../components/marketing/product-capture";
 import { MarketingRouteActions, SiteFooter, SiteHeader } from "../../components/marketing/site-header";
 import { marketingPageMetadata } from "../../lib/marketing/seo";
 import { MARKETING_SEASON, MARKETING_STUDENT_PATH } from "../../lib/marketing/product-story";
@@ -54,7 +54,7 @@ export default function ForTeamsPage() {
           <MarketingRouteActions signIn />
           {/* The right half of the first screen was empty on a laptop: show the product there. */}
           <div className="lux-route-hero-visual">
-            <HeroProductPanel />
+            <ProductFigure screen="plan" caption="Team calendar · a practice workspace, with example meetings." />
           </div>
         </header>
 

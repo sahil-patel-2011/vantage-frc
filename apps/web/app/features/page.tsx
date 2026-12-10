@@ -45,7 +45,7 @@ export default function FeaturesPage() {
               Vantage is organized the way a team works: Competition, Team, Build and Business, plus a place for new
               members to learn. Here is what is inside each one.
             </p>
-            <MarketingPageActions companion={{ href: "/workflow", label: "How it works" }} />
+            <MarketingPageActions companion={{ href: "/#season", label: "Tour the workspace" }} />
           </div>
         </section>
 
@@ -124,7 +124,7 @@ export default function FeaturesPage() {
               Free for every FRC team.
             </h2>
             <p className="mx-lead">
-              Vantage sets teams up one at a time. Join the waitlist, or sign in if your team already invited you.
+              Join with the invitation from your team, or get started to see the current registration options.
             </p>
             <MarketingPageActions companion={{ href: "/signin", label: "Already invited? Sign in" }} />
           </div>

@@ -14,7 +14,7 @@ describe("marketing chrome", () => {
     expect(page).toMatch(/export const revalidate = 86_400/);
     // Slice the hero section, not the imports at the top of the file.
     const heroStart = page.indexOf('className="mx-hero"');
-    const heroEnd = page.indexOf("<SeasonGuide");
+    const heroEnd = page.indexOf("<WorkspaceTour");
     expect(heroStart).toBeGreaterThan(-1);
     expect(heroEnd).toBeGreaterThan(heroStart);
     const hero = page.slice(heroStart, heroEnd);
@@ -25,42 +25,49 @@ describe("marketing chrome", () => {
     const links = src("lib/marketing/account-links.ts");
     expect(actions).toMatch(/MarketingHeroActions/);
     expect(links).toMatch(/Join the waitlist/);
-    expect(links).toMatch(/Explore the season/);
+    expect(links).toMatch(/Tour the workspace/);
     expect(links).toMatch(/Open your team/);
     expect(links).toMatch(/href: "\/dashboard"/);
   });
 
   it("tells the season once, in order, without fake metrics", () => {
     const page = src("app/page.tsx");
-    const order = ["<RobotStudy", "<SeasonGuide", 'id="trust"', "<FAQ", "<WaitlistSection"].map((tag) =>
+    const order = ["<DashboardDemo", "<WorkspaceTour", "<ScoutingComparison", 'id="trust"', "<FAQ", "<WaitlistSection"].map((tag) =>
       page.indexOf(tag),
     );
     expect(order.every((at) => at > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    const sections = src("components/marketing/season-guide.tsx");
-    for (const part of ["Plan", "Scout", "Build", "Learn"]) expect(sections).toContain(`label: "${part}"`);
-    for (const file of ["components/marketing/season-guide.tsx", "components/marketing/robot-study.tsx"]) {
+    const sections = src("components/marketing/workspace-tour.tsx");
+    for (const part of ["scout", "strategy", "picks", "plan", "build"]) expect(sections).toContain(`id:"${part}"`);
+    for (const file of ["components/marketing/workspace-tour.tsx", "components/marketing/scouting-comparison.tsx"]) {
       const text = src(file);
       expect(text).not.toMatch(/\b\d{2,}%|\b\d{3,}\s+teams\b|trusted by|rated \d|\d\.\d stars/i);
     }
   });
 
-  it("labels the robot artwork as a concept and keeps decorative shapes out of keyboard navigation", () => {
-    const art = src("components/marketing/robot-study.tsx");
-    expect(art).toContain("<figcaption>");
-    expect(art).toContain("Concept drawing");
-    expect(art).toMatch(/<svg[^>]*aria-hidden="true"[^>]*focusable="false"/);
-    expect(art).not.toMatch(/<(?:a|button|input)\b/);
+  it("ships real locally captured media and independently sourced comparison copy", () => {
+    const art = src("components/marketing/dashboard-demo.tsx");
+    expect(art).toContain("Recorded in a practice workspace");
+    expect(art).toContain("prefers-reduced-motion");
+    expect(art).not.toContain("<iframe");
+    for (const suffix of ["", "-phone"]) {
+      for (const name of ["home","scout","forecast","picks","plan","build"]) {
+        expect(readFileSync(join(WEB,`public/product-tour/${name}${suffix}.webp`)).subarray(8,12).toString()).toBe("WEBP");
+      }
+      const movie=readFileSync(join(WEB,`public/product-tour/boards${suffix}.webm`));
+      expect(movie.subarray(0,4).toString("hex")).toBe("1a45dfa3");
+      expect(movie.length).toBeLessThan(750_000);
+    }
+    const comparison = src("components/marketing/scouting-comparison.tsx");
+    expect(comparison).toContain("https://lovat.app/");
+    expect(comparison).toContain("https://github.com/PWNAGERobotics/ScoutingPASS");
   });
 
   it("public previews disclose their purpose without invented data or inaccessible links", () => {
-    const frames = src("components/marketing/app-frames.tsx");
-    expect(frames).toContain("Product overview");
-    expect(frames).toContain("Workflow overview");
-    expect(frames).toContain("href={hub.href}");
-    expect(frames).not.toMatch(/Chance (we win|to win)|mk-hero-win|mk-shape-win|width:.*%/);
-    for (const route of ["features", "for-teams", "workflow", "features/strategy"]) {
-      expect(src(`app/${route}/page.tsx`)).not.toContain('className="lux-route-hero-visual" aria-hidden="true"');
+    for (const route of ["for-teams", "workflow", "features/strategy","features/cad"]) {
+      const page=src(`app/${route}/page.tsx`);
+      expect(page).toMatch(/<ProductFigure screen=/);
+      expect(page).not.toContain('className="lux-route-hero-visual" aria-hidden="true"');
     }
   });
 

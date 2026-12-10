@@ -68,9 +68,14 @@ for (const width of [390, 768, 1440]) {
     await dialog.getByText("Event details", { exact: true }).click();
     await expect(dialog.locator("form")).toHaveCount(1);
     await expect(title).toHaveValue("Drive practice");
-    const action = await dialog.getByRole("button", { name: "Add event", exact: true }).boundingBox();
-    const bounds = await dialog.boundingBox();
-    expect(action && bounds && action.y + action.height <= bounds.y + bounds.height).toBe(true);
+    // Measure both boxes in the same frame while the phone sheet settles.
+    const submit = dialog.getByRole("button", { name: "Add event", exact: true });
+    await expect.poll(() => submit.evaluate(button => {
+      const action = button.getBoundingClientRect();
+      const bounds = button.closest('[role="dialog"]')!.getBoundingClientRect();
+      return action.top >= bounds.top && action.bottom <= Math.min(bounds.bottom, innerHeight) &&
+        action.left >= bounds.left && action.right <= bounds.right;
+    })).toBe(true);
     await accessible(page);
     await page.screenshot({ path: info.outputPath(`calendar-${width}.png`) });
   });
