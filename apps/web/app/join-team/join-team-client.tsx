@@ -18,7 +18,7 @@ import { probeSessionUser } from "../../lib/nav/session-probe";
 import "./join-team.css";
 
 function JoinFrame({ children }: { children: ReactNode }) {
-  return <EntryFrame label="Join a team" heading="Find your crew." description="Your team lead shares the join code. Use the email you want to keep on your team account.">
+  return <EntryFrame label="Join a team" heading="Your team’s join code" description="Ask your team lead for the code. Use the email you want to keep on your team account.">
     <section className="join-team-card" aria-labelledby="join-team-title">{children}</section>
   </EntryFrame>;
 }

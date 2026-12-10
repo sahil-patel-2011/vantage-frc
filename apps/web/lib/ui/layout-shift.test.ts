@@ -33,9 +33,9 @@ describe("loading does not push the page around", () => {
     expect(css).toMatch(/body\.has-app-shell :is\(\.module-page, \.dash-home\) \{\n {2}animation: none;/);
   });
 
-  it("Home's greeting has no 'Welcome' frame on a client navigation back to it", () => {
-    const view = read("app/dashboard/dashboard-home-view.tsx");
-    expect(view).toMatch(/const hello = hydrated \? greeting\(\) : "Welcome";/);
-    expect(read("lib/ui/use-hydrated.ts")).toMatch(/useSyncExternalStore\(\s*subscribe,\s*\(\) => true,\s*\(\) => false,?\s*\)/);
+  it("the route and client loading states share the same dashboard heading without guessing an event", () => {
+    expect(read("app/dashboard/loading.tsx")).toContain("<DashboardHomeSkeleton />");
+    expect(read("app/dashboard/dashboard-home-view.tsx")).toContain("if (!homeReady) return <DashboardHomeSkeleton />");
+    expect(read("app/dashboard/dashboard-now-card.tsx")).toContain(">Team dashboard</h1>");
   });
 });

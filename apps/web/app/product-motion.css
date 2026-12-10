@@ -1,12 +1,10 @@
 /*
- * Product motion — the last layer, loaded after every other product sheet.
+ * Motion for controls that open, select or disclose something.
  *
  * The app already had page entrance (soft-ui.css motion-page-in), press
  * feedback (.app-button), colour transitions on every control
  * (vantage-fluid.css) and dialog entrances (components/ui/ui.module.css).
- * This fills in everything that still appeared or changed without moving:
- * cards, dashboard widgets, hub tabs, the sidebar, menus and popovers,
- * checkboxes, tab panels, toasts, disclosures.
+ * Scores, saved cards and list rows stay still as data arrives.
  *
  * Rules of the road, so this stays subtle and safe:
  * - Every duration is a vantage-fluid token. Those are 0ms under
@@ -15,12 +13,9 @@
  *   through a stagger delay, and once the run ends nothing is left applied.
  *   `both` leaves an identity transform on the element for good, which makes
  *   every card the containing block for any position:fixed descendant.
- * - Hover lifts use the separate `translate` property so they never fight an
- *   entrance that is still running.
  * - Broad selectors sit inside :where() (zero specificity), so any component
  *   that already choreographs its own motion keeps it.
- * - Dashboard grid items are placed with inline transforms; only the card
- *   inside them animates.
+ * - Dashboard grid transforms belong to its drag/resize interaction.
  */
 
 @keyframes card-arrive {
@@ -52,78 +47,23 @@
   }
 }
 
-@keyframes check-pop {
-  0% {
-    transform: scale(0.82);
-  }
-  60% {
-    transform: scale(1.08);
-  }
-  100% {
-    transform: none;
-  }
-}
-
 @keyframes rail-pick {
   from {
     background-color: transparent;
   }
 }
 
-/* ── Cards ─────────────────────────────────────────────────────────────── */
-
-/* Cards settle into place one after another instead of the page arriving as
-   one slab. Six steps of stagger, then everything else together. */
-:where(body.has-app-shell .module-page, .scouting-product main) :where(.app-card, .edc-card, .soft-empty, .soft-empty-compact) {
-  animation: card-arrive var(--dur-sheet) var(--ease-settle) backwards;
-}
-:where(body.has-app-shell .module-page, .scouting-product main) :where(.app-card, .edc-card):nth-child(2) { animation-delay: 40ms; }
-:where(body.has-app-shell .module-page, .scouting-product main) :where(.app-card, .edc-card):nth-child(3) { animation-delay: 80ms; }
-:where(body.has-app-shell .module-page, .scouting-product main) :where(.app-card, .edc-card):nth-child(4) { animation-delay: 120ms; }
-:where(body.has-app-shell .module-page, .scouting-product main) :where(.app-card, .edc-card):nth-child(5) { animation-delay: 160ms; }
-:where(body.has-app-shell .module-page, .scouting-product main) :where(.app-card, .edc-card):nth-child(n + 6) { animation-delay: 200ms; }
-
-/* Cards that are themselves links lift a pixel under the pointer. */
+/* Keep a linked card's hit area steady while pointing or reading. */
 :where(body.has-app-shell, .scouting-product) :where(a.app-card, a.edc-card, a.soft-panel, a.kit-row) {
   transition:
-    translate var(--dur-move) var(--ease-settle),
-    box-shadow var(--dur-move) var(--ease-out),
     border-color var(--dur-tint) var(--ease-out),
     background-color var(--dur-tint) var(--ease-out);
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   :where(body.has-app-shell, .scouting-product) :where(a.app-card, a.edc-card, a.soft-panel):hover {
-    translate: 0 -2px;
-    box-shadow: 0 10px 28px -18px rgba(15, 23, 42, 0.45);
+    border-color: var(--line);
   }
 }
-
-/* ── Dashboard ─────────────────────────────────────────────────────────── */
-
-.dash-home .dash-grid-item .dash-widget {
-  animation: card-arrive var(--dur-sheet) var(--ease-settle) backwards;
-  transition:
-    translate var(--dur-move) var(--ease-settle),
-    box-shadow var(--dur-move) var(--ease-out),
-    border-color var(--dur-tint) var(--ease-out);
-}
-.dash-home .dash-grid-item:nth-child(2) .dash-widget { animation-delay: 50ms; }
-.dash-home .dash-grid-item:nth-child(3) .dash-widget { animation-delay: 100ms; }
-.dash-home .dash-grid-item:nth-child(4) .dash-widget { animation-delay: 150ms; }
-.dash-home .dash-grid-item:nth-child(5) .dash-widget { animation-delay: 200ms; }
-.dash-home .dash-grid-item:nth-child(n + 6) .dash-widget { animation-delay: 240ms; }
-@media (hover: hover) {
-  .dash-home .dash-grid-item:not(.is-editing):hover .dash-widget {
-    translate: 0 -2px;
-    box-shadow: 0 12px 30px -20px rgba(15, 23, 42, 0.45);
-  }
-}
-/* The top-of-home cards (what to do now, this week, first week). */
-.dash-home > :where(.dash-now, .dash-first-week, .dash-role-strip, .dash-setup-banner) {
-  animation: card-arrive var(--dur-sheet) var(--ease-settle) backwards;
-}
-.dash-home > .dash-first-week { animation-delay: 40ms; }
-.dash-home > .dash-role-strip { animation-delay: 80ms; }
 
 /* ── Hub tabs ──────────────────────────────────────────────────────────── */
 
@@ -163,16 +103,6 @@ body.has-app-shell .product-hub .product-hub-tabs.soft-tab-bar button[aria-selec
 .soft-island a[aria-current="page"],
 .scouting-tabs a.is-active {
   animation: rail-pick var(--dur-move) var(--ease-out);
-}
-.soft-island a[aria-current="page"] svg {
-  animation: check-pop var(--dur-move) var(--ease-settle);
-}
-
-/* ── Form controls ─────────────────────────────────────────────────────── */
-
-/* Ticking a box gives a small, springy acknowledgement. */
-:where(body.has-app-shell, .scouting-product) :where(input[type="checkbox"]:checked, input[type="radio"]:checked) {
-  animation: check-pop var(--dur-move) var(--ease-settle);
 }
 
 /* ── Toasts and disclosures ────────────────────────────────────────────── */

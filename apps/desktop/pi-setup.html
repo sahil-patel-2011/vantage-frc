@@ -1,10 +1,10 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'">
-<title>Pit TV connection</title><style>
-:root{color-scheme:light dark;font:100%/1.5 system-ui,sans-serif;background:Canvas;color:CanvasText}*{box-sizing:border-box}
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>Pit TV connection</title><link rel="stylesheet" href="desktop-palette.css"><style>
+:root{font:100%/1.5 system-ui,sans-serif;background:var(--bg);color:var(--ink)}*{box-sizing:border-box}
 main{max-width:35rem;margin:2rem auto;padding:0 1.25rem}h1{font-size:2rem;line-height:1.1;letter-spacing:-.04em}h2{font-size:1.15rem}
 form,label{display:grid;gap:.45rem}form{gap:1rem}input,select,button{min-height:44px;font:inherit;border:1px solid GrayText;border-radius:.65rem;padding:.5rem .7rem}
-button{background:Highlight;color:HighlightText;border:0;font-weight:600;cursor:pointer}details{margin-top:1.2rem}summary{cursor:pointer;min-height:44px}code{overflow-wrap:anywhere;user-select:all}[hidden]{display:none}
+button{background:var(--primary);color:var(--primary-ink);border:0;font-weight:600;cursor:pointer}details{margin-top:1.2rem}summary{cursor:pointer;min-height:44px}code{overflow-wrap:anywhere;user-select:all}[hidden]{display:none}
 </style></head><body><main><h1>Connect the pit TV</h1>
 <p>Already online? Edit and save the board in Pit TV. The paired screen picks it up automatically.</p>
 <h2>Bring Wi-Fi on a USB drive</h2><p>For a Pi running Raspberry Pi OS with NetworkManager. This works without internet. Network details stay on this computer and the drive.</p>

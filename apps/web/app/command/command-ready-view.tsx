@@ -3,6 +3,7 @@
 import { ourSideRange } from "../../lib/strategy/our-side-range";
 import type { ReactNode } from "react";
 import { Icon } from "../../components/icon";
+import { MatchLineups } from "../../components/match-lineups";
 import { DataSourceDegradedBanner } from "../../components/data-source-degraded-banner";
 import { OfflineBanner } from "../../components/offline-banner";
 import { VenueShortcutCheatsheet, type VenueShortcut } from "../../hooks/use-venue-shortcuts";
@@ -203,26 +204,10 @@ export function CommandReadyView({
                 </span>
               </div>
               {next.ourAlliance ? (
-                <div className="nm-sides edc-sides">
-                  <div className="nm-side">
-                    <span>With us</span>
-                    <div className="nm-teams">
-                      {(next.ourAlliance === "red" ? next.red.teamKeys : next.blue.teamKeys)
-                        .filter((key) => key !== snap?.teamKey)
-                        .map((key) => (
-                          <b key={key}>{teamLabel(key)}</b>
-                        ))}
-                    </div>
-                  </div>
-                  <div className="nm-side nm-against">
-                    <span>Against</span>
-                    <div className="nm-teams">
-                      {(next.ourAlliance === "red" ? next.blue.teamKeys : next.red.teamKeys).map((key) => (
-                        <b key={key}>{teamLabel(key)}</b>
-                      ))}
-                    </div>
-                  </div>
-                </div>
+                <MatchLineups
+                  partners={(next.ourAlliance === "red" ? next.red : next.blue).teamKeys.filter(key => key !== snap.teamKey).map(key => teamLabel(key))}
+                  opponents={(next.ourAlliance === "red" ? next.blue : next.red).teamKeys.map(key => teamLabel(key))}
+                />
               ) : null}
               {/* The Red/Blue rows only repeated "With … vs …" above; they stay for a match
                   we are not in, where "With" has nothing to say. */}

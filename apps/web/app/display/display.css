@@ -170,11 +170,9 @@
 .event-board-copy h2 { margin: 0; font-size: 1.35rem; }
 .event-board-copy p { margin: 0; color: var(--muted); line-height: 1.45; }
 .event-board-badge {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--accent);
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--muted);
 }
 .ebp {
   aspect-ratio: 16 / 9;
@@ -195,15 +193,13 @@
   justify-content: space-between;
   gap: 10px;
   font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  opacity: 0.7;
+  opacity: 0.85;
 }
 .ebp-head span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ebp-body { flex: 1; display: grid; align-content: center; gap: 8px; min-height: 0; }
-.ebp-big { font-size: clamp(1.4rem, 3.4vw, 2.4rem); font-weight: 900; line-height: 1.05; }
+.ebp-big { font-size: clamp(1.4rem, 3.4vw, 2.4rem); font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .ebp-big small { font-size: 0.5em; font-weight: 700; opacity: 0.75; }
-.ebp-band { margin: 0; padding: 6px 10px; border-radius: 8px; font-weight: 900; letter-spacing: 0.04em; }
+.ebp-band { margin: 0; padding: 6px 10px; border-radius: 8px; font-weight: 600; }
 .ebp-band.is-red { background: #b91c1c; }
 .ebp-band.is-blue { background: #1d4ed8; }
 .ebp-line { margin: 0; font-size: 13px; opacity: 0.85; white-space: pre-wrap; }
@@ -1019,9 +1015,8 @@
 .kp.is-blue { box-shadow: inset 6px 0 0 #60a5fa; }
 .kp-label {
   font-size: clamp(0.7rem, min(11cqh, 4.2cqw), 1.3rem);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  opacity: 0.6;
+  font-weight: 500;
+  opacity: 0.82;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1040,7 +1035,8 @@
 }
 .kp-value {
   font-size: clamp(1rem, min(28cqh, 10cqw), 5rem);
-  font-weight: 800;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   line-height: 1.2;
   padding-bottom: 0.05em;
 }
@@ -1071,7 +1067,8 @@
 .kp-hero-title {
   display: block;
   font-size: clamp(2rem, min(17cqh, 10cqw), 9rem);
-  font-weight: 900;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
   white-space: nowrap;
   overflow: hidden;
@@ -1091,7 +1088,7 @@
 .kp-clock strong {
   display: block;
   font-size: clamp(2rem, min(17cqh, 10cqw), 9rem);
-  font-weight: 900;
+  font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -1112,15 +1109,14 @@
   padding: clamp(0.3rem, 2cqh, 1rem) clamp(0.6rem, 2cqw, 1.5rem);
   border-radius: 12px;
   font-size: clamp(1.4rem, min(10cqh, 6cqw), 5.5rem);
-  font-weight: 900;
-  letter-spacing: 0.04em;
+  font-weight: 600;
+  letter-spacing: normal;
   line-height: 1.05;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   background: rgba(255, 255, 255, 0.08);
 }
-.kp-bumper small { font-size: 0.4em; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.9; margin-left: 0.5em; }
 .kp-bumper.is-red { background: #b91c1c; color: #fff; }
 .kp-bumper.is-blue { background: #1d4ed8; color: #fff; }
 .kp-sides {
@@ -1134,15 +1130,14 @@
 .kp-sides h3 {
   margin: 0 0 0.3em;
   font-size: clamp(0.8rem, min(4cqh, 2.2cqw), 1.5rem);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  opacity: 0.6;
+  font-weight: 550;
+  opacity: 0.82;
 }
 .kp-lineup { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.2em; }
 .kp-lineup li { display: flex; align-items: baseline; gap: 0.5em; min-width: 0; }
 .kp-lineup b {
   font-size: clamp(1.4rem, min(10.5cqh, 6cqw), 6rem);
-  font-weight: 900;
+  font-weight: 600;
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
 }

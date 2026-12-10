@@ -3,40 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <title>Vantage — sign in</title>
+    <link rel="stylesheet" href="desktop-palette.css" />
     <style>
-      :root {
-        color-scheme: light dark;
-        --bg: #f7f6f2;
-        --panel: #ffffff;
-        --ink: #17150f;
-        --muted: #5c574b;
-        --line: #e4e1d7;
-        --primary: #1f4fd6;
-        --primary-ink: #ffffff;
-        --mark: #14243a;
-        --mark-accent: #1457d9;
-        --code-bg: #f2f0ea;
-        --danger: #a3341f;
-      }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #14130f;
-          --panel: #1d1b16;
-          --ink: #f2f0e9;
-          --muted: #a9a494;
-          --line: #2c2a23;
-          --primary: #6e9bff;
-          --primary-ink: #071014;
-          --mark: #e8ecf5;
-          --mark-accent: #6f9bff;
-          --code-bg: #26241e;
-          --danger: #ff9d87;
-        }
-      }
       * { box-sizing: border-box; margin: 0; }
       html, body { height: 100%; }
       body {
-        font-family: "Segoe UI", system-ui, sans-serif;
         background: var(--bg);
         color: var(--ink);
         display: grid;
@@ -59,8 +30,8 @@
       .wordmark {
         font-size: 0.82rem;
         font-weight: 600;
-        letter-spacing: 0.34em;
-        text-transform: uppercase;
+        letter-spacing: normal;
+        text-transform: none;
         color: var(--muted);
       }
       .card {
@@ -118,7 +89,7 @@
         font-size: 0.72rem;
         font-weight: 600;
         letter-spacing: 0.18em;
-        text-transform: uppercase;
+        text-transform: none;
         color: var(--muted);
       }
       .code {

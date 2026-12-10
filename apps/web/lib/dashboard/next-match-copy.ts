@@ -22,7 +22,7 @@ const usable = (value: unknown): value is number =>
  * from before this change has only `errorBand`, and printing nothing would be
  * worse than printing what it knew.
  */
-export function nextMatchScoreLine(input: {
+type ScoreEstimate = {
   redPredicted: number;
   bluePredicted: number;
   errorBand?: number | null;
@@ -32,25 +32,36 @@ export function nextMatchScoreLine(input: {
   redHigh?: number | null;
   blueLow?: number | null;
   blueHigh?: number | null;
-}): string {
+};
+
+function scoreRange(low: number | null | undefined, high: number | null | undefined) {
+  if (typeof low !== "number" || typeof high !== "number" || !Number.isFinite(low) || !Number.isFinite(high) || low < 0 || high < low) return null;
+  return `${Math.round(low)} to ${Math.round(high)}`;
+}
+
+/** Separate the point estimates from their uncertainty for the two-column score sheet. */
+export function nextMatchScoreSheet(input: ScoreEstimate) {
   const red = Math.round(input.redPredicted);
   const blue = Math.round(input.bluePredicted);
+  const redRange = scoreRange(input.redLow, input.redHigh);
+  const blueRange = scoreRange(input.blueLow, input.blueHigh);
 
-  if (
-    Number.isFinite(input.redLow) &&
-    Number.isFinite(input.redHigh) &&
-    Number.isFinite(input.blueLow) &&
-    Number.isFinite(input.blueHigh)
-  ) {
-    return `Red ${Math.round(input.redLow!)} to ${Math.round(input.redHigh!)} · Blue ${Math.round(input.blueLow!)} to ${Math.round(input.blueHigh!)}`;
+  if (redRange !== null && blueRange !== null) {
+    return { kind: "range", red, blue, redRange, blueRange, note: null } as const;
   }
 
   if (usable(input.redBand) && usable(input.blueBand)) {
-    return `Red ${red} ±${Math.round(input.redBand)} · Blue ${blue} ±${Math.round(input.blueBand)}`;
+    return { kind: "band", red, blue, redRange: `±${Math.round(input.redBand)}`, blueRange: `±${Math.round(input.blueBand)}`, note: null } as const;
   }
 
-  const band = usable(input.errorBand) ? ` · ${typicalScoreErrorCopy(input.errorBand)}` : "";
-  return `Red ${red} · Blue ${blue}${band}`;
+  return { kind: "total", red, blue, redRange: null, blueRange: null, note: usable(input.errorBand) ? typicalScoreErrorCopy(input.errorBand) : null } as const;
+}
+
+export function nextMatchScoreLine(input: ScoreEstimate): string {
+  const score = nextMatchScoreSheet(input);
+  if (score.kind === "range") return `Red ${score.redRange} · Blue ${score.blueRange}`;
+  if (score.kind === "band") return `Red ${score.red} ${score.redRange} · Blue ${score.blue} ${score.blueRange}`;
+  return `Red ${score.red} · Blue ${score.blue}${score.note ? ` · ${score.note}` : ""}`;
 }
 
 /**

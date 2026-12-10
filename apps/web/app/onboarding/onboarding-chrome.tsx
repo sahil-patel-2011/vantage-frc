@@ -16,7 +16,7 @@ export function OnboardingLoadShell({
   onRetry?: () => void;
 }) {
   return (
-    <EntryFrame className="onboarding-page onboarding-flow-page" label="Team setup" heading="Make yourself at home." description="Your profile and team settings carry across the devices you use with Vantage.">
+    <EntryFrame className="onboarding-page onboarding-flow-page" label="Team setup" heading="Your team profile" description="Your profile and team settings carry across the devices you use with Vantage.">
       <section
         className="onboarding-card onboarding-flow-card"
         aria-labelledby="onboarding-load-title"

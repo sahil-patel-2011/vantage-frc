@@ -2,39 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'unsafe-inline'" />
     <title>Vantage — Local AI</title>
+    <link rel="stylesheet" href="desktop-palette.css" />
     <style>
-      :root {
-        color-scheme: light dark;
-        --bg: #f7f6f2;
-        --panel: #ffffff;
-        --ink: #17150f;
-        --muted: #5c574b;
-        --line: #e4e1d7;
-        --primary: #1f4fd6;
-        --primary-ink: #ffffff;
-        --good: #1f7a45;
-        --warn: #8a5a00;
-        --danger: #a3341f;
-      }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #14130f;
-          --panel: #1d1b16;
-          --ink: #f2f0e9;
-          --muted: #a9a494;
-          --line: #2c2a23;
-          --primary: #6e9bff;
-          --primary-ink: #071014;
-          --good: #6fd39a;
-          --warn: #f0c060;
-          --danger: #ff9d87;
-        }
-      }
       * { box-sizing: border-box; margin: 0; }
       body {
-        font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
         background: var(--bg);
         color: var(--ink);
         padding: 24px;

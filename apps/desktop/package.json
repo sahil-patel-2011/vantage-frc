@@ -45,6 +45,7 @@
     ],
     "files": [
       "dist/**/*",
+      "desktop-palette.css",
       "offline.html",
       "gate.html",
       "welcome.html",

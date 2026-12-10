@@ -9,14 +9,12 @@ import type { Me } from "./dashboard-board-types";
 export function DashboardHomeHeader({
   me,
   orgId,
-  greetingText,
   editing,
   detail,
   eventName,
 }: {
   me: Me;
   orgId: string;
-  greetingText: string;
   editing: boolean;
   detail: string;
   eventName: unknown;
@@ -38,21 +36,21 @@ export function DashboardHomeHeader({
     return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", update); };
   }, []);
   const dim = editing ? ({ inert: true, "data-edit-dim": "true" } as const) : {};
+  const event = typeof eventName === "string" ? eventName.trim() : "";
   return (
     <header className="dash-home-header" {...dim}>
       <div className="dash-home-intro">
-        <p className="dash-home-date">{today || "Your workspace"}</p>
-        {/* The greeting is what is specific to opening the page; the team number is in the
-            top bar on every page, so it is not repeated here. */}
-        <h1 className="dash-hero-greeting">{greetingText}</h1>
+        <p className="dash-home-date">
+          {event && <span>Active event</span>}{event && today && <span aria-hidden="true"> · </span>}{today}
+        </p>
+        <h1 className="dash-hero-greeting">{event ? (
+          <a className="dash-event-title" data-tour="event" href={withOrgHref("/command", orgId || null)}>
+            {event}<Icon name="chevron" />
+          </a>
+        ) : "Team dashboard"}</h1>
         {me.teamNumber && orgNameAddsDetail(me.teamNumber, me.orgName) ? <p className="dash-hero-org">{me.orgName}</p> : null}
         {detail ? <p>{detail}</p> : null}
       </div>
-      {typeof eventName === "string" && eventName.trim() ? (
-        <a className="dash-hero-event" data-tour="event" href={withOrgHref("/command", orgId || null)}>
-          <Icon name="pin" /><span><small>Active event</small><strong>{eventName}</strong></span><Icon name="chevron" />
-        </a>
-      ) : null}
     </header>
   );
 }

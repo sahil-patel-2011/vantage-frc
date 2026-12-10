@@ -3,31 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <title>Vantage — offline</title>
+    <link rel="stylesheet" href="desktop-palette.css" />
     <style>
-      :root {
-        color-scheme: light dark;
-        --bg: #f7f6f2;
-        --panel: #ffffff;
-        --ink: #17150f;
-        --muted: #5c574b;
-        --line: #e4e1d7;
-        --accent: #17150f;
-        --accent-ink: #f7f6f2;
-      }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #14130f;
-          --panel: #1d1b16;
-          --ink: #f2f0e9;
-          --muted: #a9a494;
-          --line: #2c2a23;
-          --accent: #f2f0e9;
-          --accent-ink: #14130f;
-        }
-      }
       * { box-sizing: border-box; margin: 0; }
       body {
-        font-family: "Segoe UI", system-ui, sans-serif;
         background: var(--bg);
         color: var(--ink);
         min-height: 100vh;
@@ -44,8 +23,8 @@
       }
       .word {
         font-size: 0.8rem;
-        letter-spacing: 0.32em;
-        text-transform: uppercase;
+        letter-spacing: normal;
+        text-transform: none;
         color: var(--muted);
         margin-bottom: 20px;
       }

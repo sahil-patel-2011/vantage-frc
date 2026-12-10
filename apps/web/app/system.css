@@ -19,6 +19,7 @@
   --accent-soft: var(--brand-blue-soft);
   --positive: #15803d;
   --critical: #b91c1c;
+  --alliance-red: #b3343a;
   --alliance-blue: #1d4ed8;
   --warning: #87580a;
   --warning-soft: color-mix(in srgb, var(--warning) 14%, var(--surface));
@@ -141,6 +142,7 @@
   --accent-soft: #213d43;
   --positive: #7cd4a0;
   --critical: #ffa397;
+  --alliance-red: #ff9a9d;
   --alliance-blue: #93b4e8;
   --warning: #eac078;
   --tone-plate-mix: 24%;
@@ -183,6 +185,7 @@ body {
     --accent-soft: #213d43;
     --positive: #7cd4a0;
     --critical: #ffa397;
+    --alliance-red: #ff9a9d;
     --alliance-blue: #93b4e8;
     --warning: #eac078;
     --tone-plate-mix: 24%;

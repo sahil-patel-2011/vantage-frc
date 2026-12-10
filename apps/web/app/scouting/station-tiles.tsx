@@ -31,9 +31,9 @@ export function StationTiles({ card, coverage, quick = false, watched = false, s
           const yours = robot.assignedToYou ? " · Yours" : robot.teamKey === ownTeamKey ? " · Us" : "";
           const status = `${stationLabel[state]}${suggested === robot ? " · Recommended" : ""}`;
           const picked = selected?.matchKey === matchKey && selected.teamKey === robot.teamKey;
-          return <button key={`${alliance}:${robot.station}`} type="button" aria-pressed={selected ? picked : undefined}
+          return <button key={`${alliance}:${robot.station}`} type="button" data-alliance={alliance} aria-pressed={selected ? picked : undefined}
             style={{ gridColumn: robot.station }}
-            className={[quick ? `qs-robot is-${alliance}` : "next-match-robot", picked && "is-selected", robot.assignedToYou && "is-mine",
+            className={["station-slot", quick ? `qs-robot is-${alliance}` : "next-match-robot", picked && "is-selected", robot.assignedToYou && "is-mine",
               occupiedStation(state) && "station-occupied"].filter(Boolean).join(" ")}
             aria-label={`Scout team ${robot.teamNumber}, ${seat}${yours}, ${status}`}
             onClick={() => onPick(matchKey, robot.teamKey)}>

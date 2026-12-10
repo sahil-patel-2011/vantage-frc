@@ -1,0 +1,10 @@
+.sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  align-items: start;
+  gap: 8px 16px;
+  margin: 0;
+  color: var(--ink);
+}
+.sides dt { color: var(--muted); font: 500 13px/1.4 var(--font-sans); }
+.sides dd { margin: 4px 0 0; font: 550 15px/1.45 var(--font-sans); font-variant-numeric: tabular-nums; }

@@ -1,0 +1,24 @@
+/* Packaged with the local pages: setup and recovery never need the hosted CSS.
+   light-dark follows Electron's nativeTheme and the first-run appearance preview. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f5f5f7, #161618);
+  --panel: light-dark(#fff, #222225);
+  --code-bg: light-dark(#f0f0f3, #2c2c30);
+  --ink: light-dark(#1d1d1f, #f5f5f7);
+  --muted: light-dark(#585862, #b1b1b8);
+  --line: light-dark(#d5d5db, #45454c);
+  --primary: light-dark(#075dcc, #8db7ff);
+  --primary-ink: light-dark(#fff, #11254b);
+  --accent: var(--primary);
+  --accent-ink: var(--primary-ink);
+  --mark: var(--ink);
+  --mark-accent: var(--primary);
+  --good: light-dark(#217437, #81d8a4);
+  --warn: light-dark(#87580a, #edc681);
+  --danger: light-dark(#ab2635, #ffa1a2);
+}
+body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+@media (forced-colors: active) {
+  :root { --ink: CanvasText; --bg: Canvas; --panel: Canvas; --primary: Highlight; --primary-ink: HighlightText; }
+}

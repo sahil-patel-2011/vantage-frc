@@ -96,20 +96,6 @@
   margin-block: -8px;
 }
 
-/* ===== Event day, redone (2026-09-25): the same team chips and win bar as Home ===== */
-.edc-sides { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 4px 0 0; }
-.edc-sides .nm-side { display: grid; gap: 6px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--ink) 4%, transparent); }
-.edc-sides .nm-side > span { color: var(--muted); font: 700 11px/1 var(--font-source-sans, system-ui); }
-.edc-sides .nm-teams { display: flex; flex-wrap: wrap; gap: 6px; }
-.edc-sides .nm-teams b {
-  display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: 8px;
-  background: var(--surface); border: 1px solid var(--line); font: 700 15px/1 var(--font-source-sans, system-ui);
-  font-variant-numeric: tabular-nums;
-}
-.edc-match-hero.alliance-red ~ .edc-sides .nm-side:not(.nm-against),
-.edc-match-hero.alliance-blue ~ .edc-sides .nm-against { box-shadow: inset 3px 0 0 #d43a3a; }
-.edc-match-hero.alliance-blue ~ .edc-sides .nm-side:not(.nm-against),
-.edc-match-hero.alliance-red ~ .edc-sides .nm-against { box-shadow: inset 3px 0 0 #2563eb; }
 .edc-bar { height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 8%, transparent); overflow: hidden; margin: 2px 0 6px; }
 .edc-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .edc-why { margin: 4px 0 0; }

@@ -6,6 +6,15 @@ import { Button } from "./button";
 import { PageHeader } from "./page-header";
 
 describe("PageHeader", () => {
+  it("uses the heading for the current page without repeating it in a text trail", () => {
+    const render = (breadcrumbs: string, title: string) => renderToStaticMarkup(createElement(PageHeader, { breadcrumbs, title }));
+    expect(render("Competition / Scouting / Pit scout", "Pit scout")).toContain('class="breadcrumbs">Competition / Scouting</span>');
+    expect(render("Settings › Access and roles", "Access and roles")).toContain('class="breadcrumbs">Settings</span>');
+    expect(render("Teams", "Teams")).not.toContain('class="breadcrumbs"');
+    expect(render("Build / I/O", "Pin map")).toContain("Build / I/O");
+    const linked = createElement("a", { href: "/team" }, "Team");
+    expect(renderToStaticMarkup(createElement(PageHeader, { breadcrumbs: linked, title: "Team" }))).toContain('href="/team"');
+  });
   it("puts page actions in the shared discoverable action region", () => {
     const markup = renderToStaticMarkup(
       createElement(
