@@ -9,6 +9,8 @@
  * connection that will never come, and no page can crash on one.
  */
 
+import { PUBLIC_PRODUCT_FILM_FILES } from "../product-films";
+
 export type BackupRoute = "pass" | "api_unavailable" | "signed_out" | "notice";
 
 /** Pages that render without a database: the marketing site, legal pages and the notice itself. */
@@ -35,6 +37,7 @@ const PAGES = new Set([
   "/team-setup.ps1",
   "/product-tour/boards.webm",
   "/product-tour/boards-phone.webm",
+  ...PUBLIC_PRODUCT_FILM_FILES,
   "/vantage-ai-bridge.mjs",
 ]);
 

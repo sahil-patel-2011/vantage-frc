@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { HOME_FILM } from "../../lib/product-films";
 
 /** One silent pass through a real board switch. Keep the responsive capture
  * visible until a video frame is available, including on unsupported codecs. */
@@ -15,7 +16,7 @@ export function DashboardDemo() {
   function play() {
     const player = video.current;
     if (!player) return;
-    if (!player.src) player.src = `/product-tour/boards${matchMedia("(max-width: 640px)").matches ? "-phone" : ""}.webm`;
+    if (!player.src) player.src = matchMedia("(max-width: 640px)").matches ? HOME_FILM.phone : HOME_FILM.desktop;
     if (player.ended) player.currentTime = 0;
     void player.play().catch(() => {
       if (player.error) { setHasFrame(false); setPhase("unavailable"); }
@@ -25,7 +26,7 @@ export function DashboardDemo() {
 
   useEffect(() => {
     const player = video.current, anchor = frame.current;
-    if (!player || !anchor || !player.canPlayType("video/webm")) return;
+    if (!player || !anchor || !player.canPlayType("video/mp4")) return;
     setReady(true);
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     const small = matchMedia("(max-width: 640px)");
@@ -60,9 +61,9 @@ export function DashboardDemo() {
       }}><span aria-hidden="true">{phase==="playing" ? "Ⅱ" : "▷"}</span>{phase==="playing" ? "Pause demo" : phase==="ended" ? "Replay demo" : phase==="paused" ? "Resume demo" : "Play demo"}</button> : <small>Product walkthrough</small>}
     </div>
     <div className="demo-screen" ref={frame}>
-      <picture><source media="(max-width:640px)" srcSet="/product-tour/home-phone.webp"/>
-        <img src="/product-tour/home.webp" width="1344" height="820" fetchPriority="high"
-          alt="Vantage Home showing the next match, projected score, team tasks and a saved board selector."/>
+      <picture><source media="(max-width:640px)" srcSet={HOME_FILM.phonePoster} width="576" height="1024"/>
+        <img src={HOME_FILM.poster} width="1280" height="720" fetchPriority="high"
+          alt="Field crew board on Vantage Home, with the next match and pit tasks. The film switches to the Shop night board."/>
       </picture>
       <video ref={video} muted playsInline preload="none" aria-hidden="true" tabIndex={-1}
         data-show={hasFrame && phase !== "unavailable"} onPlaying={() => {setHasFrame(true);setPhase("playing");}}

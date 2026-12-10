@@ -3,6 +3,7 @@
 import { PageHeader, Button } from "../../components/ui";
 import { openFeedback } from "../../lib/feedback/feedback-open";
 import { helpTopicFor, type HelpArticle } from "../../lib/help";
+import { NavigationTutorial } from "./navigation-tutorial";
 import "./help.css";
 
 export default function HelpArticleClient({ article }: { article: HelpArticle }) {
@@ -28,6 +29,7 @@ export default function HelpArticleClient({ article }: { article: HelpArticle })
       </PageHeader>
 
       <div className="help-article-body">
+        {article.videoGuide === "navigation" ? <NavigationTutorial /> : null}
         {article.sections.map((section) => (
           <section key={section.heading} className="help-section">
             <h2>{section.heading}</h2>

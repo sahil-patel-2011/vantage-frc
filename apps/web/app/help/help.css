@@ -2,6 +2,15 @@
   max-width: 52rem;
 }
 
+.help-film { display: grid; gap: .75rem; min-width: 0; margin-bottom: 2rem; }
+.help-film h2, .help-film p { margin: 0; }
+.help-film-label { color: var(--muted); font-size: .875rem; }
+.help-film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; }
+.help-film summary { width: fit-content; min-height: 44px; align-content: center; color: var(--accent); cursor: pointer; }
+.help-film summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.help-film ol { padding-inline-start: 1.5rem; max-width: 65ch; }
+.help-film li + li { margin-top: .5rem; }
+
 .help-page .hub-tool-strip {
   margin: 0 0 1.25rem;
 }

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { HOME_FILM } from "../product-films";
 
 const WEB = join(__dirname, "..", "..");
 
@@ -54,8 +55,8 @@ describe("marketing chrome", () => {
       for (const name of ["home","scout","forecast","picks","plan","build"]) {
         expect(readFileSync(join(WEB,`public/product-tour/${name}${suffix}.webp`)).subarray(8,12).toString()).toBe("WEBP");
       }
-      const movie=readFileSync(join(WEB,`public/product-tour/boards${suffix}.webm`));
-      expect(movie.subarray(0,4).toString("hex")).toBe("1a45dfa3");
+      const movie = readFileSync(join(WEB, "public", suffix ? HOME_FILM.phone : HOME_FILM.desktop));
+      expect(movie.subarray(4,8).toString()).toBe("ftyp");
       expect(movie.length).toBeLessThan(750_000);
     }
     const comparison = src("components/marketing/scouting-comparison.tsx");

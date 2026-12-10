@@ -14,7 +14,7 @@
 .demo-window-top { padding-block:.35rem; }
 .demo-window-top b,.tour-label b { font-weight:400; margin:0 .4rem; opacity:.7; }
 .demo-window-top small { color:#c8d7e9; font-size:.8rem; }
-.demo-screen { position:relative; isolation:isolate; overflow:hidden; border-radius:.8rem; aspect-ratio:1344/820; background:var(--mx-band); }
+.demo-screen { position:relative; isolation:isolate; overflow:hidden; border-radius:.8rem; aspect-ratio:16/9; background:var(--mx-band); }
 .demo-screen picture,.demo-screen img,.demo-screen video { display:block; width:100%; height:100%; }
 .demo-screen video { position:absolute; inset:0; opacity:0; pointer-events:none; }
 .demo-screen video[data-show=true] { opacity:1; }
@@ -76,7 +76,7 @@
   .field-home .mx-hero .mx-actions { flex-direction:row; flex-wrap:wrap; align-items:center; }
   .field-home .mx-hero .mx-btn { width:auto; }
   .demo-window { width:min(100%,26rem); justify-self:center; padding-inline:.65rem; }
-  .demo-screen { aspect-ratio:390/680; }
+  .demo-screen { aspect-ratio:9/16; }
   .demo-window-top { min-height:2.55rem; }
   .field-privacy .mx-wrap,.comparison-pair { grid-template-columns:1fr; }
   .tour-plate { padding:.85rem; }
